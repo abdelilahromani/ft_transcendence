@@ -6,3 +6,6 @@ coverage/
 *.log
 npm-debug.log*
 .DS_Store
+
+/src/generated/prisma
+generated
