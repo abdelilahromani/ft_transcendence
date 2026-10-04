@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "build": "tsup src/server.ts --format esm --out-dir dist --clean",
     "start": "node dist/server.js"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.3",
     "prisma": "^7.10.0",
+    "tsup": "^8.5.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
-import app from "./app.js";
+import app from "./app";
 
 const PORT = process.env.PORT || 3000;
 
