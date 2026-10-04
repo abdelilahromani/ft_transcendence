@@ -1,17 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import { createTaskService } from "../services/task.service";
+import { z } from "zod";
 
-export async function getTasks(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
-  try {
-    res.status(200).json({ tasks: [] });
-  } catch (error) {
-    next(error);
-  }
-}
+import { createTaskSchema } from "../validators/task.validator";
+import { createTaskService, getTasksService } from "../services/task.service";
 
 export async function createTask(
   req: Request,
@@ -19,9 +10,35 @@ export async function createTask(
   next: NextFunction,
 ) {
   try {
-    const task = await createTaskService(req.body);
+    const result = createTaskSchema.safeParse(req.body);
 
-    res.status(201).json(task);
+    if (!result.success) {
+      return res.status(400).json({
+        error: "Invalid task data",
+        details: z.flattenError(result.error),
+      });
+    }
+
+    const task = await createTaskService({
+      ...result.data,
+      createdById: "Ayoub",
+    });
+
+    return res.status(201).json(task);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getTasks(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const tasks = await getTasksService();
+
+    return res.status(200).json({ tasks });
   } catch (error) {
     next(error);
   }
