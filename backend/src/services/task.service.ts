@@ -1,14 +1,8 @@
 import { prisma } from "../utils/prisma";
-
-type CreateTaskInput = {
-  title: string;
-  description?: string;
-  status?: "TODO" | "IN_PROGRESS" | "DONE";
-  deadline?: string;
-  teamId: string;
-  assigneeId?: string;
-  createdById: string;
-};
+import type {
+  CreateTaskInput,
+  UpdateTaskInput,
+} from "../validators/task.validator";
 
 export async function createTaskService(data: CreateTaskInput) {
   return prisma.task.create({
@@ -26,4 +20,24 @@ export async function createTaskService(data: CreateTaskInput) {
 
 export async function getTasksService() {
   return prisma.task.findMany();
+}
+
+export async function getTaskService(id: string) {
+  return prisma.task.findUnique({ where: { id } });
+}
+
+export async function updateTaskService(id: string, data: UpdateTaskInput) {
+  return prisma.task.update({
+    where: { id },
+    data: {
+      ...data,
+      deadline: data.deadline ? new Date(data.deadline) : undefined,
+    },
+  });
+}
+
+export async function deleteTaskService(id: string) {
+  return prisma.task.delete({
+    where: { id },
+  });
 }
