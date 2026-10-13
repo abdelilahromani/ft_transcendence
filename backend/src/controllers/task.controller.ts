@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   createTaskSchema,
+  taskQuerySchema,
   updateTaskSchema,
 } from "../validators/task.validator";
 import {
@@ -45,7 +46,16 @@ export async function getTasks(
   next: NextFunction,
 ) {
   try {
-    const tasks = await getTasksService();
+    const result = taskQuerySchema.safeParse(req.query);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: "Invalid task query",
+        details: z.flattenError(result.error),
+      });
+    }
+
+    const tasks = await getTasksService(result.data);
 
     return res.status(200).json({ tasks });
   } catch (error) {

@@ -1,6 +1,7 @@
 import { prisma } from "../utils/prisma";
 import type {
   CreateTaskInput,
+  TasksQueryInput,
   UpdateTaskInput,
 } from "../validators/task.validator";
 
@@ -18,8 +19,12 @@ export async function createTaskService(data: CreateTaskInput) {
   });
 }
 
-export async function getTasksService() {
-  return prisma.task.findMany();
+export async function getTasksService(query: TasksQueryInput) {
+  return prisma.task.findMany({
+    where: {
+      status: query.status,
+    },
+  });
 }
 
 export async function getTaskService(id: string) {

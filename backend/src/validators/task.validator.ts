@@ -25,3 +25,8 @@ export const updateTaskSchema = z.object({
 });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+export const taskQuerySchema = z.object({
+  status: z.enum(taskStatusEnum).optional(),
+});
+export type TasksQueryInput = z.infer<typeof taskQuerySchema>;
