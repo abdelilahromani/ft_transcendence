@@ -1,5 +1,5 @@
 import { TeamRole } from "../generated/prisma/enums";
-import type { CreateTeamInput } from "../schemas/team.schema";
+import type { CreateTeamInput } from "../validators/team.validator";
 import { prisma } from "../utils/prisma";
 
 export class UserNotFoundError extends Error {
@@ -7,6 +7,41 @@ export class UserNotFoundError extends Error {
     super("User not found");
     this.name = "UserNotFoundError";
   }
+}
+
+export async function getUserTeamsService(userId: string) {
+  const memberships = await prisma.teamMember.findMany({
+    where: { userId },
+    orderBy: { joinedAt: "desc" },
+    select: {
+      role: true,
+      joinedAt: true,
+      team: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          createdById: true,
+          createdAt: true,
+          updatedAt: true,
+          _count: {
+            select: { members: true },
+          },
+        },
+      },
+    },
+  });
+
+  return memberships.map(({ team, role, joinedAt }) => {
+    const { _count, ...teamDetails } = team;
+
+    return {
+      ...teamDetails,
+      role,
+      joinedAt,
+      memberCount: _count.members,
+    };
+  });
 }
 
 export async function createTeamService(

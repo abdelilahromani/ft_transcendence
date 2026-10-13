@@ -1,16 +1,30 @@
 import type { NextFunction, Request, Response } from "express";
-import { createTeamSchema } from "../schemas/team.schema";
+import { createTeamValidator } from "../validators/team.validator";
 import {
   createTeamService,
+  getUserTeamsService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function getTeams(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const teams = await getUserTeamsService(res.locals.userId);
+    res.status(200).json({ teams });
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function createTeam(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
-  const result = createTeamSchema.safeParse(req.body);
+  const result = createTeamValidator.safeParse(req.body);
 
   if (!result.success) {
     res.status(400).json({
