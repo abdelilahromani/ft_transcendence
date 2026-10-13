@@ -55,9 +55,9 @@ export async function getTasks(
       });
     }
 
-    const tasks = await getTasksService(result.data);
+    const data = await getTasksService(result.data);
 
-    return res.status(200).json({ tasks });
+    return res.status(200).json(data);
   } catch (error) {
     next(error);
   }
