@@ -18,21 +18,102 @@ enum TaskStatus {
   DONE
 }
 
+// Application-wide permissions used by the advanced permissions module.
+enum GlobalRole {
+  ADMIN
+  USER
+  MODERATOR
+  GUEST
+}
+
+// A user's permissions inside a specific team.
+enum TeamRole {
+  OWNER
+  MANAGER
+  MEMBER
+}
+
+model User {
+  id         String     @id @default(uuid()) @db.Uuid
+  username   String     @unique
+  email      String     @unique
+  avatarUrl  String?    @map("avatar_url")
+  globalRole GlobalRole @default(USER) @map("global_role")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Teams this user originally created
+  createdTeams Team[] @relation("TeamCreator")
+
+  // Teams this user belongs to, including their role in each team
+  memberships TeamMember[]
+
+  // Tasks assigned to or originally created by this user
+  assignedTasks Task[] @relation("TaskAssignee")
+  createdTasks  Task[] @relation("TaskCreator")
+
+  @@map("users")
+}
+
+model Team {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Historical creator, not necessarily the current owner
+  createdBy User? @relation("TeamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  // Members of this team and their team roles
+  members TeamMember[]
+
+  // Tasks that belong to this team
+  tasks Task[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId    String   @map("team_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      TeamRole @default(MEMBER)
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Deleting a team also deletes its membership records
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  // Deleting a user also removes their team membership records
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // A user can appear only once in the same team
+  @@id([teamId, userId])
+  // Helps find all teams a user belongs to
+  @@index([userId])
+  @@map("team_members")
+}
+
 model Task {
   id          String     @id @default(cuid())
   title       String
   description String?
   status      TaskStatus @default(TODO)
   deadline    DateTime?
-  teamId      String
-  assigneeId  String?
-  createdById String
+  teamId      String     @db.Uuid
+  assigneeId  String?    @db.Uuid
+  createdById String?    @db.Uuid
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
+  team      Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  assignee  User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User? @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
   @@index([teamId])
   @@index([assigneeId])
+  @@index([createdById])
   @@index([status])
   @@index([deadline])
 }
-
