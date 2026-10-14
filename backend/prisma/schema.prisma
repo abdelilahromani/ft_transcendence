@@ -96,16 +96,18 @@ model TeamMember {
 }
 
 model Task {
-  id          String     @id @default(cuid())
+  id          String     @id @default(uuid()) @db.Uuid
   title       String
   description String?
   status      TaskStatus @default(TODO)
-  deadline    DateTime?
-  teamId      String     @db.Uuid
-  assigneeId  String?    @db.Uuid
-  createdById String?    @db.Uuid
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  deadline    DateTime?  @db.Timestamptz(6)
+
+  teamId      String  @db.Uuid
+  assigneeId  String? @db.Uuid
+  createdById String? @db.Uuid
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
   team      Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
   assignee  User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
