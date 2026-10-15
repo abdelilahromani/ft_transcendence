@@ -12,9 +12,7 @@ export const createTaskSchema = z.object({
   assigneeId: z.string().min(1).optional(),
 });
 
-export type CreateTaskInput = z.infer<typeof createTaskSchema> & {
-  createdById: string;
-};
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
 // update
 export const updateTaskSchema = z.object({

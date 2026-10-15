@@ -6,6 +6,7 @@ import {
   taskQuerySchema,
   updateTaskSchema,
 } from "../validators/task.validator";
+
 import {
   createTaskService,
   getTasksService,
@@ -20,6 +21,14 @@ export async function createTask(
   next: NextFunction,
 ) {
   try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
+
     const result = createTaskSchema.safeParse(req.body);
 
     if (!result.success) {
@@ -29,10 +38,7 @@ export async function createTask(
       });
     }
 
-    const task = await createTaskService({
-      ...result.data,
-      createdById: "Ayoub",
-    });
+    const task = await createTaskService(userId, result.data);
 
     return res.status(201).json(task);
   } catch (error) {
@@ -46,6 +52,14 @@ export async function getTasks(
   next: NextFunction,
 ) {
   try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
+
     const result = taskQuerySchema.safeParse(req.query);
 
     if (!result.success) {
@@ -55,7 +69,7 @@ export async function getTasks(
       });
     }
 
-    const data = await getTasksService(result.data);
+    const data = await getTasksService(userId, result.data);
 
     return res.status(200).json(data);
   } catch (error) {
@@ -69,11 +83,22 @@ export async function getTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
-    const task = await getTaskService(id);
-    if (!task) {
-      return res.status(404).json({ error: "Task not found" });
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
     }
+
+    const task = await getTaskService(req.params.id, userId);
+
+    if (!task) {
+      return res.status(404).json({
+        error: "Task not found",
+      });
+    }
+
     return res.status(200).json({ task });
   } catch (error) {
     next(error);
@@ -86,7 +111,13 @@ export async function updateTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
 
     const result = updateTaskSchema.safeParse(req.body);
 
@@ -97,15 +128,13 @@ export async function updateTask(
       });
     }
 
-    const existingTask = await getTaskService(id);
+    const task = await updateTaskService(req.params.id, userId, result.data);
 
-    if (!existingTask) {
+    if (!task) {
       return res.status(404).json({
         error: "Task not found",
       });
     }
-
-    const task = await updateTaskService(id, result.data);
 
     return res.status(200).json({ task });
   } catch (error) {
@@ -119,17 +148,21 @@ export async function deleteTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
+    const userId = req.auth?.userId;
 
-    const task = await getTaskService(id);
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
 
-    if (!task) {
+    const deleted = await deleteTaskService(req.params.id, userId);
+
+    if (!deleted) {
       return res.status(404).json({
         error: "Task not found",
       });
     }
-
-    await deleteTaskService(id);
 
     return res.status(200).json({
       message: "Task deleted successfully",

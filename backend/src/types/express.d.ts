@@ -1,7 +1,10 @@
 declare global {
   namespace Express {
     interface Request {
-      apiUserId?: string;
+      auth?: {
+        userId: string;
+        authType: "session" | "oauth" | "apiKey";
+      };
     }
   }
 }
