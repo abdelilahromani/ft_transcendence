@@ -18,6 +18,11 @@ enum TaskStatus {
   DONE
 }
 
+enum RequestStatus {
+  WAITING
+  ACCEPTED
+}
+
 // Application-wide permissions used by the advanced permissions module.
 enum GlobalRole {
   ADMIN
@@ -34,19 +39,25 @@ enum TeamRole {
 }
 
 model User {
-  id         String     @id @default(uuid()) @db.Uuid
-  username   String     @unique
-  email      String     @unique
-  avatarUrl  String?    @map("avatar_url")
-  globalRole GlobalRole @default(USER) @map("global_role")
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String     @id @default(uuid()) @db.Uuid
+  username      String     @unique
+  email         String     @unique
+  avatarUrl     String?    @map("avatar_url")
+  passwordHash  String?    @map("password_hash")
+  intraId       String?    @unique @map("intra_id")
+  globalRole    GlobalRole @default(USER) @map("global_role")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  //friendship
+  sentFriends     Friendship[] @relation("RequestedBy")
+  receivedFriends Friendship[] @relation("RequestedTo")
 
   // Teams this user originally created
-  createdTeams Team[] @relation("TeamCreator")
+  createdTeams  Team[] @relation("TeamCreator")
 
   // Teams this user belongs to, including their role in each team
-  memberships TeamMember[]
+  memberships   TeamMember[]
 
   // Tasks assigned to or originally created by this user
   assignedTasks Task[] @relation("TaskAssignee")
@@ -55,6 +66,23 @@ model User {
   messages      Message[]
 
   @@map("users")
+}
+
+model Friendship {
+  id          String   @id @default(uuid()) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  status      RequestStatus   @default(WAITING)
+
+  // The user who sent the request
+  requestorId String   @map("requestor_id") @db.Uuid
+  requestor   User     @relation("RequestedBy", fields: [requestorId], references: [id], onDelete: Cascade)
+
+  // The user who received the request
+  receiverId  String   @map("receiver_id") @db.Uuid
+  receiver    User     @relation("RequestedTo", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([requestorId, receiverId])
+  @@map("friendships")
 }
 
 model Team {
