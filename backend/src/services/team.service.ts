@@ -1,0 +1,235 @@
+import { TeamRole } from "../generated/prisma/enums";
+import type {
+  CreateTeamInput,
+  UpdateTeamInput,
+} from "../validators/team.validator";
+import { prisma } from "../utils/prisma";
+
+export class UserNotFoundError extends Error {
+  constructor() {
+    super("User not found");
+    this.name = "UserNotFoundError";
+  }
+}
+
+export class TeamNotFoundError extends Error {
+  constructor() {
+    super("Team not found");
+    this.name = "TeamNotFoundError";
+  }
+}
+
+export class TeamAccessDeniedError extends Error {
+  constructor() {
+    super("You are not a member of this team");
+    this.name = "TeamAccessDeniedError";
+  }
+}
+
+export class TeamOwnerRequiredError extends Error {
+  constructor() {
+    super("Only the team owner can perform this action");
+    this.name = "TeamOwnerRequiredError";
+  }
+}
+
+export async function deleteTeamService(teamId: string, userId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (membership.role !== TeamRole.OWNER) {
+    throw new TeamOwnerRequiredError();
+  }
+
+  await prisma.team.delete({
+    where: { id: teamId },
+  });
+}
+
+export async function updateTeamService(
+  teamId: string,
+  userId: string,
+  data: UpdateTeamInput,
+) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (membership.role !== TeamRole.OWNER) {
+    throw new TeamOwnerRequiredError();
+  }
+
+  return prisma.team.update({
+    where: { id: teamId },
+    data,
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdById: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+}
+
+export async function getTeamService(teamId: string, userId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdById: true,
+      createdAt: true,
+      updatedAt: true,
+      members: {
+        where: { userId },
+        select: {
+          role: true,
+          joinedAt: true,
+        },
+        take: 1,
+      },
+      _count: {
+        select: { members: true },
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  const { members, _count, ...teamDetails } = team;
+
+  return {
+    ...teamDetails,
+    role: membership.role,
+    joinedAt: membership.joinedAt,
+    memberCount: _count.members,
+  };
+}
+
+export async function getUserTeamsService(userId: string) {
+  const memberships = await prisma.teamMember.findMany({
+    where: { userId },
+    orderBy: { joinedAt: "desc" },
+    select: {
+      role: true,
+      joinedAt: true,
+      team: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          createdById: true,
+          createdAt: true,
+          updatedAt: true,
+          _count: {
+            select: { members: true },
+          },
+        },
+      },
+    },
+  });
+
+  return memberships.map(({ team, role, joinedAt }) => {
+    const { _count, ...teamDetails } = team;
+
+    return {
+      ...teamDetails,
+      role,
+      joinedAt,
+      memberCount: _count.members,
+    };
+  });
+}
+
+export async function createTeamService(
+  userId: string,
+  data: CreateTeamInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new UserNotFoundError();
+    }
+
+    const team = await tx.team.create({
+      data: {
+        name: data.name,
+        description: data.description,
+        createdById: userId,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        createdById: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    await tx.teamMember.create({
+      data: {
+        teamId: team.id,
+        userId,
+        role: TeamRole.OWNER,
+      },
+    });
+
+    return {
+      ...team,
+      role: TeamRole.OWNER,
+    };
+  });
+}
