@@ -38,8 +38,8 @@ export async function apiKeyAuth(
       });
     }
 
-    req.apiUserId = apiKey.userId;
-    
+    req.auth = { ...req.auth, userId: apiKey.userId, authType: "apiKey" };
+
     next();
   } catch (error) {
     next(error);
