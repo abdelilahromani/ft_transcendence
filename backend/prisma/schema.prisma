@@ -18,6 +18,11 @@ enum TaskStatus {
   DONE
 }
 
+enum RequestStatus {
+  WAITING
+  ACCEPTED
+}
+
 // Application-wide permissions used by the advanced permissions module.
 enum GlobalRole {
   ADMIN
@@ -34,25 +39,50 @@ enum TeamRole {
 }
 
 model User {
-  id         String     @id @default(uuid()) @db.Uuid
-  username   String     @unique
-  email      String     @unique
-  avatarUrl  String?    @map("avatar_url")
-  globalRole GlobalRole @default(USER) @map("global_role")
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String     @id @default(uuid()) @db.Uuid
+  username      String     @unique
+  email         String     @unique
+  avatarUrl     String?    @map("avatar_url")
+  passwordHash  String?    @map("password_hash")
+  intraId       String?    @unique @map("intra_id")
+  globalRole    GlobalRole @default(USER) @map("global_role")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  //friendship
+  sentFriends     Friendship[] @relation("RequestedBy")
+  receivedFriends Friendship[] @relation("RequestedTo")
 
   // Teams this user originally created
-  createdTeams Team[] @relation("TeamCreator")
+  createdTeams  Team[] @relation("TeamCreator")
 
   // Teams this user belongs to, including their role in each team
-  memberships TeamMember[]
+  memberships   TeamMember[]
 
   // Tasks assigned to or originally created by this user
   assignedTasks Task[] @relation("TaskAssignee")
   createdTasks  Task[] @relation("TaskCreator")
+  conversations ConversationMember[]
+  messages      Message[]
 
   @@map("users")
+}
+
+model Friendship {
+  id          String   @id @default(uuid()) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  status      RequestStatus   @default(WAITING)
+
+  // The user who sent the request
+  requestorId String   @map("requestor_id") @db.Uuid
+  requestor   User     @relation("RequestedBy", fields: [requestorId], references: [id], onDelete: Cascade)
+
+  // The user who received the request
+  receiverId  String   @map("receiver_id") @db.Uuid
+  receiver    User     @relation("RequestedTo", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([requestorId, receiverId])
+  @@map("friendships")
 }
 
 model Team {
@@ -71,6 +101,7 @@ model Team {
 
   // Tasks that belong to this team
   tasks Task[]
+  conversation Conversation?
 
   @@map("teams")
 }
@@ -96,16 +127,18 @@ model TeamMember {
 }
 
 model Task {
-  id          String     @id @default(cuid())
+  id          String     @id @default(uuid()) @db.Uuid
   title       String
   description String?
   status      TaskStatus @default(TODO)
-  deadline    DateTime?
-  teamId      String     @db.Uuid
-  assigneeId  String?    @db.Uuid
-  createdById String?    @db.Uuid
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  deadline    DateTime?  @db.Timestamptz(6)
+
+  teamId      String  @db.Uuid
+  assigneeId  String? @db.Uuid
+  createdById String? @db.Uuid
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
   team      Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
   assignee  User? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
@@ -116,4 +149,54 @@ model Task {
   @@index([createdById])
   @@index([status])
   @@index([deadline])
+}
+
+enum ConversationType {
+  DIRECT
+  TEAM
+}
+
+model Conversation {
+  id        String           @id @default(uuid()) @db.Uuid
+  type      ConversationType
+  name      String?
+  teamId    String?          @unique @map("team_id") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team     Team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  members  ConversationMember[]
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model ConversationMember {
+  conversationId String   @map("conversation_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  joinedAt       DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  lastReadAt     DateTime? @map("last_read_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id             String   @id @default(uuid()) @db.Uuid
+  content        String
+  conversationId String   @map("conversation_id") @db.Uuid
+  senderId       String   @map("sender_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
 }
