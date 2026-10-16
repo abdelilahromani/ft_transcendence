@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import {
   createTeamValidator,
   teamIdValidator,
+  updateTeamValidator,
 } from "../validators/team.validator";
 import {
   createTeamService,
@@ -9,8 +10,57 @@ import {
   getUserTeamsService,
   TeamAccessDeniedError,
   TeamNotFoundError,
+  TeamOwnerRequiredError,
+  updateTeamService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function updateTeam(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
+
+  if (!teamIdResult.success) {
+    res.status(400).json({ message: "Invalid team ID" });
+    return;
+  }
+
+  const dataResult = updateTeamValidator.safeParse(req.body);
+
+  if (!dataResult.success) {
+    res.status(400).json({
+      message: "Invalid team data",
+      errors: dataResult.error.flatten(),
+    });
+    return;
+  }
+
+  try {
+    const team = await updateTeamService(
+      teamIdResult.data,
+      res.locals.userId,
+      dataResult.data,
+    );
+    res.status(200).json(team);
+  } catch (error) {
+    if (error instanceof TeamNotFoundError) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamAccessDeniedError ||
+      error instanceof TeamOwnerRequiredError
+    ) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function getTeam(
   req: Request,

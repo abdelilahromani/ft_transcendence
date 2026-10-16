@@ -1,5 +1,8 @@
 import { TeamRole } from "../generated/prisma/enums";
-import type { CreateTeamInput } from "../validators/team.validator";
+import type {
+  CreateTeamInput,
+  UpdateTeamInput,
+} from "../validators/team.validator";
 import { prisma } from "../utils/prisma";
 
 export class UserNotFoundError extends Error {
@@ -21,6 +24,58 @@ export class TeamAccessDeniedError extends Error {
     super("You are not a member of this team");
     this.name = "TeamAccessDeniedError";
   }
+}
+
+export class TeamOwnerRequiredError extends Error {
+  constructor() {
+    super("Only the team owner can perform this action");
+    this.name = "TeamOwnerRequiredError";
+  }
+}
+
+export async function updateTeamService(
+  teamId: string,
+  userId: string,
+  data: UpdateTeamInput,
+) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (membership.role !== TeamRole.OWNER) {
+    throw new TeamOwnerRequiredError();
+  }
+
+  return prisma.team.update({
+    where: { id: teamId },
+    data,
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdById: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
 }
 
 export async function getTeamService(teamId: string, userId: string) {
