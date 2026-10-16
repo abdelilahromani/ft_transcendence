@@ -38,9 +38,25 @@ export async function createTask(
       });
     }
 
-    const task = await createTaskService(userId, result.data);
+    const serviceResult = await createTaskService(userId, result.data);
 
-    return res.status(201).json(task);
+    if (!serviceResult.success) {
+      if (serviceResult.reason === "NO_TEAM_ACCESS") {
+        return res.status(403).json({
+          error: "You do not have access to this team",
+        });
+      }
+
+      if (serviceResult.reason === "INVALID_ASSIGNEE") {
+        return res.status(400).json({
+          error: "Assignee must be a member of the team",
+        });
+      }
+    }
+
+    return res.status(201).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -91,15 +107,17 @@ export async function getTask(
       });
     }
 
-    const task = await getTaskService(req.params.id, userId);
+    const serviceResult = await getTaskService(req.params.id, userId);
 
-    if (!task) {
+    if (!serviceResult.success) {
       return res.status(404).json({
         error: "Task not found",
       });
     }
 
-    return res.status(200).json({ task });
+    return res.status(200).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -128,15 +146,35 @@ export async function updateTask(
       });
     }
 
-    const task = await updateTaskService(req.params.id, userId, result.data);
+    const serviceResult = await updateTaskService(
+      req.params.id,
+      userId,
+      result.data,
+    );
 
-    if (!task) {
-      return res.status(404).json({
-        error: "Task not found",
-      });
+    if (!serviceResult.success) {
+      if (serviceResult.reason === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "Task not found",
+        });
+      }
+
+      if (serviceResult.reason === "NO_TEAM_ACCESS") {
+        return res.status(403).json({
+          error: "You do not have access to this team",
+        });
+      }
+
+      if (serviceResult.reason === "INVALID_ASSIGNEE") {
+        return res.status(400).json({
+          error: "Assignee must be a member of the team",
+        });
+      }
     }
 
-    return res.status(200).json({ task });
+    return res.status(200).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -156,9 +194,9 @@ export async function deleteTask(
       });
     }
 
-    const deleted = await deleteTaskService(req.params.id, userId);
+    const serviceResult = await deleteTaskService(req.params.id, userId);
 
-    if (!deleted) {
+    if (!serviceResult.success) {
       return res.status(404).json({
         error: "Task not found",
       });

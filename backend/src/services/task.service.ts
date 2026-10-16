@@ -14,22 +14,47 @@ async function isTeamMember(userId: string, teamId: string) {
       },
     },
   });
+
   return membership !== null;
+}
+
+async function getAccessibleTask(id: string, userId: string) {
+  return prisma.task.findFirst({
+    where: {
+      id,
+      team: {
+        members: {
+          some: {
+            userId,
+          },
+        },
+      },
+    },
+  });
 }
 
 export async function createTaskService(userId: string, data: CreateTaskInput) {
   const hasAccess = await isTeamMember(userId, data.teamId);
+
   if (!hasAccess) {
-    return null;
+    return {
+      success: false as const,
+      reason: "NO_TEAM_ACCESS" as const,
+    };
   }
+
   if (data.assigneeId) {
     const assigneeIsMember = await isTeamMember(data.assigneeId, data.teamId);
 
     if (!assigneeIsMember) {
-      return null;
+      return {
+        success: false as const,
+        reason: "INVALID_ASSIGNEE" as const,
+      };
     }
   }
-  return prisma.task.create({
+
+  const task = await prisma.task.create({
     data: {
       title: data.title,
       description: data.description,
@@ -40,6 +65,11 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
       createdById: userId,
     },
   });
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
 export async function getTasksService(userId: string, query: TasksQueryInput) {
@@ -108,18 +138,19 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
 }
 
 export async function getTaskService(id: string, userId: string) {
-  return prisma.task.findFirst({
-    where: {
-      id,
-      team: {
-        members: {
-          some: {
-            userId,
-          },
-        },
-      },
-    },
-  });
+  const task = await getAccessibleTask(id, userId);
+
+  if (!task) {
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
+  }
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
 export async function updateTaskService(
@@ -127,26 +158,44 @@ export async function updateTaskService(
   userId: string,
   data: UpdateTaskInput,
 ) {
-  const existingTask = await getTaskService(id, userId);
+  const existingTask = await getAccessibleTask(id, userId);
 
   if (!existingTask) {
-    return null;
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
   }
+
   const targetTeamId = data.teamId ?? existingTask.teamId;
-  if (data.teamId) {
+
+  if (data.teamId && data.teamId !== existingTask.teamId) {
     const hasAccess = await isTeamMember(userId, data.teamId);
+
     if (!hasAccess) {
-      return null;
+      return {
+        success: false as const,
+        reason: "NO_TEAM_ACCESS" as const,
+      };
     }
   }
-  if (data.assigneeId) {
-    const assigneeIsMember = await isTeamMember(data.assigneeId, targetTeamId);
+
+  const targetAssigneeId = data.assigneeId ?? existingTask.assigneeId;
+
+  if (targetAssigneeId) {
+    const assigneeIsMember = await isTeamMember(targetAssigneeId, targetTeamId);
 
     if (!assigneeIsMember) {
-      return null;
+      return {
+        success: false as const,
+        reason: "INVALID_ASSIGNEE" as const,
+      };
     }
   }
-  return prisma.task.update({
+
+  // add the update permission check here when B finishes.
+
+  const task = await prisma.task.update({
     where: {
       id,
     },
@@ -155,17 +204,32 @@ export async function updateTaskService(
       deadline: data.deadline ? new Date(data.deadline) : undefined,
     },
   });
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
 export async function deleteTaskService(id: string, userId: string) {
-  const existingTask = await getTaskService(id, userId);
+  const existingTask = await getAccessibleTask(id, userId);
+
   if (!existingTask) {
-    return null;
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
   }
+
+  // add the update permission check here when B finishes.
+
   await prisma.task.delete({
     where: {
       id,
     },
   });
-  return true;
+
+  return {
+    success: true as const,
+  };
 }
