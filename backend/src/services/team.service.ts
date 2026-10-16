@@ -9,6 +9,64 @@ export class UserNotFoundError extends Error {
   }
 }
 
+export class TeamNotFoundError extends Error {
+  constructor() {
+    super("Team not found");
+    this.name = "TeamNotFoundError";
+  }
+}
+
+export class TeamAccessDeniedError extends Error {
+  constructor() {
+    super("You are not a member of this team");
+    this.name = "TeamAccessDeniedError";
+  }
+}
+
+export async function getTeamService(teamId: string, userId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdById: true,
+      createdAt: true,
+      updatedAt: true,
+      members: {
+        where: { userId },
+        select: {
+          role: true,
+          joinedAt: true,
+        },
+        take: 1,
+      },
+      _count: {
+        select: { members: true },
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  const { members, _count, ...teamDetails } = team;
+
+  return {
+    ...teamDetails,
+    role: membership.role,
+    joinedAt: membership.joinedAt,
+    memberCount: _count.members,
+  };
+}
+
 export async function getUserTeamsService(userId: string) {
   const memberships = await prisma.teamMember.findMany({
     where: { userId },

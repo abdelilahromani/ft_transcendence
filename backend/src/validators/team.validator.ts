@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const teamIdValidator = z.string().uuid();
+
 export const createTeamValidator = z
   .object({
     name: z.string().trim().min(1).max(100),
