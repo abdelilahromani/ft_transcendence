@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createTeam,
+  deleteTeam,
   getTeam,
   getTeams,
   updateTeam,
@@ -13,5 +14,6 @@ router.get("/", requireUser, getTeams);
 router.get("/:teamId", requireUser, getTeam);
 router.post("/", requireUser, createTeam);
 router.patch("/:teamId", requireUser, updateTeam);
+router.delete("/:teamId", requireUser, deleteTeam);
 
 export default router;

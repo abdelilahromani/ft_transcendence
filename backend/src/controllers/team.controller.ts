@@ -6,6 +6,7 @@ import {
 } from "../validators/team.validator";
 import {
   createTeamService,
+  deleteTeamService,
   getTeamService,
   getUserTeamsService,
   TeamAccessDeniedError,
@@ -14,6 +15,39 @@ import {
   updateTeamService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function deleteTeam(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const result = teamIdValidator.safeParse(req.params.teamId);
+
+  if (!result.success) {
+    res.status(400).json({ message: "Invalid team ID" });
+    return;
+  }
+
+  try {
+    await deleteTeamService(result.data, res.locals.userId);
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof TeamNotFoundError) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamAccessDeniedError ||
+      error instanceof TeamOwnerRequiredError
+    ) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function updateTeam(
   req: Request,
