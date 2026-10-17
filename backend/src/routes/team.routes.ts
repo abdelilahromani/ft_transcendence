@@ -6,6 +6,7 @@ import {
   getTeam,
   getTeamMembers,
   getTeams,
+  leaveTeam,
   removeTeamMember,
   updateTeamMemberRole,
   updateTeam,
@@ -18,6 +19,7 @@ router.get("/", requireUser, getTeams);
 router.get("/:teamId/members", requireUser, getTeamMembers);
 router.post("/:teamId/members", requireUser, addTeamMember);
 router.patch("/:teamId/members/:userId", requireUser, updateTeamMemberRole);
+router.delete("/:teamId/members/me", requireUser, leaveTeam);
 router.delete("/:teamId/members/:userId", requireUser, removeTeamMember);
 router.get("/:teamId", requireUser, getTeam);
 router.post("/", requireUser, createTeam);

@@ -14,6 +14,7 @@ import {
   getTeamMembersService,
   getTeamService,
   getUserTeamsService,
+  leaveTeamService,
   removeTeamMemberService,
   TeamAccessDeniedError,
   TeamMemberAlreadyExistsError,
@@ -21,6 +22,7 @@ import {
   TeamMemberRemovalDeniedError,
   TeamManagerRequiredError,
   TeamNotFoundError,
+  TeamOwnerLeaveError,
   TeamOwnerRequiredError,
   TeamOwnerRemovalProtectedError,
   TeamOwnerRoleProtectedError,
@@ -29,6 +31,41 @@ import {
   updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function leaveTeam(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const result = teamIdValidator.safeParse(req.params.teamId);
+
+  if (!result.success) {
+    res.status(400).json({ message: "Invalid team ID" });
+    return;
+  }
+
+  try {
+    await leaveTeamService(result.data, res.locals.userId);
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof TeamOwnerLeaveError) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    if (error instanceof TeamNotFoundError) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (error instanceof TeamAccessDeniedError) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function removeTeamMember(
   req: Request,

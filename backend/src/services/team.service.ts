@@ -84,6 +84,50 @@ export class TeamMemberRemovalDeniedError extends Error {
   }
 }
 
+export class TeamOwnerLeaveError extends Error {
+  constructor() {
+    super("Transfer ownership or delete the team before leaving");
+    this.name = "TeamOwnerLeaveError";
+  }
+}
+
+export async function leaveTeamService(teamId: string, userId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const membership = team.members[0];
+
+  if (!membership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (membership.role === TeamRole.OWNER) {
+    throw new TeamOwnerLeaveError();
+  }
+
+  await prisma.teamMember.delete({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId,
+      },
+    },
+  });
+}
+
 export async function removeTeamMemberService(
   teamId: string,
   memberUserId: string,
