@@ -2,6 +2,7 @@ import { TeamRole } from "../generated/prisma/enums";
 import type {
   AddTeamMemberInput,
   CreateTeamInput,
+  UpdateTeamMemberRoleInput,
   UpdateTeamInput,
 } from "../validators/team.validator";
 import { prisma } from "../utils/prisma";
@@ -46,6 +47,100 @@ export class TeamMemberAlreadyExistsError extends Error {
     super("User is already a member of this team");
     this.name = "TeamMemberAlreadyExistsError";
   }
+}
+
+export class TeamMemberNotFoundError extends Error {
+  constructor() {
+    super("Team member not found");
+    this.name = "TeamMemberNotFoundError";
+  }
+}
+
+export class TeamOwnerRoleProtectedError extends Error {
+  constructor() {
+    super("The owner role cannot be changed from this endpoint");
+    this.name = "TeamOwnerRoleProtectedError";
+  }
+}
+
+export async function updateTeamMemberRoleService(
+  teamId: string,
+  memberUserId: string,
+  currentUserId: string,
+  data: UpdateTeamMemberRoleInput,
+) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId: currentUserId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const currentMembership = team.members[0];
+
+  if (!currentMembership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (currentMembership.role !== TeamRole.OWNER) {
+    throw new TeamOwnerRequiredError();
+  }
+
+  const member = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId: memberUserId,
+      },
+    },
+    select: { role: true },
+  });
+
+  if (!member) {
+    throw new TeamMemberNotFoundError();
+  }
+
+  if (member.role === TeamRole.OWNER) {
+    throw new TeamOwnerRoleProtectedError();
+  }
+
+  const updatedMember = await prisma.teamMember.update({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId: memberUserId,
+      },
+    },
+    data: { role: data.role },
+    select: {
+      userId: true,
+      role: true,
+      joinedAt: true,
+      user: {
+        select: {
+          username: true,
+          email: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  const { user, ...membership } = updatedMember;
+
+  return {
+    ...membership,
+    ...user,
+  };
 }
 
 export async function addTeamMemberService(

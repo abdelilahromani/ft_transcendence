@@ -3,6 +3,8 @@ import {
   addTeamMemberValidator,
   createTeamValidator,
   teamIdValidator,
+  teamMemberIdValidator,
+  updateTeamMemberRoleValidator,
   updateTeamValidator,
 } from "../validators/team.validator";
 import {
@@ -14,12 +16,72 @@ import {
   getUserTeamsService,
   TeamAccessDeniedError,
   TeamMemberAlreadyExistsError,
+  TeamMemberNotFoundError,
   TeamManagerRequiredError,
   TeamNotFoundError,
   TeamOwnerRequiredError,
+  TeamOwnerRoleProtectedError,
   updateTeamService,
+  updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function updateTeamMemberRole(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
+  const userIdResult = teamMemberIdValidator.safeParse(req.params.userId);
+
+  if (!teamIdResult.success || !userIdResult.success) {
+    res.status(400).json({ message: "Invalid team or user ID" });
+    return;
+  }
+
+  const dataResult = updateTeamMemberRoleValidator.safeParse(req.body);
+
+  if (!dataResult.success) {
+    res.status(400).json({
+      message: "Invalid member role",
+      errors: dataResult.error.flatten(),
+    });
+    return;
+  }
+
+  try {
+    const member = await updateTeamMemberRoleService(
+      teamIdResult.data,
+      userIdResult.data,
+      res.locals.userId,
+      dataResult.data,
+    );
+    res.status(200).json(member);
+  } catch (error) {
+    if (error instanceof TeamOwnerRoleProtectedError) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamNotFoundError ||
+      error instanceof TeamMemberNotFoundError
+    ) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamAccessDeniedError ||
+      error instanceof TeamOwnerRequiredError
+    ) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function addTeamMember(
   req: Request,

@@ -6,6 +6,7 @@ import {
   getTeam,
   getTeamMembers,
   getTeams,
+  updateTeamMemberRole,
   updateTeam,
 } from "../controllers/team.controller";
 import { requireUser } from "../middleware/require-user";
@@ -15,6 +16,7 @@ const router = Router();
 router.get("/", requireUser, getTeams);
 router.get("/:teamId/members", requireUser, getTeamMembers);
 router.post("/:teamId/members", requireUser, addTeamMember);
+router.patch("/:teamId/members/:userId", requireUser, updateTeamMemberRole);
 router.get("/:teamId", requireUser, getTeam);
 router.post("/", requireUser, createTeam);
 router.patch("/:teamId", requireUser, updateTeam);
