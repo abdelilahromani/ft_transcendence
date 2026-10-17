@@ -2,6 +2,11 @@ import { z } from "zod";
 
 export const teamIdValidator = z.string().uuid();
 
+export const addTeamMemberValidator = z.union([
+  z.object({ username: z.string().trim().min(1) }).strict(),
+  z.object({ email: z.string().trim().email() }).strict(),
+]);
+
 export const createTeamValidator = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -22,3 +27,4 @@ export const updateTeamValidator = z
 
 export type CreateTeamInput = z.infer<typeof createTeamValidator>;
 export type UpdateTeamInput = z.infer<typeof updateTeamValidator>;
+export type AddTeamMemberInput = z.infer<typeof addTeamMemberValidator>;

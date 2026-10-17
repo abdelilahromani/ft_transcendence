@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  addTeamMember,
   createTeam,
   deleteTeam,
   getTeam,
@@ -13,6 +14,7 @@ const router = Router();
 
 router.get("/", requireUser, getTeams);
 router.get("/:teamId/members", requireUser, getTeamMembers);
+router.post("/:teamId/members", requireUser, addTeamMember);
 router.get("/:teamId", requireUser, getTeam);
 router.post("/", requireUser, createTeam);
 router.patch("/:teamId", requireUser, updateTeam);

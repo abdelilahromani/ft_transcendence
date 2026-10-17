@@ -1,5 +1,6 @@
 import { TeamRole } from "../generated/prisma/enums";
 import type {
+  AddTeamMemberInput,
   CreateTeamInput,
   UpdateTeamInput,
 } from "../validators/team.validator";
@@ -31,6 +32,104 @@ export class TeamOwnerRequiredError extends Error {
     super("Only the team owner can perform this action");
     this.name = "TeamOwnerRequiredError";
   }
+}
+
+export class TeamManagerRequiredError extends Error {
+  constructor() {
+    super("Only team owners and managers can add members");
+    this.name = "TeamManagerRequiredError";
+  }
+}
+
+export class TeamMemberAlreadyExistsError extends Error {
+  constructor() {
+    super("User is already a member of this team");
+    this.name = "TeamMemberAlreadyExistsError";
+  }
+}
+
+export async function addTeamMemberService(
+  teamId: string,
+  currentUserId: string,
+  data: AddTeamMemberInput,
+) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId: currentUserId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const currentMembership = team.members[0];
+
+  if (!currentMembership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (
+    currentMembership.role !== TeamRole.OWNER &&
+    currentMembership.role !== TeamRole.MANAGER
+  ) {
+    throw new TeamManagerRequiredError();
+  }
+
+  const user = await prisma.user.findUnique({
+    where:
+      "username" in data ? { username: data.username } : { email: data.email },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      avatarUrl: true,
+    },
+  });
+
+  if (!user) {
+    throw new UserNotFoundError();
+  }
+
+  const existingMembership = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId: user.id,
+      },
+    },
+    select: { userId: true },
+  });
+
+  if (existingMembership) {
+    throw new TeamMemberAlreadyExistsError();
+  }
+
+  const membership = await prisma.teamMember.create({
+    data: {
+      teamId,
+      userId: user.id,
+      role: TeamRole.MEMBER,
+    },
+    select: {
+      userId: true,
+      role: true,
+      joinedAt: true,
+    },
+  });
+
+  return {
+    ...membership,
+    username: user.username,
+    email: user.email,
+    avatarUrl: user.avatarUrl,
+  };
 }
 
 export async function getTeamMembersService(teamId: string, userId: string) {
