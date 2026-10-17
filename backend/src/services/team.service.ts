@@ -33,6 +33,50 @@ export class TeamOwnerRequiredError extends Error {
   }
 }
 
+export async function getTeamMembersService(teamId: string, userId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId },
+        select: { userId: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  if (team.members.length === 0) {
+    throw new TeamAccessDeniedError();
+  }
+
+  const members = await prisma.teamMember.findMany({
+    where: { teamId },
+    orderBy: { joinedAt: "asc" },
+    select: {
+      userId: true,
+      role: true,
+      joinedAt: true,
+      user: {
+        select: {
+          username: true,
+          email: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  return members.map(({ user, ...membership }) => ({
+    ...membership,
+    ...user,
+  }));
+}
+
 export async function deleteTeamService(teamId: string, userId: string) {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
