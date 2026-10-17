@@ -14,17 +14,70 @@ import {
   getTeamMembersService,
   getTeamService,
   getUserTeamsService,
+  removeTeamMemberService,
   TeamAccessDeniedError,
   TeamMemberAlreadyExistsError,
   TeamMemberNotFoundError,
+  TeamMemberRemovalDeniedError,
   TeamManagerRequiredError,
   TeamNotFoundError,
   TeamOwnerRequiredError,
+  TeamOwnerRemovalProtectedError,
   TeamOwnerRoleProtectedError,
+  TeamSelfRemovalError,
   updateTeamService,
   updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function removeTeamMember(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
+  const userIdResult = teamMemberIdValidator.safeParse(req.params.userId);
+
+  if (!teamIdResult.success || !userIdResult.success) {
+    res.status(400).json({ message: "Invalid team or user ID" });
+    return;
+  }
+
+  try {
+    await removeTeamMemberService(
+      teamIdResult.data,
+      userIdResult.data,
+      res.locals.userId,
+    );
+    res.status(204).send();
+  } catch (error) {
+    if (
+      error instanceof TeamOwnerRemovalProtectedError ||
+      error instanceof TeamSelfRemovalError
+    ) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamNotFoundError ||
+      error instanceof TeamMemberNotFoundError
+    ) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamAccessDeniedError ||
+      error instanceof TeamMemberRemovalDeniedError
+    ) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function updateTeamMemberRole(
   req: Request,

@@ -63,6 +63,95 @@ export class TeamOwnerRoleProtectedError extends Error {
   }
 }
 
+export class TeamOwnerRemovalProtectedError extends Error {
+  constructor() {
+    super("The team owner cannot be removed");
+    this.name = "TeamOwnerRemovalProtectedError";
+  }
+}
+
+export class TeamSelfRemovalError extends Error {
+  constructor() {
+    super("Use the leave team endpoint to remove yourself");
+    this.name = "TeamSelfRemovalError";
+  }
+}
+
+export class TeamMemberRemovalDeniedError extends Error {
+  constructor() {
+    super("You do not have permission to remove this member");
+    this.name = "TeamMemberRemovalDeniedError";
+  }
+}
+
+export async function removeTeamMemberService(
+  teamId: string,
+  memberUserId: string,
+  currentUserId: string,
+) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      id: true,
+      members: {
+        where: { userId: currentUserId },
+        select: { role: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const currentMembership = team.members[0];
+
+  if (!currentMembership) {
+    throw new TeamAccessDeniedError();
+  }
+
+  const member = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId: memberUserId,
+      },
+    },
+    select: { role: true },
+  });
+
+  if (!member) {
+    throw new TeamMemberNotFoundError();
+  }
+
+  if (memberUserId === currentUserId) {
+    throw new TeamSelfRemovalError();
+  }
+
+  if (member.role === TeamRole.OWNER) {
+    throw new TeamOwnerRemovalProtectedError();
+  }
+
+  const ownerCanRemoveMember = currentMembership.role === TeamRole.OWNER;
+  const managerCanRemoveMember =
+    currentMembership.role === TeamRole.MANAGER &&
+    member.role === TeamRole.MEMBER;
+
+  if (!ownerCanRemoveMember && !managerCanRemoveMember) {
+    throw new TeamMemberRemovalDeniedError();
+  }
+
+  await prisma.teamMember.delete({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId: memberUserId,
+      },
+    },
+  });
+}
+
 export async function updateTeamMemberRoleService(
   teamId: string,
   memberUserId: string,
