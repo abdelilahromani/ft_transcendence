@@ -20,7 +20,6 @@ export const updateTaskSchema = z.object({
   description: z.string().max(1000).optional(),
   status: z.enum(["TODO", "IN_PROGRESS", "DONE"] as const).optional(),
   deadline: z.iso.datetime().optional(),
-  teamId: z.string().min(1).optional(),
   assigneeId: z.string().min(1).optional(),
 });
 

@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsup src/server.ts --format esm --out-dir dist --clean",
     "start": "node dist/server.js",
+    "prisma": "npx prisma migrate deploy && npx prisma generate",
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {

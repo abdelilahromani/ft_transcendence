@@ -41,9 +41,9 @@ export async function createTask(
     const serviceResult = await createTaskService(userId, result.data);
 
     if (!serviceResult.success) {
-      if (serviceResult.reason === "NO_TEAM_ACCESS") {
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
         return res.status(403).json({
-          error: "You do not have access to this team",
+          error: "You do not have permission to create tasks",
         });
       }
 
@@ -159,9 +159,9 @@ export async function updateTask(
         });
       }
 
-      if (serviceResult.reason === "NO_TEAM_ACCESS") {
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
         return res.status(403).json({
-          error: "You do not have access to this team",
+          error: "You do not have permission to update tasks",
         });
       }
 
@@ -197,9 +197,17 @@ export async function deleteTask(
     const serviceResult = await deleteTaskService(req.params.id, userId);
 
     if (!serviceResult.success) {
-      return res.status(404).json({
-        error: "Task not found",
-      });
+      if (serviceResult.reason === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "Task not found",
+        });
+      }
+
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
+        return res.status(403).json({
+          error: "You do not have permission to delete tasks",
+        });
+      }
     }
 
     return res.status(200).json({

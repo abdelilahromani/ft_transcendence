@@ -18,6 +18,19 @@ async function isTeamMember(userId: string, teamId: string) {
   return membership !== null;
 }
 
+async function canManageTasks(userId: string, teamId: string) {
+  const membership = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId,
+      },
+    },
+  });
+
+  return membership?.role === "OWNER" || membership?.role === "MANAGER";
+}
+
 async function getAccessibleTask(id: string, userId: string) {
   return prisma.task.findFirst({
     where: {
@@ -34,12 +47,12 @@ async function getAccessibleTask(id: string, userId: string) {
 }
 
 export async function createTaskService(userId: string, data: CreateTaskInput) {
-  const hasAccess = await isTeamMember(userId, data.teamId);
+  const canManage = await canManageTasks(userId, data.teamId);
 
-  if (!hasAccess) {
+  if (!canManage) {
     return {
       success: false as const,
-      reason: "NO_TEAM_ACCESS" as const,
+      reason: "NO_TASK_PERMISSION" as const,
     };
   }
 
@@ -167,23 +180,22 @@ export async function updateTaskService(
     };
   }
 
-  const targetTeamId = data.teamId ?? existingTask.teamId;
+  const canManage = await canManageTasks(userId, existingTask.teamId);
 
-  if (data.teamId && data.teamId !== existingTask.teamId) {
-    const hasAccess = await isTeamMember(userId, data.teamId);
-
-    if (!hasAccess) {
-      return {
-        success: false as const,
-        reason: "NO_TEAM_ACCESS" as const,
-      };
-    }
+  if (!canManage) {
+    return {
+      success: false as const,
+      reason: "NO_TASK_PERMISSION" as const,
+    };
   }
 
   const targetAssigneeId = data.assigneeId ?? existingTask.assigneeId;
 
   if (targetAssigneeId) {
-    const assigneeIsMember = await isTeamMember(targetAssigneeId, targetTeamId);
+    const assigneeIsMember = await isTeamMember(
+      targetAssigneeId,
+      existingTask.teamId,
+    );
 
     if (!assigneeIsMember) {
       return {
@@ -193,15 +205,16 @@ export async function updateTaskService(
     }
   }
 
-  // add the update permission check here when B finishes.
-
   const task = await prisma.task.update({
     where: {
       id,
     },
     data: {
-      ...data,
+      title: data.title,
+      description: data.description,
+      status: data.status,
       deadline: data.deadline ? new Date(data.deadline) : undefined,
+      assigneeId: data.assigneeId,
     },
   });
 
@@ -221,7 +234,14 @@ export async function deleteTaskService(id: string, userId: string) {
     };
   }
 
-  // add the update permission check here when B finishes.
+  const canManage = await canManageTasks(userId, existingTask.teamId);
+
+  if (!canManage) {
+    return {
+      success: false as const,
+      reason: "NO_TASK_PERMISSION" as const,
+    };
+  }
 
   await prisma.task.delete({
     where: {
