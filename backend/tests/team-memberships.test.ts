@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import test from "node:test";
+import app from "../src/app";
+import { TeamRole } from "../src/generated/prisma/enums";
+import { prisma } from "../src/utils/prisma";
+
+type TestUser = {
+  id: string;
+  username: string;
+  email: string;
+};
+
+async function createUser(label: string, suffix: string): Promise<TestUser> {
+  return prisma.user.create({
+    data: {
+      username: `${label}_${suffix}`,
+      email: `${label}_${suffix}@test.local`,
+    },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+    },
+  });
+}
+
+test("team membership API respects team roles", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const users: TestUser[] = [];
+  let teamId: string | undefined;
+
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function request(
+    method: string,
+    path: string,
+    userId?: string,
+    body?: object,
+  ) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(userId ? { "x-user-id": userId } : {}),
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : undefined,
+    };
+  }
+
+  try {
+    const owner = await createUser("owner", suffix);
+    const manager = await createUser("manager", suffix);
+    const member = await createUser("member", suffix);
+    const newMember = await createUser("new_member", suffix);
+    const outsider = await createUser("outsider", suffix);
+    users.push(owner, manager, member, newMember, outsider);
+
+    const team = await prisma.team.create({
+      data: {
+        name: `Membership test ${suffix}`,
+        createdById: owner.id,
+      },
+      select: { id: true },
+    });
+    teamId = team.id;
+
+    await prisma.teamMember.createMany({
+      data: [
+        { teamId, userId: owner.id, role: TeamRole.OWNER },
+        { teamId, userId: manager.id, role: TeamRole.MANAGER },
+        { teamId, userId: member.id, role: TeamRole.MEMBER },
+      ],
+    });
+
+    const membersPath = `/api/teams/${teamId}/members`;
+
+    const noAuth = await request("GET", membersPath);
+    assert.equal(noAuth.status, 401);
+
+    const list = await request("GET", membersPath, member.id);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.members.length, 3);
+
+    const outsiderList = await request("GET", membersPath, outsider.id);
+    assert.equal(outsiderList.status, 403);
+
+    const invalidTeamId = await request(
+      "GET",
+      "/api/teams/not-a-uuid/members",
+      owner.id,
+    );
+    assert.equal(invalidTeamId.status, 400);
+
+    const invalidMemberData = await request("POST", membersPath, owner.id, {
+      username: newMember.username,
+      email: newMember.email,
+    });
+    assert.equal(invalidMemberData.status, 400);
+
+    const missingUser = await request("POST", membersPath, owner.id, {
+      username: `missing_${suffix}`,
+    });
+    assert.equal(missingUser.status, 404);
+
+    const added = await request("POST", membersPath, manager.id, {
+      username: newMember.username,
+    });
+    assert.equal(added.status, 201);
+    assert.equal(added.body.role, TeamRole.MEMBER);
+
+    const duplicate = await request("POST", membersPath, owner.id, {
+      email: newMember.email,
+    });
+    assert.equal(duplicate.status, 409);
+
+    const memberAdd = await request("POST", membersPath, member.id, {
+      username: outsider.username,
+    });
+    assert.equal(memberAdd.status, 403);
+
+    const memberPath = `${membersPath}/${newMember.id}`;
+    const promoted = await request("PATCH", memberPath, owner.id, {
+      role: TeamRole.MANAGER,
+    });
+    assert.equal(promoted.status, 200);
+    assert.equal(promoted.body.role, TeamRole.MANAGER);
+
+    const managerUpdate = await request("PATCH", memberPath, manager.id, {
+      role: TeamRole.MEMBER,
+    });
+    assert.equal(managerUpdate.status, 403);
+
+    const ownerRole = await request("PATCH", memberPath, owner.id, {
+      role: TeamRole.OWNER,
+    });
+    assert.equal(ownerRole.status, 400);
+
+    const managerRemoval = await request("DELETE", memberPath, manager.id);
+    assert.equal(managerRemoval.status, 403);
+
+    const ownerRemoval = await request(
+      "DELETE",
+      `${membersPath}/${owner.id}`,
+      manager.id,
+    );
+    assert.equal(ownerRemoval.status, 400);
+
+    const demoted = await request("PATCH", memberPath, owner.id, {
+      role: TeamRole.MEMBER,
+    });
+    assert.equal(demoted.status, 200);
+
+    const removed = await request("DELETE", memberPath, manager.id);
+    assert.equal(removed.status, 204);
+
+    const ownerLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      owner.id,
+    );
+    assert.equal(ownerLeave.status, 400);
+
+    const memberLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      member.id,
+    );
+    assert.equal(memberLeave.status, 204);
+
+    const membership = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: member.id,
+        },
+      },
+    });
+    assert.equal(membership, null);
+  } finally {
+    if (teamId) {
+      await prisma.team.deleteMany({ where: { id: teamId } });
+    }
+
+    if (users.length > 0) {
+      await prisma.user.deleteMany({
+        where: { id: { in: users.map((user) => user.id) } },
+      });
+    }
+
+    await prisma.$disconnect();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
