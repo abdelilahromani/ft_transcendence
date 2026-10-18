@@ -1,14 +1,14 @@
 import argon2 from "argon2";
 import { prisma } from "../utils/prisma";
 import type {
-  RegisterInput,
+	RegisterInput,
 } from "../validators/auth.validator";
 
 export class UserAlreadyExistsError extends Error {
-  constructor() {
-    super("Username or email already in use");
-    this.name = "UserAlreadyExistsError";
-  }
+	constructor() {
+		super("Username or email already in use");
+		this.name = "UserAlreadyExistsError";
+	}
 }
 
 export async function registerService(data: RegisterInput) {
@@ -18,10 +18,10 @@ export async function registerService(data: RegisterInput) {
 				{ email: data.email },
 			],
 		}
-	})
+	});
 
 	if (user) {
-		throw new UserAlreadyExistsError()
+		throw new UserAlreadyExistsError();
 	}
 
 	const hash = await argon2.hash(data.password);
@@ -41,6 +41,4 @@ export async function registerService(data: RegisterInput) {
 		},
 	}); 
 }
-
-
 
