@@ -106,6 +106,7 @@ echo "Applying migrations and seeding the database..."
   cd "${PROJECT_ROOT}/backend"
   ./node_modules/.bin/prisma migrate deploy
   npm run seed
+  npm test
 )
 
 echo
