@@ -3,6 +3,7 @@ import { prisma } from "../utils/prisma";
 import type {
 	RegisterInput,
 } from "../validators/auth.validator";
+import { Prisma } from "../generated/prisma/client";
 
 export class UserAlreadyExistsError extends Error {
 	constructor() {
@@ -25,20 +26,28 @@ export async function registerService(data: RegisterInput) {
 	}
 
 	const hash = await argon2.hash(data.password);
-	return prisma.user.create({
-		data: {
-				username: data.username,
-				email: data.email,
-				passwordHash: hash
-		},
-		select: {
-				id: true,
-				username: true,
-				email: true,
-				avatarUrl: true,
-				globalRole: true,
-				createdAt: true
-		},
-	}); 
+	try {
+		const created = await prisma.user.create({
+			data: {
+					username: data.username,
+					email: data.email,
+					passwordHash: hash
+			},
+			select: {
+					id: true,
+					username: true,
+					email: true,
+					avatarUrl: true,
+					globalRole: true,
+					createdAt: true
+			},
+		}); 
+		return created;
+	} catch (error) {
+		if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+			throw new UserAlreadyExistsError();
+		}
+		throw error;
+	}
 }
 
