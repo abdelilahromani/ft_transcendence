@@ -8,9 +8,9 @@ import authRoutes from "./auth.routes"
 
 const router = Router();
 
-router.use("/tasks", taskRoutes);
 router.use("/api-key", apiKeyRoutes);
 router.use("/public/tasks", apiKeyAuth, publicApiRateLimit, taskRoutes);
+router.use("/tasks", taskRoutes);
 router.use("/teams", teamRoutes);
 router.use("/auth", authRoutes);
 
