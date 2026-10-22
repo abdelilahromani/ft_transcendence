@@ -5,8 +5,69 @@ import type {
   UpdateTaskInput,
 } from "../validators/task.validator";
 
-export async function createTaskService(data: CreateTaskInput) {
-  return prisma.task.create({
+async function isTeamMember(userId: string, teamId: string) {
+  const membership = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId,
+      },
+    },
+  });
+
+  return membership !== null;
+}
+
+async function canManageTasks(userId: string, teamId: string) {
+  const membership = await prisma.teamMember.findUnique({
+    where: {
+      teamId_userId: {
+        teamId,
+        userId,
+      },
+    },
+  });
+
+  return membership?.role === "OWNER" || membership?.role === "MANAGER";
+}
+
+async function getAccessibleTask(id: string, userId: string) {
+  return prisma.task.findFirst({
+    where: {
+      id,
+      team: {
+        members: {
+          some: {
+            userId,
+          },
+        },
+      },
+    },
+  });
+}
+
+export async function createTaskService(userId: string, data: CreateTaskInput) {
+  const canManage = await canManageTasks(userId, data.teamId);
+
+  if (!canManage) {
+    return {
+      success: false as const,
+      reason: "NO_TASK_PERMISSION" as const,
+    };
+  }
+
+  if (data.assigneeId) {
+    const assigneeIsMember = await isTeamMember(data.assigneeId, data.teamId);
+
+    if (!assigneeIsMember) {
+      return {
+        success: false as const,
+        reason: "INVALID_ASSIGNEE" as const,
+      };
+    }
+  }
+
+  const task = await prisma.task.create({
     data: {
       title: data.title,
       description: data.description,
@@ -14,27 +75,36 @@ export async function createTaskService(data: CreateTaskInput) {
       deadline: data.deadline ? new Date(data.deadline) : null,
       teamId: data.teamId,
       assigneeId: data.assigneeId ?? null,
-      createdById: data.createdById,
+      createdById: userId,
     },
   });
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
-export async function getTasksService(query: TasksQueryInput) {
+export async function getTasksService(userId: string, query: TasksQueryInput) {
   const page = query.page ?? 1;
   const limit = query.limit ?? 20;
   const skip = (page - 1) * limit;
 
   const where = {
+    team: {
+      members: {
+        some: {
+          userId,
+        },
+      },
+    },
     status: query.status,
     teamId: query.teamId,
     assigneeId: query.assigneeId,
-
     deadline: {
       gte: query.deadlineFrom ? new Date(query.deadlineFrom) : undefined,
-
       lte: query.deadlineTo ? new Date(query.deadlineTo) : undefined,
     },
-
     OR: query.search
       ? [
           {
@@ -56,17 +126,14 @@ export async function getTasksService(query: TasksQueryInput) {
   const [tasks, total] = await Promise.all([
     prisma.task.findMany({
       where,
-
       orderBy: query.sort
         ? {
             [query.sort]: query.order ?? "asc",
           }
         : undefined,
-
       skip,
       take: limit,
     }),
-
     prisma.task.count({
       where,
     }),
@@ -83,22 +150,106 @@ export async function getTasksService(query: TasksQueryInput) {
   };
 }
 
-export async function getTaskService(id: string) {
-  return prisma.task.findUnique({ where: { id } });
+export async function getTaskService(id: string, userId: string) {
+  const task = await getAccessibleTask(id, userId);
+
+  if (!task) {
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
+  }
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
-export async function updateTaskService(id: string, data: UpdateTaskInput) {
-  return prisma.task.update({
-    where: { id },
+export async function updateTaskService(
+  id: string,
+  userId: string,
+  data: UpdateTaskInput,
+) {
+  const existingTask = await getAccessibleTask(id, userId);
+
+  if (!existingTask) {
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
+  }
+
+  const canManage = await canManageTasks(userId, existingTask.teamId);
+
+  if (!canManage) {
+    return {
+      success: false as const,
+      reason: "NO_TASK_PERMISSION" as const,
+    };
+  }
+
+  const targetAssigneeId = data.assigneeId ?? existingTask.assigneeId;
+
+  if (targetAssigneeId) {
+    const assigneeIsMember = await isTeamMember(
+      targetAssigneeId,
+      existingTask.teamId,
+    );
+
+    if (!assigneeIsMember) {
+      return {
+        success: false as const,
+        reason: "INVALID_ASSIGNEE" as const,
+      };
+    }
+  }
+
+  const task = await prisma.task.update({
+    where: {
+      id,
+    },
     data: {
-      ...data,
+      title: data.title,
+      description: data.description,
+      status: data.status,
       deadline: data.deadline ? new Date(data.deadline) : undefined,
+      assigneeId: data.assigneeId,
     },
   });
+
+  return {
+    success: true as const,
+    task,
+  };
 }
 
-export async function deleteTaskService(id: string) {
-  return prisma.task.delete({
-    where: { id },
+export async function deleteTaskService(id: string, userId: string) {
+  const existingTask = await getAccessibleTask(id, userId);
+
+  if (!existingTask) {
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
+  }
+
+  const canManage = await canManageTasks(userId, existingTask.teamId);
+
+  if (!canManage) {
+    return {
+      success: false as const,
+      reason: "NO_TASK_PERMISSION" as const,
+    };
+  }
+
+  await prisma.task.delete({
+    where: {
+      id,
+    },
   });
+
+  return {
+    success: true as const,
+  };
 }

@@ -1,227 +1,233 @@
 import "dotenv/config";
+import { createHash } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
-import {
-  PrismaClient,
-  TaskStatus,
-  TeamRole,
-} from "../src/generated/prisma/client";
+import { PrismaClient } from "../src/generated/prisma/client";
 
-const connectionString = process.env.DATABASE_URL;
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL!,
+});
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL is required to seed the database");
+const prisma = new PrismaClient({
+  adapter,
+});
+
+const users = {
+  ayoub: {
+    id: "11111111-1111-4111-8111-111111111111",
+    username: "ayoub",
+    email: "ayoub@teamroom.test",
+    globalRole: "USER" as const,
+    apiKey: "tr_test_ayoub_123456789",
+  },
+  sara: {
+    id: "22222222-2222-4222-8222-222222222222",
+    username: "sara",
+    email: "sara@teamroom.test",
+    globalRole: "USER" as const,
+    apiKey: "tr_test_sara_123456789",
+  },
+  adam: {
+    id: "33333333-3333-4333-8333-333333333333",
+    username: "adam",
+    email: "adam@teamroom.test",
+    globalRole: "USER" as const,
+    apiKey: "tr_test_adam_123456789",
+  },
+};
+
+const teams = {
+  teamRoom: {
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    name: "TeamRoom Dev",
+    description: "Main TeamRoom development team",
+    createdById: users.ayoub.id,
+  },
+  school: {
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    name: "School Project",
+    description: "Mock school project team",
+    createdById: users.sara.id,
+  },
+  sideProject: {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    name: "Side Project",
+    description: "Small side-project team",
+    createdById: users.adam.id,
+  },
+};
+
+const memberships = [
+  {
+    teamId: teams.teamRoom.id,
+    userId: users.ayoub.id,
+    role: "OWNER" as const,
+  },
+  {
+    teamId: teams.teamRoom.id,
+    userId: users.sara.id,
+    role: "MEMBER" as const,
+  },
+  {
+    teamId: teams.teamRoom.id,
+    userId: users.adam.id,
+    role: "MEMBER" as const,
+  },
+  {
+    teamId: teams.school.id,
+    userId: users.sara.id,
+    role: "OWNER" as const,
+  },
+  {
+    teamId: teams.school.id,
+    userId: users.ayoub.id,
+    role: "MEMBER" as const,
+  },
+  {
+    teamId: teams.sideProject.id,
+    userId: users.adam.id,
+    role: "OWNER" as const,
+  },
+];
+
+const tasks = [
+  {
+    title: "Setup Nginx",
+    description: "Configure Nginx as reverse proxy for TeamRoom",
+    status: "TODO" as const,
+    deadline: new Date("2026-10-20T18:00:00Z"),
+    teamId: teams.teamRoom.id,
+    assigneeId: users.sara.id,
+    createdById: users.ayoub.id,
+  },
+  {
+    title: "Build task list page",
+    description: "Create the task list interface for TeamRoom",
+    status: "IN_PROGRESS" as const,
+    deadline: new Date("2026-10-22T15:30:00Z"),
+    teamId: teams.teamRoom.id,
+    assigneeId: users.adam.id,
+    createdById: users.ayoub.id,
+  },
+  {
+    title: "Fix backend validation",
+    description: "Improve validation for task create and update endpoints",
+    status: "TODO" as const,
+    deadline: new Date("2026-10-25T12:00:00Z"),
+    teamId: teams.teamRoom.id,
+    assigneeId: users.sara.id,
+    createdById: users.ayoub.id,
+  },
+  {
+    title: "Write API documentation",
+    description: "Document task endpoints and expected request bodies",
+    status: "DONE" as const,
+    deadline: new Date("2026-10-18T10:00:00Z"),
+    teamId: teams.school.id,
+    assigneeId: users.ayoub.id,
+    createdById: users.sara.id,
+  },
+  {
+    title: "Add task filtering",
+    description: "Support filtering tasks by status",
+    status: "IN_PROGRESS" as const,
+    deadline: new Date("2026-10-19T16:00:00Z"),
+    teamId: teams.school.id,
+    assigneeId: users.ayoub.id,
+    createdById: users.sara.id,
+  },
+  {
+    title: "Clean old test data",
+    description: null,
+    status: "DONE" as const,
+    deadline: null,
+    teamId: teams.sideProject.id,
+    assigneeId: null,
+    createdById: users.adam.id,
+  },
+];
+
+function hashApiKey(rawKey: string) {
+  return createHash("sha256").update(rawKey).digest("hex");
 }
 
-const adapter = new PrismaPg({ connectionString });
-const prisma = new PrismaClient({ adapter });
+async function clearDatabase() {
+  await prisma.apiKey.deleteMany();
+  await prisma.task.deleteMany();
+  await prisma.teamMember.deleteMany();
+  await prisma.team.deleteMany();
+  await prisma.user.deleteMany();
+}
 
-const ids = {
-  users: {
-    owner: "10000000-0000-4000-8000-000000000001",
-    developer: "10000000-0000-4000-8000-000000000002",
-    designer: "10000000-0000-4000-8000-000000000003",
-  },
-  teams: {
-    platform: "20000000-0000-4000-8000-000000000001",
-    product: "20000000-0000-4000-8000-000000000002",
-    maintenance: "20000000-0000-4000-8000-000000000003",
-  },
-  tasks: {
-    nginx: "30000000-0000-4000-8000-000000000001",
-    taskList: "30000000-0000-4000-8000-000000000002",
-    validation: "30000000-0000-4000-8000-000000000003",
-    documentation: "30000000-0000-4000-8000-000000000004",
-    filtering: "30000000-0000-4000-8000-000000000005",
-    cleanup: "30000000-0000-4000-8000-000000000006",
-  },
-} as const;
+async function seedUsers() {
+  await prisma.user.createMany({
+    data: Object.values(users).map((user) => ({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      globalRole: user.globalRole,
+    })),
+  });
+}
+
+async function seedTeams() {
+  await prisma.team.createMany({
+    data: Object.values(teams),
+  });
+}
+
+async function seedMemberships() {
+  await prisma.teamMember.createMany({
+    data: memberships,
+  });
+}
+
+async function seedTasks() {
+  await prisma.task.createMany({
+    data: tasks,
+  });
+}
+
+async function seedApiKeys() {
+  await prisma.apiKey.createMany({
+    data: Object.values(users).map((user) => ({
+      userId: user.id,
+      keyHash: hashApiKey(user.apiKey),
+    })),
+  });
+}
+
+function printSeedInfo() {
+  console.log("Seed completed");
+
+  console.log("\nMock users:");
+
+  for (const user of Object.values(users)) {
+    console.log(`${user.username}: ${user.id}`);
+  }
+
+  console.log("\nMock API keys:");
+
+  for (const user of Object.values(users)) {
+    console.log(`${user.username}: ${user.apiKey}`);
+  }
+}
 
 async function main() {
-  await prisma.$transaction(async (tx) => {
-    const users = [
-      {
-        id: ids.users.owner,
-        username: "seed_owner",
-        email: "owner.seed@teamroom.local",
-      },
-      {
-        id: ids.users.developer,
-        username: "seed_developer",
-        email: "developer.seed@teamroom.local",
-      },
-      {
-        id: ids.users.designer,
-        username: "seed_designer",
-        email: "designer.seed@teamroom.local",
-      },
-    ];
+  await clearDatabase();
 
-    for (const user of users) {
-      await tx.user.upsert({
-        where: { id: user.id },
-        update: {
-          username: user.username,
-          email: user.email,
-        },
-        create: user,
-      });
-    }
+  await seedUsers();
+  await seedTeams();
+  await seedMemberships();
+  await seedTasks();
+  await seedApiKeys();
 
-    const teams = [
-      {
-        id: ids.teams.platform,
-        name: "Platform Team",
-        description: "Infrastructure and backend development",
-        createdById: ids.users.owner,
-      },
-      {
-        id: ids.teams.product,
-        name: "Product Team",
-        description: "Frontend and product development",
-        createdById: ids.users.owner,
-      },
-      {
-        id: ids.teams.maintenance,
-        name: "Maintenance Team",
-        description: "Maintenance and cleanup work",
-        createdById: ids.users.designer,
-      },
-    ];
-
-    for (const team of teams) {
-      await tx.team.upsert({
-        where: { id: team.id },
-        update: {
-          name: team.name,
-          description: team.description,
-          createdById: team.createdById,
-        },
-        create: team,
-      });
-    }
-
-    const memberships = [
-      {
-        teamId: ids.teams.platform,
-        userId: ids.users.owner,
-        role: TeamRole.OWNER,
-      },
-      {
-        teamId: ids.teams.platform,
-        userId: ids.users.developer,
-        role: TeamRole.MEMBER,
-      },
-      {
-        teamId: ids.teams.product,
-        userId: ids.users.owner,
-        role: TeamRole.OWNER,
-      },
-      {
-        teamId: ids.teams.product,
-        userId: ids.users.designer,
-        role: TeamRole.MEMBER,
-      },
-      {
-        teamId: ids.teams.maintenance,
-        userId: ids.users.designer,
-        role: TeamRole.OWNER,
-      },
-    ];
-
-    for (const membership of memberships) {
-      await tx.teamMember.upsert({
-        where: {
-          teamId_userId: {
-            teamId: membership.teamId,
-            userId: membership.userId,
-          },
-        },
-        update: { role: membership.role },
-        create: membership,
-      });
-    }
-
-    const tasks = [
-      {
-        id: ids.tasks.nginx,
-        title: "Setup Nginx",
-        description: "Configure Nginx as reverse proxy for TeamRoom",
-        status: TaskStatus.TODO,
-        deadline: new Date("2026-10-20T18:00:00Z"),
-        teamId: ids.teams.platform,
-        assigneeId: ids.users.developer,
-        createdById: ids.users.owner,
-      },
-      {
-        id: ids.tasks.taskList,
-        title: "Build task list page",
-        description: "Create the task list interface for TeamRoom",
-        status: TaskStatus.IN_PROGRESS,
-        deadline: new Date("2026-10-22T15:30:00Z"),
-        teamId: ids.teams.platform,
-        assigneeId: ids.users.developer,
-        createdById: ids.users.owner,
-      },
-      {
-        id: ids.tasks.validation,
-        title: "Fix backend validation",
-        description: "Improve validation for task create and update endpoints",
-        status: TaskStatus.TODO,
-        deadline: new Date("2026-10-25T12:00:00Z"),
-        teamId: ids.teams.platform,
-        assigneeId: ids.users.developer,
-        createdById: ids.users.owner,
-      },
-      {
-        id: ids.tasks.documentation,
-        title: "Write API documentation",
-        description: "Document the task endpoints and expected request bodies",
-        status: TaskStatus.DONE,
-        deadline: new Date("2026-10-18T10:00:00Z"),
-        teamId: ids.teams.product,
-        assigneeId: ids.users.owner,
-        createdById: ids.users.designer,
-      },
-      {
-        id: ids.tasks.filtering,
-        title: "Add task filtering",
-        description: "Support filtering tasks by status",
-        status: TaskStatus.IN_PROGRESS,
-        deadline: new Date("2026-10-19T16:00:00Z"),
-        teamId: ids.teams.product,
-        assigneeId: ids.users.owner,
-        createdById: ids.users.designer,
-      },
-      {
-        id: ids.tasks.cleanup,
-        title: "Clean old test data",
-        description: null,
-        status: TaskStatus.DONE,
-        deadline: null,
-        teamId: ids.teams.maintenance,
-        assigneeId: null,
-        createdById: ids.users.designer,
-      },
-    ];
-
-    for (const task of tasks) {
-      const { id, ...data } = task;
-
-      await tx.task.upsert({
-        where: { id },
-        update: data,
-        create: task,
-      });
-    }
-  });
-
-  console.log("Seed completed: 3 users, 3 teams and 6 tasks are ready");
+  printSeedInfo();
 }
 
 main()
-  .catch((error: unknown) => {
-    console.error("Seed failed", error);
-    process.exitCode = 1;
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();

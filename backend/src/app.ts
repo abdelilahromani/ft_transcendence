@@ -14,7 +14,7 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.get("/hello", (_req, res) => {
+app.get("/", (_req, res) => {
   res.json({
     hello: "Ouedzem",
   });
