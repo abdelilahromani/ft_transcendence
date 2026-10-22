@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "rootDir": "./src",
+    "rootDir": ".",
     "outDir": "./dist",
     "module": "ESNext",
     "moduleResolution": "bundler",
@@ -15,6 +15,6 @@
     "skipLibCheck": true
   },
 
-  "include": ["src/**/*.ts", "prisma7.config.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "prisma7.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

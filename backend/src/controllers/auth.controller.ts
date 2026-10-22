@@ -1,0 +1,38 @@
+import type { Request, Response, NextFunction } from "express";
+import { z } from "zod";
+
+import {
+  registerSchema,
+} from "../validators/auth.validator";
+
+import {
+  registerService,
+  UserAlreadyExistsError,
+} from "../services/auth.service"
+
+export async function register(
+  req: Request,
+  res: Response, 
+  next: NextFunction,
+) {
+  try {
+    const result = registerSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid user data",
+        details: z.flattenError(result.error),
+      });
+    }
+
+    const user = await registerService(
+          result.data,
+    );
+
+    return res.status(201).json(user); 
+  } catch (error) {
+    if (error instanceof UserAlreadyExistsError) {
+      return res.status(409).json({ message: error.message });
+    }
+    next(error);
+  }
+}
