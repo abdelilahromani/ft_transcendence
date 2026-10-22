@@ -2,12 +2,15 @@ import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
 import {
+  loginSchema,
   registerSchema,
 } from "../validators/auth.validator";
 
 import {
   registerService,
+  loginService,
   UserAlreadyExistsError,
+  InvalidCredentialsError,
 } from "../services/auth.service"
 
 export async function register(
@@ -32,6 +35,33 @@ export async function register(
   } catch (error) {
     if (error instanceof UserAlreadyExistsError) {
       return res.status(409).json({ message: error.message });
+    }
+    next(error);
+  }
+}
+
+export async function login(
+  req: Request,
+  res: Response, 
+  next: NextFunction,
+) {
+  try {
+    const result = loginSchema.safeParse(req.body);
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid user data",
+        details: z.flattenError(result.error),
+      });
+    }
+
+    const user = await loginService(
+          result.data,
+    );
+
+    return res.status(200).json(user); 
+  } catch (error) {
+    if (error instanceof InvalidCredentialsError) {
+      return res.status(401).json({ message: error.message });
     }
     next(error);
   }
