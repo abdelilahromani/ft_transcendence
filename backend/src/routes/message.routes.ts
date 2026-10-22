@@ -1,7 +1,12 @@
 import { Router } from "express";
+import {
+  createMessage,
+  listMessages,
+} from "../controllers/message.controller";
 
 const router = Router({ mergeParams: true });
 
-// Message endpoints will be added after their controllers exist.
+router.get("/", listMessages);
+router.post("/", createMessage);
 
 export default router;
