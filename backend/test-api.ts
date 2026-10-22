@@ -3,10 +3,10 @@ const BASE_URL = process.env.API_URL ?? "http://localhost:3000";
 const API_KEYS = {
   ayoub: "tr_test_ayoub_123456789",
   sara: "tr_test_sara_123456789",
+  adam: "tr_test_adam_123456789",
 };
 
 const TEAMROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const SCHOOL_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const SIDE_PROJECT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const SARA_ID = "22222222-2222-4222-8222-222222222222";
@@ -68,11 +68,13 @@ async function runTest(test: TestCase) {
   try {
     await test.run(ctx);
     passed++;
+
     console.log(`${GREEN}[OK]${RESET} ${test.name}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
     console.log(`${RED}[KO]${RESET} ${test.name}`);
+
     console.log(`     ${RED}${message}${RESET}`);
   }
 }
@@ -82,9 +84,11 @@ const tests: TestCase[] = [
     name: "Reject request without API key",
     run: async () => {
       const res = await api("/api/public/tasks");
+
       expect(res.status === 401, `Expected 401, got ${res.status}`);
     },
   },
+
   {
     name: "Reject invalid API key",
     run: async () => {
@@ -97,6 +101,7 @@ const tests: TestCase[] = [
       expect(res.status === 401, `Expected 401, got ${res.status}`);
     },
   },
+
   {
     name: "Reject invalid authorization scheme",
     run: async () => {
@@ -109,31 +114,39 @@ const tests: TestCase[] = [
       expect(res.status === 401, `Expected 401, got ${res.status}`);
     },
   },
+
   {
     name: "GET accessible tasks",
     run: async () => {
       const res = await api("/api/public/tasks", {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(Array.isArray(body?.tasks), "tasks should be an array");
+
       expect(body?.pagination !== undefined, "pagination is missing");
     },
   },
+
   {
     name: "User cannot list tasks from inaccessible team",
     run: async () => {
       const res = await api(`/api/public/tasks?teamId=${SIDE_PROJECT_ID}`, {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(body?.tasks.length === 0, "Expected 0 inaccessible tasks");
     },
   },
+
   {
     name: "Unknown task returns 404",
     run: async () => {
@@ -144,12 +157,14 @@ const tests: TestCase[] = [
       expect(res.status === 404, `Expected 404, got ${res.status}`);
     },
   },
+
   {
     name: "Status filter works",
     run: async () => {
       const res = await api("/api/public/tasks?status=TODO", {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
@@ -159,12 +174,14 @@ const tests: TestCase[] = [
       }
     },
   },
+
   {
     name: "Team filter works",
     run: async () => {
       const res = await api(`/api/public/tasks?teamId=${TEAMROOM_ID}`, {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
@@ -174,12 +191,14 @@ const tests: TestCase[] = [
       }
     },
   },
+
   {
     name: "Assignee filter works",
     run: async () => {
       const res = await api(`/api/public/tasks?assigneeId=${SARA_ID}`, {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
@@ -192,15 +211,18 @@ const tests: TestCase[] = [
       }
     },
   },
+
   {
     name: "Text search works",
     run: async () => {
       const res = await api("/api/public/tasks?search=nginx", {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(body.tasks.length > 0, "Expected at least one search result");
 
       for (const task of body.tasks) {
@@ -213,6 +235,7 @@ const tests: TestCase[] = [
       }
     },
   },
+
   {
     name: "Deadline from filter works",
     run: async () => {
@@ -221,12 +244,14 @@ const tests: TestCase[] = [
       const res = await api(`/api/public/tasks?deadlineFrom=${from}`, {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
 
       for (const task of body.tasks) {
         expect(task.deadline !== null, "Task deadline should not be null");
+
         expect(
           new Date(task.deadline) >= new Date("2026-10-20T00:00:00Z"),
           `Unexpected deadline ${task.deadline}`,
@@ -234,6 +259,7 @@ const tests: TestCase[] = [
       }
     },
   },
+
   {
     name: "Sorting works",
     run: async () => {
@@ -243,11 +269,13 @@ const tests: TestCase[] = [
           headers: authHeaders(),
         },
       );
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
 
       const titles = body.tasks.map((task: any) => task.title);
+
       const sorted = [...titles].sort((a, b) => a.localeCompare(b));
 
       expect(
@@ -256,28 +284,36 @@ const tests: TestCase[] = [
       );
     },
   },
+
   {
     name: "Pagination works",
     run: async () => {
       const res = await api("/api/public/tasks?page=1&limit=2", {
         headers: authHeaders(),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(body.tasks.length <= 2, "Returned more than 2 tasks");
+
       expect(body.pagination.page === 1, "Expected page 1");
+
       expect(body.pagination.limit === 2, "Expected limit 2");
+
       expect(
         typeof body.pagination.total === "number",
         "pagination.total is missing",
       );
+
       expect(
         typeof body.pagination.totalPages === "number",
         "pagination.totalPages is missing",
       );
     },
   },
+
   {
     name: "Reject invalid status query",
     run: async () => {
@@ -288,6 +324,7 @@ const tests: TestCase[] = [
       expect(res.status === 400, `Expected 400, got ${res.status}`);
     },
   },
+
   {
     name: "Reject invalid pagination limit",
     run: async () => {
@@ -298,6 +335,7 @@ const tests: TestCase[] = [
       expect(res.status === 400, `Expected 400, got ${res.status}`);
     },
   },
+
   {
     name: "MEMBER cannot create task",
     run: async () => {
@@ -313,6 +351,7 @@ const tests: TestCase[] = [
       expect(res.status === 403, `Expected 403, got ${res.status}`);
     },
   },
+
   {
     name: "Reject creating task in inaccessible team",
     run: async () => {
@@ -328,6 +367,7 @@ const tests: TestCase[] = [
       expect(res.status === 403, `Expected 403, got ${res.status}`);
     },
   },
+
   {
     name: "Reject assignee who is not team member",
     run: async () => {
@@ -344,6 +384,7 @@ const tests: TestCase[] = [
       expect(res.status === 400, `Expected 400, got ${res.status}`);
     },
   },
+
   {
     name: "Reject invalid create payload",
     run: async () => {
@@ -359,6 +400,7 @@ const tests: TestCase[] = [
       expect(res.status === 400, `Expected 400, got ${res.status}`);
     },
   },
+
   {
     name: "OWNER can create task",
     run: async (ctx) => {
@@ -374,11 +416,15 @@ const tests: TestCase[] = [
           assigneeId: SARA_ID,
         }),
       });
+
       const body = await json(res);
 
       expect(res.status === 201, `Expected 201, got ${res.status}`);
+
       expect(body?.task !== undefined, "Response has no task");
+
       expect(body?.task.id !== undefined, "Created task has no id");
+
       expect(
         body.task.teamId === TEAMROOM_ID,
         "Task was created in wrong team",
@@ -387,6 +433,7 @@ const tests: TestCase[] = [
       ctx.teamRoomTaskId = body.task.id;
     },
   },
+
   {
     name: "MEMBER can read team task",
     run: async (ctx) => {
@@ -395,12 +442,15 @@ const tests: TestCase[] = [
       const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
         headers: authHeaders(API_KEYS.sara),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(body?.task.id === ctx.teamRoomTaskId, "Wrong task returned");
     },
   },
+
   {
     name: "MEMBER cannot update task",
     run: async (ctx) => {
@@ -417,6 +467,7 @@ const tests: TestCase[] = [
       expect(res.status === 403, `Expected 403, got ${res.status}`);
     },
   },
+
   {
     name: "OWNER cannot assign task to non-member",
     run: async (ctx) => {
@@ -433,6 +484,7 @@ const tests: TestCase[] = [
       expect(res.status === 400, `Expected 400, got ${res.status}`);
     },
   },
+
   {
     name: "OWNER can update task",
     run: async (ctx) => {
@@ -446,19 +498,23 @@ const tests: TestCase[] = [
           status: "IN_PROGRESS",
         }),
       });
+
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
+
       expect(
         body?.task.title === "Updated moulinette task",
         "Task title was not updated",
       );
+
       expect(
         body?.task.status === "IN_PROGRESS",
         "Task status was not updated",
       );
     },
   },
+
   {
     name: "Task team cannot be changed after creation",
     run: async (ctx) => {
@@ -479,40 +535,49 @@ const tests: TestCase[] = [
       const body = await json(res);
 
       expect(res.status === 200, `Expected 200 or 400, got ${res.status}`);
+
       expect(body?.task.teamId === TEAMROOM_ID, "Task teamId was changed");
     },
   },
+
   {
-    name: "OWNER can create task in another owned team",
+    name: "OWNER can create task in isolated team",
     run: async (ctx) => {
       const res = await api("/api/public/tasks", {
         method: "POST",
-        headers: authHeaders(API_KEYS.sara),
+        headers: authHeaders(API_KEYS.adam),
         body: JSON.stringify({
-          title: "Private School task",
-          teamId: SCHOOL_ID,
+          title: "Private Side Project task",
+          teamId: SIDE_PROJECT_ID,
         }),
       });
+
       const body = await json(res);
 
       expect(res.status === 201, `Expected 201, got ${res.status}`);
+
       expect(body?.task?.id !== undefined, "Created task has no id");
 
-      ctx.schoolTaskId = body.task.id;
+      ctx.sideProjectTaskId = body.task.id;
     },
   },
+
   {
     name: "Non-member cannot read task from another team",
     run: async (ctx) => {
-      expect(ctx.schoolTaskId !== null, "No school task was created");
+      expect(
+        ctx.sideProjectTaskId !== null,
+        "No side project task was created",
+      );
 
-      const res = await api(`/api/public/tasks/${ctx.schoolTaskId}`, {
-        headers: authHeaders(),
+      const res = await api(`/api/public/tasks/${ctx.sideProjectTaskId}`, {
+        headers: authHeaders(API_KEYS.ayoub),
       });
 
       expect(res.status === 404, `Expected 404, got ${res.status}`);
     },
   },
+
   {
     name: "MEMBER cannot delete task",
     run: async (ctx) => {
@@ -526,6 +591,7 @@ const tests: TestCase[] = [
       expect(res.status === 403, `Expected 403, got ${res.status}`);
     },
   },
+
   {
     name: "OWNER can delete task",
     run: async (ctx) => {
@@ -539,6 +605,7 @@ const tests: TestCase[] = [
       expect(res.status === 200, `Expected 200, got ${res.status}`);
     },
   },
+
   {
     name: "Deleted task is no longer accessible",
     run: async (ctx) => {
@@ -553,21 +620,26 @@ const tests: TestCase[] = [
       ctx.teamRoomTaskId = null;
     },
   },
-  {
-    name: "OWNER can clean up second team task",
-    run: async (ctx) => {
-      expect(ctx.schoolTaskId !== null, "No school task was created");
 
-      const res = await api(`/api/public/tasks/${ctx.schoolTaskId}`, {
+  {
+    name: "OWNER can clean up isolated team task",
+    run: async (ctx) => {
+      expect(
+        ctx.sideProjectTaskId !== null,
+        "No side project task was created",
+      );
+
+      const res = await api(`/api/public/tasks/${ctx.sideProjectTaskId}`, {
         method: "DELETE",
-        headers: authHeaders(API_KEYS.sara),
+        headers: authHeaders(API_KEYS.adam),
       });
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
 
-      ctx.schoolTaskId = null;
+      ctx.sideProjectTaskId = null;
     },
   },
+
   {
     name: "Rate limit allows requests before limit",
     run: async () => {
@@ -581,6 +653,7 @@ const tests: TestCase[] = [
       );
     },
   },
+
   {
     name: "Rate limit returns 429 after too many requests",
     run: async () => {
@@ -631,11 +704,13 @@ async function main() {
   }
 
   console.log(`${CYAN}========================================${RESET}`);
+
   console.log(
     `Result: ${
       passed === total ? GREEN : YELLOW
     }${passed}/${total}${RESET} passed`,
   );
+
   console.log();
 
   process.exit(passed === total ? 0 : 1);
