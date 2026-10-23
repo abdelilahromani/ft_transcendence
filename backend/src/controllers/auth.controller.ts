@@ -54,11 +54,18 @@ export async function login(
       });
     }
 
-    const user = await loginService(
+    const session = await loginService(
           result.data,
     );
-
-    return res.status(200).json(user); 
+    res.cookie(
+      "token", session.token,
+      { 
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        secure: process.env.NODE_ENV === "production"
+      });
+    return res.status(200).json(session.user); 
   } catch (error) {
     if (error instanceof InvalidCredentialsError) {
       return res.status(401).json({ message: error.message });

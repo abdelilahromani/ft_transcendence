@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import jwt from "jsonwebtoken"
 import { prisma } from "../utils/prisma";
 import type {
 	RegisterInput,
@@ -75,12 +76,16 @@ export async function loginService(data: LoginInput) {
 		throw new InvalidCredentialsError();
 	}
 
-	return { 
-		id: user.id,
-		username: user.username,
-		email: user.email,
-		avatarUrl: user.avatarUrl,
-		globalRole: user.globalRole,
-		createdAt: user.createdAt
+	const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+
+	return { user:
+		{ 
+			id: user.id,
+			username: user.username,
+			email: user.email,
+			avatarUrl: user.avatarUrl,
+			globalRole: user.globalRole,
+			createdAt: user.createdAt
+		}, token: token
 	};
 }
