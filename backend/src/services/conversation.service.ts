@@ -2,7 +2,12 @@ import { ConversationType } from "../generated/prisma/enums";
 import { prisma } from "../utils/prisma";
 import type {
   CreateDirectConversationInput,
+  CreateTeamConversationInput,
 } from "../validators/conversation.validator";
+import {
+  TeamAccessDeniedError,
+  TeamNotFoundError,
+} from "./team.service";
 
 export class DirectConversationSelfError extends Error {
   constructor() {
@@ -139,6 +144,59 @@ export async function createDirectConversationService(
           },
         },
       },
+    },
+  });
+
+  return {
+    conversation,
+    created: true,
+  };
+}
+
+export async function createTeamConversationService(
+  currentUserId: string,
+  data: CreateTeamConversationInput,
+) {
+  const team = await prisma.team.findUnique({
+    where: {
+      id: data.teamId,
+    },
+    select: {
+      id: true,
+      name: true,
+      members: {
+        where: {
+          userId: currentUserId,
+        },
+        select: {
+          userId: true,
+        },
+        take: 1,
+      },
+      conversation: true,
+    },
+  });
+
+  if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  if (team.members.length === 0) {
+    throw new TeamAccessDeniedError();
+  }
+
+  if (team.conversation) {
+    return {
+      conversation: team.conversation,
+      created: false,
+    };
+  }
+
+  const conversation = await prisma.conversation.create({
+    data: {
+      type: ConversationType.TEAM,
+      teamId: team.id,
+      name: team.name,
     },
   });
 
