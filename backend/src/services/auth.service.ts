@@ -1,7 +1,9 @@
 import argon2 from "argon2";
+import jwt from "jsonwebtoken"
 import { prisma } from "../utils/prisma";
 import type {
 	RegisterInput,
+	LoginInput,
 } from "../validators/auth.validator";
 import { Prisma } from "../generated/prisma/client";
 
@@ -12,6 +14,13 @@ export class UserAlreadyExistsError extends Error {
 	}
 }
 
+export class InvalidCredentialsError extends Error {
+	constructor() {
+		super("Invalid email or password");
+		this.name = "InvalidCredentialsError";
+	}
+}
+
 export async function registerService(data: RegisterInput) {
 	const user = await prisma.user.findFirst({ where: { 
 			OR: [
@@ -19,7 +28,7 @@ export async function registerService(data: RegisterInput) {
 				{ email: data.email },
 			],
 		}
-	});
+	});  
 
 	if (user) {
 		throw new UserAlreadyExistsError();
@@ -51,3 +60,32 @@ export async function registerService(data: RegisterInput) {
 	}
 }
 
+export async function loginService(data: LoginInput) {
+	const user = await prisma.user.findUnique({ where: {
+		email: data.email,
+	}});
+
+
+	if (!user || !user.passwordHash) {
+		throw new InvalidCredentialsError();
+	}
+
+	const ok = await argon2.verify(user.passwordHash, data.password);
+
+	if (!ok) {
+		throw new InvalidCredentialsError();
+	}
+
+	const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+
+	return { user:
+		{ 
+			id: user.id,
+			username: user.username,
+			email: user.email,
+			avatarUrl: user.avatarUrl,
+			globalRole: user.globalRole,
+			createdAt: user.createdAt
+		}, token: token
+	};
+}
