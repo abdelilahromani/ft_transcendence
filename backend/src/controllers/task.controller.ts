@@ -6,6 +6,7 @@ import {
   taskQuerySchema,
   updateTaskSchema,
 } from "../validators/task.validator";
+
 import {
   createTaskService,
   getTasksService,
@@ -20,6 +21,14 @@ export async function createTask(
   next: NextFunction,
 ) {
   try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
+
     const result = createTaskSchema.safeParse(req.body);
 
     if (!result.success) {
@@ -29,12 +38,25 @@ export async function createTask(
       });
     }
 
-    const task = await createTaskService({
-      ...result.data,
-      createdById: "Ayoub",
-    });
+    const serviceResult = await createTaskService(userId, result.data);
 
-    return res.status(201).json(task);
+    if (!serviceResult.success) {
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
+        return res.status(403).json({
+          error: "You do not have permission to create tasks",
+        });
+      }
+
+      if (serviceResult.reason === "INVALID_ASSIGNEE") {
+        return res.status(400).json({
+          error: "Assignee must be a member of the team",
+        });
+      }
+    }
+
+    return res.status(201).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -46,6 +68,14 @@ export async function getTasks(
   next: NextFunction,
 ) {
   try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
+
     const result = taskQuerySchema.safeParse(req.query);
 
     if (!result.success) {
@@ -55,7 +85,7 @@ export async function getTasks(
       });
     }
 
-    const data = await getTasksService(result.data);
+    const data = await getTasksService(userId, result.data);
 
     return res.status(200).json(data);
   } catch (error) {
@@ -69,12 +99,25 @@ export async function getTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
-    const task = await getTaskService(id);
-    if (!task) {
-      return res.status(404).json({ error: "Task not found" });
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
     }
-    return res.status(200).json({ task });
+
+    const serviceResult = await getTaskService(req.params.id, userId);
+
+    if (!serviceResult.success) {
+      return res.status(404).json({
+        error: "Task not found",
+      });
+    }
+
+    return res.status(200).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -86,7 +129,13 @@ export async function updateTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
+      });
+    }
 
     const result = updateTaskSchema.safeParse(req.body);
 
@@ -97,17 +146,35 @@ export async function updateTask(
       });
     }
 
-    const existingTask = await getTaskService(id);
+    const serviceResult = await updateTaskService(
+      req.params.id,
+      userId,
+      result.data,
+    );
 
-    if (!existingTask) {
-      return res.status(404).json({
-        error: "Task not found",
-      });
+    if (!serviceResult.success) {
+      if (serviceResult.reason === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "Task not found",
+        });
+      }
+
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
+        return res.status(403).json({
+          error: "You do not have permission to update tasks",
+        });
+      }
+
+      if (serviceResult.reason === "INVALID_ASSIGNEE") {
+        return res.status(400).json({
+          error: "Assignee must be a member of the team",
+        });
+      }
     }
 
-    const task = await updateTaskService(id, result.data);
-
-    return res.status(200).json({ task });
+    return res.status(200).json({
+      task: serviceResult.task,
+    });
   } catch (error) {
     next(error);
   }
@@ -119,17 +186,29 @@ export async function deleteTask(
   next: NextFunction,
 ) {
   try {
-    const id = req.params.id;
+    const userId = req.auth?.userId;
 
-    const task = await getTaskService(id);
-
-    if (!task) {
-      return res.status(404).json({
-        error: "Task not found",
+    if (!userId) {
+      return res.status(401).json({
+        error: "Unauthorized",
       });
     }
 
-    await deleteTaskService(id);
+    const serviceResult = await deleteTaskService(req.params.id, userId);
+
+    if (!serviceResult.success) {
+      if (serviceResult.reason === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "Task not found",
+        });
+      }
+
+      if (serviceResult.reason === "NO_TASK_PERMISSION") {
+        return res.status(403).json({
+          error: "You do not have permission to delete tasks",
+        });
+      }
+    }
 
     return res.status(200).json({
       message: "Task deleted successfully",
