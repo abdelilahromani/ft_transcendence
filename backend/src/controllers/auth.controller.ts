@@ -11,7 +11,8 @@ import {
   loginService,
   UserAlreadyExistsError,
   InvalidCredentialsError,
-} from "../services/auth.service"
+  getCurrentUserService,
+} from "../services/auth.service";
 
 export async function register(
   req: Request,
@@ -70,6 +71,25 @@ export async function login(
     if (error instanceof InvalidCredentialsError) {
       return res.status(401).json({ message: error.message });
     }
+    next(error);
+  }
+}
+
+export async function me(
+  req: Request,
+  res: Response, 
+  next: NextFunction,
+) {
+  try {
+    const user = await getCurrentUserService(res.locals.userId);
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    return res.status(200).json(user); 
+  } catch (error) {
     next(error);
   }
 }
