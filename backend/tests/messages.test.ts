@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import test from "node:test";
+import jwt from "jsonwebtoken";
 import app from "../src/app";
 import { ConversationType, TeamRole } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
+
+const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret";
+process.env.JWT_SECRET = jwtSecret;
 
 test("message API enforces conversation access", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -28,7 +32,11 @@ test("message API enforces conversation access", async () => {
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
-        ...(userId ? { "x-user-id": userId } : {}),
+        ...(userId
+          ? {
+              cookie: `token=${jwt.sign({ userId }, jwtSecret)}`,
+            }
+          : {}),
         ...(body ? { "content-type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
