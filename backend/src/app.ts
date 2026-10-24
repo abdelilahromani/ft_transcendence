@@ -1,14 +1,21 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import router from "./routes";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/error-handler";
 
+const frontendOrigin = process.env.FRONTEND_ORIGIN;
+
+if (!frontendOrigin) {
+  throw new Error("FRONTEND_ORIGIN is required");
+}
+
 const app = express();
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173",
+    origin: frontendOrigin,
     credentials: true,
   }),
 );
