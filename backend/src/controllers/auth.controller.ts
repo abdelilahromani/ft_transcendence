@@ -93,3 +93,17 @@ export async function me(
     next(error);
   }
 }
+
+export function logout(
+  _req: Request,
+  res: Response, 
+) {
+  res.clearCookie("token", 
+    { 
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production"
+  });
+
+  return res.status(204).send();
+}
