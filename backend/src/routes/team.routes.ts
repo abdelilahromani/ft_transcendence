@@ -11,19 +11,29 @@ import {
   updateTeamMemberRole,
   updateTeam,
 } from "../controllers/team.controller";
-import { requireUser } from "../middleware/require-user";
+import { GlobalRole } from "../generated/prisma/enums";
+import { loadCurrentUser } from "../middleware/load-current-user";
+import { requireAuth } from "../middleware/require-auth";
+import { requireGlobalRole } from "../middleware/require-global-role";
 
 const router = Router();
+const canWrite = requireGlobalRole(
+  GlobalRole.ADMIN,
+  GlobalRole.MODERATOR,
+  GlobalRole.USER,
+);
 
-router.get("/", requireUser, getTeams);
-router.get("/:teamId/members", requireUser, getTeamMembers);
-router.post("/:teamId/members", requireUser, addTeamMember);
-router.patch("/:teamId/members/:userId", requireUser, updateTeamMemberRole);
-router.delete("/:teamId/members/me", requireUser, leaveTeam);
-router.delete("/:teamId/members/:userId", requireUser, removeTeamMember);
-router.get("/:teamId", requireUser, getTeam);
-router.post("/", requireUser, createTeam);
-router.patch("/:teamId", requireUser, updateTeam);
-router.delete("/:teamId", requireUser, deleteTeam);
+router.use(requireAuth, loadCurrentUser);
+
+router.get("/", getTeams);
+router.get("/:teamId/members", getTeamMembers);
+router.post("/:teamId/members", canWrite, addTeamMember);
+router.patch("/:teamId/members/:userId", canWrite, updateTeamMemberRole);
+router.delete("/:teamId/members/me", leaveTeam);
+router.delete("/:teamId/members/:userId", canWrite, removeTeamMember);
+router.get("/:teamId", getTeam);
+router.post("/", canWrite, createTeam);
+router.patch("/:teamId", canWrite, updateTeam);
+router.delete("/:teamId", canWrite, deleteTeam);
 
 export default router;

@@ -2,26 +2,37 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import test from "node:test";
+import jwt from "jsonwebtoken";
 import app from "../src/app";
-import { TeamRole } from "../src/generated/prisma/enums";
+import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
+
+const testJwtSecret = "team-membership-test-secret";
+process.env.JWT_SECRET = testJwtSecret;
 
 type TestUser = {
   id: string;
   username: string;
   email: string;
+  globalRole: GlobalRole;
 };
 
-async function createUser(label: string, suffix: string): Promise<TestUser> {
+async function createUser(
+  label: string,
+  suffix: string,
+  globalRole: GlobalRole = GlobalRole.USER,
+): Promise<TestUser> {
   return prisma.user.create({
     data: {
       username: `${label}_${suffix}`,
       email: `${label}_${suffix}@test.local`,
+      globalRole,
     },
     select: {
       id: true,
       username: true,
       email: true,
+      globalRole: true,
     },
   });
 }
@@ -44,10 +55,14 @@ test("team membership API respects team roles", async () => {
     userId?: string,
     body?: object,
   ) {
+    const token = userId
+      ? jwt.sign({ userId }, testJwtSecret, { expiresIn: "5m" })
+      : undefined;
+
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
-        ...(userId ? { "x-user-id": userId } : {}),
+        ...(token ? { cookie: `token=${token}` } : {}),
         ...(body ? { "content-type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -66,7 +81,8 @@ test("team membership API respects team roles", async () => {
     const member = await createUser("member", suffix);
     const newMember = await createUser("new_member", suffix);
     const outsider = await createUser("outsider", suffix);
-    users.push(owner, manager, member, newMember, outsider);
+    const guest = await createUser("guest", suffix, GlobalRole.GUEST);
+    users.push(owner, manager, member, newMember, outsider, guest);
 
     const team = await prisma.team.create({
       data: {
@@ -82,6 +98,7 @@ test("team membership API respects team roles", async () => {
         { teamId, userId: owner.id, role: TeamRole.OWNER },
         { teamId, userId: manager.id, role: TeamRole.MANAGER },
         { teamId, userId: member.id, role: TeamRole.MEMBER },
+        { teamId, userId: guest.id, role: TeamRole.MEMBER },
       ],
     });
 
@@ -90,9 +107,32 @@ test("team membership API respects team roles", async () => {
     const noAuth = await request("GET", membersPath);
     assert.equal(noAuth.status, 401);
 
+    const invalidTokenResponse = await fetch(`${baseUrl}${membersPath}`, {
+      headers: { cookie: "token=invalid-token" },
+    });
+    assert.equal(invalidTokenResponse.status, 401);
+
+    const deletedUser = await createUser("deleted", suffix);
+    await prisma.user.delete({ where: { id: deletedUser.id } });
+
+    const deletedUserResponse = await request(
+      "GET",
+      "/api/teams",
+      deletedUser.id,
+    );
+    assert.equal(deletedUserResponse.status, 401);
+
     const list = await request("GET", membersPath, member.id);
     assert.equal(list.status, 200);
-    assert.equal(list.body.members.length, 3);
+    assert.equal(list.body.members.length, 4);
+
+    const guestList = await request("GET", membersPath, guest.id);
+    assert.equal(guestList.status, 200);
+
+    const guestCreate = await request("POST", "/api/teams", guest.id, {
+      name: "Guest team",
+    });
+    assert.equal(guestCreate.status, 403);
 
     const outsiderList = await request("GET", membersPath, outsider.id);
     assert.equal(outsiderList.status, 403);
@@ -179,6 +219,13 @@ test("team membership API respects team roles", async () => {
       member.id,
     );
     assert.equal(memberLeave.status, 204);
+
+    const guestLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      guest.id,
+    );
+    assert.equal(guestLeave.status, 204);
 
     const membership = await prisma.teamMember.findUnique({
       where: {
