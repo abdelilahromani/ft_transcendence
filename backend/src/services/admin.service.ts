@@ -25,6 +25,70 @@ export class TeamOwnerCannotBecomeGuestError extends Error {
   }
 }
 
+export class AdminSelfDeleteError extends Error {
+  constructor() {
+    super("Use the account settings to delete your own account");
+    this.name = "AdminSelfDeleteError";
+  }
+}
+
+export class LastAdminDeleteError extends Error {
+  constructor() {
+    super("The last admin cannot be deleted");
+    this.name = "LastAdminDeleteError";
+  }
+}
+
+export class TeamOwnerDeleteError extends Error {
+  constructor() {
+    super("Transfer team ownership before deleting this user");
+    this.name = "TeamOwnerDeleteError";
+  }
+}
+
+export async function deleteAdminUserService(
+  userId: string,
+  currentUserId: string,
+) {
+  await prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        globalRole: true,
+        memberships: {
+          where: { role: TeamRole.OWNER },
+          select: { teamId: true },
+          take: 1,
+        },
+      },
+    });
+
+    if (!user) {
+      throw new AdminUserNotFoundError();
+    }
+
+    if (user.globalRole === GlobalRole.ADMIN) {
+      const adminCount = await tx.user.count({
+        where: { globalRole: GlobalRole.ADMIN },
+      });
+
+      if (adminCount === 1) {
+        throw new LastAdminDeleteError();
+      }
+    }
+
+    if (userId === currentUserId) {
+      throw new AdminSelfDeleteError();
+    }
+
+    if (user.memberships.length > 0) {
+      throw new TeamOwnerDeleteError();
+    }
+
+    await tx.user.delete({ where: { id: userId } });
+  });
+}
+
 export async function updateAdminUserService(
   userId: string,
   data: UpdateAdminUserInput,

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  deleteAdminUser,
   getAdminUser,
   getAdminUsers,
   updateAdminUser,
@@ -23,6 +24,11 @@ router.patch(
   "/users/:userId",
   requireGlobalRole(GlobalRole.ADMIN),
   updateAdminUser,
+);
+router.delete(
+  "/users/:userId",
+  requireGlobalRole(GlobalRole.ADMIN),
+  deleteAdminUser,
 );
 
 export default router;

@@ -4,9 +4,13 @@ import {
   UserAlreadyExistsError,
 } from "../services/auth.service";
 import {
+  AdminSelfDeleteError,
   AdminUserNotFoundError,
+  deleteAdminUserService,
   getAdminUsersService,
+  LastAdminDeleteError,
   LastAdminRequiredError,
+  TeamOwnerDeleteError,
   TeamOwnerCannotBecomeGuestError,
   updateAdminUserService,
 } from "../services/admin.service";
@@ -14,6 +18,40 @@ import {
   adminUserIdValidator,
   updateAdminUserValidator,
 } from "../validators/admin.validator";
+
+export async function deleteAdminUser(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const result = adminUserIdValidator.safeParse(req.params.userId);
+
+  if (!result.success) {
+    res.status(400).json({ message: "Invalid user ID" });
+    return;
+  }
+
+  try {
+    await deleteAdminUserService(result.data, res.locals.userId);
+    res.status(204).send();
+  } catch (error) {
+    if (error instanceof AdminUserNotFoundError) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof AdminSelfDeleteError ||
+      error instanceof LastAdminDeleteError ||
+      error instanceof TeamOwnerDeleteError
+    ) {
+      res.status(409).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function updateAdminUser(
   req: Request,

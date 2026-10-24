@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import test from "node:test";
 import jwt from "jsonwebtoken";
 import app from "../src/app";
-import { GlobalRole } from "../src/generated/prisma/enums";
+import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
 
 const testJwtSecret = "admin-users-test-secret";
@@ -194,10 +194,16 @@ test("admin user API respects global roles", async () => {
         name: `Admin permission test ${suffix}`,
         createdById: normalUser.id,
         members: {
-          create: {
-            userId: normalUser.id,
-            role: "OWNER",
-          },
+          create: [
+            {
+              userId: normalUser.id,
+              role: TeamRole.OWNER,
+            },
+            {
+              userId: guest.id,
+              role: TeamRole.MEMBER,
+            },
+          ],
         },
       },
       select: { id: true },
@@ -213,6 +219,89 @@ test("admin user API respects global roles", async () => {
       },
     );
     assert.equal(ownerToGuest.status, 409);
+
+    const moderatorDelete = await request(
+      `/api/admin/users/${guest.id}`,
+      moderator.id,
+      { method: "DELETE" },
+    );
+    assert.equal(moderatorDelete.status, 403);
+
+    const selfDelete = await request(
+      `/api/admin/users/${admin.id}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(selfDelete.status, 409);
+    assert.equal(selfDelete.body.message, "The last admin cannot be deleted");
+
+    const ownerDelete = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(ownerDelete.status, 409);
+
+    const invalidDelete = await request(
+      "/api/admin/users/not-a-uuid",
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(invalidDelete.status, 400);
+
+    const missingDelete = await request(
+      `/api/admin/users/${randomUUID()}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(missingDelete.status, 404);
+
+    const secondAdmin = await createUser(
+      "second_admin",
+      suffix,
+      GlobalRole.ADMIN,
+    );
+    users.push(secondAdmin);
+
+    const selfDeleteWithSecondAdmin = await request(
+      `/api/admin/users/${admin.id}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(selfDeleteWithSecondAdmin.status, 409);
+    assert.equal(
+      selfDeleteWithSecondAdmin.body.message,
+      "Use the account settings to delete your own account",
+    );
+
+    const secondAdminDelete = await request(
+      `/api/admin/users/${secondAdmin.id}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(secondAdminDelete.status, 204);
+
+    const guestDelete = await request(
+      `/api/admin/users/${guest.id}`,
+      admin.id,
+      { method: "DELETE" },
+    );
+    assert.equal(guestDelete.status, 204);
+
+    const deletedGuest = await prisma.user.findUnique({
+      where: { id: guest.id },
+    });
+    assert.equal(deletedGuest, null);
+
+    const deletedMembership = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: guest.id,
+        },
+      },
+    });
+    assert.equal(deletedMembership, null);
   } finally {
     if (teamId) {
       await prisma.team.deleteMany({ where: { id: teamId } });
