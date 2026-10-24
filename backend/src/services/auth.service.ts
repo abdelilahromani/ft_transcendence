@@ -1,5 +1,5 @@
 import argon2 from "argon2";
-import jwt from "jsonwebtoken"
+import jwt from "jsonwebtoken";
 import { prisma } from "../utils/prisma";
 import type {
 	RegisterInput,
@@ -88,4 +88,23 @@ export async function loginService(data: LoginInput) {
 			createdAt: user.createdAt
 		}, token: token
 	};
+}
+
+export async function getCurrentUserService(userId: string) {
+	const user = await prisma.user.findUnique({
+		where: {
+			id: userId
+		},
+		select: {
+			id: true,
+			username: true,
+			email: true,
+			avatarUrl: true,
+			globalRole: true,
+			createdAt: true
+		},
+	});
+
+	return user;
+
 }
