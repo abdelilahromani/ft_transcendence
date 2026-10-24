@@ -6,6 +6,7 @@ import { publicApiRateLimit } from "../middleware/rate-limit.middleware";
 import teamRoutes from "./team.routes";
 import conversationRoutes from "./conversation.routes";
 import authRoutes from "./auth.routes";
+import adminRoutes from "./admin.routes";
 
 const router = Router();
 
@@ -15,5 +16,6 @@ router.use("/tasks", taskRoutes);
 router.use("/teams", teamRoutes);
 router.use("/conversations", conversationRoutes);
 router.use("/auth", authRoutes);
+router.use("/admin", adminRoutes);
 
 export default router;

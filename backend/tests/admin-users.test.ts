@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import test from "node:test";
+import jwt from "jsonwebtoken";
+import app from "../src/app";
+import { GlobalRole } from "../src/generated/prisma/enums";
+import { prisma } from "../src/utils/prisma";
+
+const testJwtSecret = "admin-users-test-secret";
+process.env.JWT_SECRET = testJwtSecret;
+
+type TestUser = {
+  id: string;
+  username: string;
+};
+
+async function createUser(
+  label: string,
+  suffix: string,
+  globalRole: GlobalRole,
+): Promise<TestUser> {
+  return prisma.user.create({
+    data: {
+      username: `${label}_${suffix}`,
+      email: `${label}_${suffix}@test.local`,
+      globalRole,
+    },
+    select: {
+      id: true,
+      username: true,
+    },
+  });
+}
+
+test("admin user API respects global roles", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const users: TestUser[] = [];
+  const server = createServer(app);
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function request(path: string, userId?: string) {
+    const token = userId
+      ? jwt.sign({ userId }, testJwtSecret, { expiresIn: "5m" })
+      : undefined;
+    const response = await fetch(`${baseUrl}${path}`, {
+      headers: token ? { cookie: `token=${token}` } : {},
+    });
+    const text = await response.text();
+
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : undefined,
+    };
+  }
+
+  try {
+    const admin = await createUser("admin", suffix, GlobalRole.ADMIN);
+    const moderator = await createUser(
+      "moderator",
+      suffix,
+      GlobalRole.MODERATOR,
+    );
+    const normalUser = await createUser("user", suffix, GlobalRole.USER);
+    const guest = await createUser("guest", suffix, GlobalRole.GUEST);
+    users.push(admin, moderator, normalUser, guest);
+
+    const noAuth = await request("/api/admin/users");
+    assert.equal(noAuth.status, 401);
+
+    const adminList = await request("/api/admin/users", admin.id);
+    assert.equal(adminList.status, 200);
+    assert(adminList.body.users.some((user: TestUser) => user.id === admin.id));
+    assert.equal("passwordHash" in adminList.body.users[0], false);
+
+    const moderatorList = await request("/api/admin/users", moderator.id);
+    assert.equal(moderatorList.status, 200);
+
+    const userList = await request("/api/admin/users", normalUser.id);
+    assert.equal(userList.status, 403);
+
+    const guestList = await request("/api/admin/users", guest.id);
+    assert.equal(guestList.status, 403);
+
+    const adminDetails = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+    );
+    assert.equal(adminDetails.status, 200);
+    assert.equal(adminDetails.body.username, normalUser.username);
+    assert.equal("passwordHash" in adminDetails.body, false);
+
+    const moderatorDetails = await request(
+      `/api/admin/users/${normalUser.id}`,
+      moderator.id,
+    );
+    assert.equal(moderatorDetails.status, 200);
+
+    const invalidId = await request("/api/admin/users/not-a-uuid", admin.id);
+    assert.equal(invalidId.status, 400);
+
+    const missingUser = await request(
+      `/api/admin/users/${randomUUID()}`,
+      admin.id,
+    );
+    assert.equal(missingUser.status, 404);
+  } finally {
+    if (users.length > 0) {
+      await prisma.user.deleteMany({
+        where: { id: { in: users.map((user) => user.id) } },
+      });
+    }
+
+    await prisma.$disconnect();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
