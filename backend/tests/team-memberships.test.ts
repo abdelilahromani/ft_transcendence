@@ -213,6 +213,81 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(ownerLeave.status, 400);
 
+    const ownershipPath = `/api/teams/${teamId}/owner`;
+
+    const memberTransfer = await request(
+      "PATCH",
+      ownershipPath,
+      member.id,
+      { userId: manager.id },
+    );
+    assert.equal(memberTransfer.status, 403);
+
+    const missingMemberTransfer = await request(
+      "PATCH",
+      ownershipPath,
+      owner.id,
+      { userId: outsider.id },
+    );
+    assert.equal(missingMemberTransfer.status, 404);
+
+    const guestTransfer = await request(
+      "PATCH",
+      ownershipPath,
+      owner.id,
+      { userId: guest.id },
+    );
+    assert.equal(guestTransfer.status, 409);
+
+    const sameOwnerTransfer = await request(
+      "PATCH",
+      ownershipPath,
+      owner.id,
+      { userId: owner.id },
+    );
+    assert.equal(sameOwnerTransfer.status, 409);
+
+    const invalidTransfer = await request(
+      "PATCH",
+      ownershipPath,
+      owner.id,
+      {},
+    );
+    assert.equal(invalidTransfer.status, 400);
+
+    const transferred = await request(
+      "PATCH",
+      ownershipPath,
+      owner.id,
+      { userId: manager.id },
+    );
+    assert.equal(transferred.status, 200);
+    assert.equal(transferred.body.previousOwner.role, TeamRole.MANAGER);
+    assert.equal(transferred.body.owner.role, TeamRole.OWNER);
+
+    const transferredMemberships = await prisma.teamMember.findMany({
+      where: {
+        teamId,
+        userId: { in: [owner.id, manager.id] },
+      },
+      select: { userId: true, role: true },
+    });
+    const transferredRoles = new Map(
+      transferredMemberships.map((membership) => [
+        membership.userId,
+        membership.role,
+      ]),
+    );
+    assert.equal(transferredRoles.get(owner.id), TeamRole.MANAGER);
+    assert.equal(transferredRoles.get(manager.id), TeamRole.OWNER);
+
+    const newOwnerLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      manager.id,
+    );
+    assert.equal(newOwnerLeave.status, 400);
+
     const memberLeave = await request(
       "DELETE",
       `${membersPath}/me`,

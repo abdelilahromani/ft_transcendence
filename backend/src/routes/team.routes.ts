@@ -8,6 +8,7 @@ import {
   getTeams,
   leaveTeam,
   removeTeamMember,
+  transferTeamOwnership,
   updateTeamMemberRole,
   updateTeam,
 } from "../controllers/team.controller";
@@ -29,6 +30,7 @@ router.get("/", getTeams);
 router.get("/:teamId/members", getTeamMembers);
 router.post("/:teamId/members", canWrite, addTeamMember);
 router.patch("/:teamId/members/:userId", canWrite, updateTeamMemberRole);
+router.patch("/:teamId/owner", canWrite, transferTeamOwnership);
 router.delete("/:teamId/members/me", leaveTeam);
 router.delete("/:teamId/members/:userId", canWrite, removeTeamMember);
 router.get("/:teamId", getTeam);

@@ -14,6 +14,12 @@ export const updateTeamMemberRoleValidator = z
   })
   .strict();
 
+export const transferTeamOwnershipValidator = z
+  .object({
+    userId: teamMemberIdValidator,
+  })
+  .strict();
+
 export const createTeamValidator = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -37,4 +43,7 @@ export type UpdateTeamInput = z.infer<typeof updateTeamValidator>;
 export type AddTeamMemberInput = z.infer<typeof addTeamMemberValidator>;
 export type UpdateTeamMemberRoleInput = z.infer<
   typeof updateTeamMemberRoleValidator
+>;
+export type TransferTeamOwnershipInput = z.infer<
+  typeof transferTeamOwnershipValidator
 >;
