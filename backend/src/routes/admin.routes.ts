@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   getAdminUser,
   getAdminUsers,
+  updateAdminUser,
 } from "../controllers/admin.controller";
 import { GlobalRole } from "../generated/prisma/enums";
 import { loadCurrentUser } from "../middleware/load-current-user";
@@ -18,5 +19,10 @@ router.use(
 
 router.get("/users", getAdminUsers);
 router.get("/users/:userId", getAdminUser);
+router.patch(
+  "/users/:userId",
+  requireGlobalRole(GlobalRole.ADMIN),
+  updateAdminUser,
+);
 
 export default router;

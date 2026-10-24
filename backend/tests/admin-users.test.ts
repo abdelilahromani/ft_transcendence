@@ -36,6 +36,7 @@ async function createUser(
 test("admin user API respects global roles", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const users: TestUser[] = [];
+  let teamId: string | undefined;
   const server = createServer(app);
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -43,12 +44,21 @@ test("admin user API respects global roles", async () => {
   assert(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
-  async function request(path: string, userId?: string) {
+  async function request(
+    path: string,
+    userId?: string,
+    options?: { method?: string; body?: object },
+  ) {
     const token = userId
       ? jwt.sign({ userId }, testJwtSecret, { expiresIn: "5m" })
       : undefined;
     const response = await fetch(`${baseUrl}${path}`, {
-      headers: token ? { cookie: `token=${token}` } : {},
+      method: options?.method,
+      headers: {
+        ...(token ? { cookie: `token=${token}` } : {}),
+        ...(options?.body ? { "content-type": "application/json" } : {}),
+      },
+      body: options?.body ? JSON.stringify(options.body) : undefined,
     });
     const text = await response.text();
 
@@ -108,7 +118,106 @@ test("admin user API respects global roles", async () => {
       admin.id,
     );
     assert.equal(missingUser.status, 404);
+
+    const moderatorUpdate = await request(
+      `/api/admin/users/${normalUser.id}`,
+      moderator.id,
+      {
+        method: "PATCH",
+        body: { globalRole: GlobalRole.MODERATOR },
+      },
+    );
+    assert.equal(moderatorUpdate.status, 403);
+
+    const updatedUser = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      {
+        method: "PATCH",
+        body: {
+          username: `updated_${suffix}`,
+          email: `updated_${suffix}@test.local`,
+          globalRole: GlobalRole.MODERATOR,
+        },
+      },
+    );
+    assert.equal(updatedUser.status, 200);
+    assert.equal(updatedUser.body.username, `updated_${suffix}`);
+    assert.equal(updatedUser.body.globalRole, GlobalRole.MODERATOR);
+    assert.equal("passwordHash" in updatedUser.body, false);
+
+    const duplicateEmail = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      {
+        method: "PATCH",
+        body: { email: `${guest.username}@test.local` },
+      },
+    );
+    assert.equal(duplicateEmail.status, 409);
+
+    const invalidBody = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      { method: "PATCH", body: {} },
+    );
+    assert.equal(invalidBody.status, 400);
+
+    const invalidRole = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      {
+        method: "PATCH",
+        body: { globalRole: "SUPER_ADMIN" },
+      },
+    );
+    assert.equal(invalidRole.status, 400);
+
+    const missingUpdate = await request(
+      `/api/admin/users/${randomUUID()}`,
+      admin.id,
+      {
+        method: "PATCH",
+        body: { globalRole: GlobalRole.USER },
+      },
+    );
+    assert.equal(missingUpdate.status, 404);
+
+    const lastAdmin = await request(`/api/admin/users/${admin.id}`, admin.id, {
+      method: "PATCH",
+      body: { globalRole: GlobalRole.USER },
+    });
+    assert.equal(lastAdmin.status, 409);
+
+    const team = await prisma.team.create({
+      data: {
+        name: `Admin permission test ${suffix}`,
+        createdById: normalUser.id,
+        members: {
+          create: {
+            userId: normalUser.id,
+            role: "OWNER",
+          },
+        },
+      },
+      select: { id: true },
+    });
+    teamId = team.id;
+
+    const ownerToGuest = await request(
+      `/api/admin/users/${normalUser.id}`,
+      admin.id,
+      {
+        method: "PATCH",
+        body: { globalRole: GlobalRole.GUEST },
+      },
+    );
+    assert.equal(ownerToGuest.status, 409);
   } finally {
+    if (teamId) {
+      await prisma.team.deleteMany({ where: { id: teamId } });
+    }
+
     if (users.length > 0) {
       await prisma.user.deleteMany({
         where: { id: { in: users.map((user) => user.id) } },

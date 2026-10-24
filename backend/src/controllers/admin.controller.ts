@@ -1,7 +1,66 @@
 import type { NextFunction, Request, Response } from "express";
-import { getCurrentUserService as getUserByIdService } from "../services/auth.service";
-import { getAdminUsersService } from "../services/admin.service";
-import { adminUserIdValidator } from "../validators/admin.validator";
+import {
+  getCurrentUserService as getUserByIdService,
+  UserAlreadyExistsError,
+} from "../services/auth.service";
+import {
+  AdminUserNotFoundError,
+  getAdminUsersService,
+  LastAdminRequiredError,
+  TeamOwnerCannotBecomeGuestError,
+  updateAdminUserService,
+} from "../services/admin.service";
+import {
+  adminUserIdValidator,
+  updateAdminUserValidator,
+} from "../validators/admin.validator";
+
+export async function updateAdminUser(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const userIdResult = adminUserIdValidator.safeParse(req.params.userId);
+
+  if (!userIdResult.success) {
+    res.status(400).json({ message: "Invalid user ID" });
+    return;
+  }
+
+  const dataResult = updateAdminUserValidator.safeParse(req.body);
+
+  if (!dataResult.success) {
+    res.status(400).json({
+      message: "Invalid user data",
+      errors: dataResult.error.flatten(),
+    });
+    return;
+  }
+
+  try {
+    const user = await updateAdminUserService(
+      userIdResult.data,
+      dataResult.data,
+    );
+    res.status(200).json(user);
+  } catch (error) {
+    if (error instanceof AdminUserNotFoundError) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof UserAlreadyExistsError ||
+      error instanceof LastAdminRequiredError ||
+      error instanceof TeamOwnerCannotBecomeGuestError
+    ) {
+      res.status(409).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function getAdminUsers(
   _req: Request,
