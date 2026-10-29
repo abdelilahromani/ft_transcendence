@@ -1,14 +1,18 @@
 import type { NextFunction, Request, Response } from "express";
 import {
-  ConversationAccessDeniedError,
-  ConversationNotFoundError,
   createMessageService,
   listMessagesService,
 } from "../services/message.service";
 import {
+  ConversationAccessDeniedError,
+  ConversationNotFoundError,
+} from "../services/conversation-access.service";
+import {
   conversationIdValidator,
   createMessageValidator,
 } from "../validators/message.validator";
+import type { Server } from "socket.io";
+import { conversationRoom } from "../sockets/conversation.socket";
 
 function handleMessageServiceError(error: unknown, res: Response) {
   if (error instanceof ConversationNotFoundError) {
@@ -82,6 +86,14 @@ export async function createMessage(
       res.locals.userId,
       dataResult.data,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      io.to(conversationRoom(conversationIdResult.data)).emit(
+        "message:created",
+        message,
+      );
+    }
 
     res.status(201).json(message);
   } catch (error) {

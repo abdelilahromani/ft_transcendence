@@ -243,7 +243,7 @@ export async function deleteTaskService(id: string, userId: string) {
     };
   }
 
-  await prisma.task.delete({
+  const task = await prisma.task.delete({
     where: {
       id,
     },
@@ -251,5 +251,6 @@ export async function deleteTaskService(id: string, userId: string) {
 
   return {
     success: true as const,
+    task,
   };
 }
