@@ -4,6 +4,7 @@ import {
   createTeamValidator,
   teamIdValidator,
   teamMemberIdValidator,
+  transferTeamOwnershipValidator,
   updateTeamMemberRoleValidator,
   updateTeamValidator,
 } from "../validators/team.validator";
@@ -22,15 +23,76 @@ import {
   TeamMemberRemovalDeniedError,
   TeamManagerRequiredError,
   TeamNotFoundError,
+  TeamGuestOwnershipError,
   TeamOwnerLeaveError,
+  TeamOwnershipAlreadyAssignedError,
   TeamOwnerRequiredError,
   TeamOwnerRemovalProtectedError,
   TeamOwnerRoleProtectedError,
   TeamSelfRemovalError,
+  transferTeamOwnershipService,
   updateTeamService,
   updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
+
+export async function transferTeamOwnership(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
+
+  if (!teamIdResult.success) {
+    res.status(400).json({ message: "Invalid team ID" });
+    return;
+  }
+
+  const dataResult = transferTeamOwnershipValidator.safeParse(req.body);
+
+  if (!dataResult.success) {
+    res.status(400).json({
+      message: "Invalid ownership data",
+      errors: dataResult.error.flatten(),
+    });
+    return;
+  }
+
+  try {
+    const ownership = await transferTeamOwnershipService(
+      teamIdResult.data,
+      res.locals.userId,
+      dataResult.data,
+    );
+    res.status(200).json(ownership);
+  } catch (error) {
+    if (
+      error instanceof TeamOwnershipAlreadyAssignedError ||
+      error instanceof TeamGuestOwnershipError
+    ) {
+      res.status(409).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamNotFoundError ||
+      error instanceof TeamMemberNotFoundError
+    ) {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error instanceof TeamAccessDeniedError ||
+      error instanceof TeamOwnerRequiredError
+    ) {
+      res.status(403).json({ message: error.message });
+      return;
+    }
+
+    next(error);
+  }
+}
 
 export async function leaveTeam(
   req: Request,

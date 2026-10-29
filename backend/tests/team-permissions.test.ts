@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import test from "node:test";
+import jwt from "jsonwebtoken";
+import app from "../src/app";
+import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
+import { prisma } from "../src/utils/prisma";
+
+const jwtSecret = "team-permissions-test-secret";
+process.env.JWT_SECRET = jwtSecret;
+
+type TestUser = {
+  id: string;
+  username: string;
+  email: string;
+};
+
+async function createUser(
+  name: string,
+  suffix: string,
+  globalRole: GlobalRole = GlobalRole.USER,
+): Promise<TestUser> {
+  return prisma.user.create({
+    data: {
+      username: `${name}_${suffix}`,
+      email: `${name}_${suffix}@test.local`,
+      globalRole,
+    },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+    },
+  });
+}
+
+test("team API applies global and team permissions together", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const users: TestUser[] = [];
+  let teamId: string | undefined;
+
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function request(
+    method: string,
+    path: string,
+    userId: string,
+    body?: object,
+  ) {
+    const token = jwt.sign({ userId }, jwtSecret, { expiresIn: "5m" });
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        cookie: `token=${token}`,
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : undefined,
+    };
+  }
+
+  try {
+    const owner = await createUser("permission_owner", suffix);
+    const manager = await createUser("permission_manager", suffix);
+    const member = await createUser("permission_member", suffix);
+    const guest = await createUser(
+      "permission_guest",
+      suffix,
+      GlobalRole.GUEST,
+    );
+    const candidate = await createUser("permission_candidate", suffix);
+    const admin = await createUser(
+      "permission_admin",
+      suffix,
+      GlobalRole.ADMIN,
+    );
+    const moderator = await createUser(
+      "permission_moderator",
+      suffix,
+      GlobalRole.MODERATOR,
+    );
+    users.push(owner, manager, member, guest, candidate, admin, moderator);
+
+    const team = await prisma.team.create({
+      data: {
+        name: `Permission test ${suffix}`,
+        createdById: owner.id,
+        members: {
+          create: [
+            { userId: owner.id, role: TeamRole.OWNER },
+            { userId: manager.id, role: TeamRole.MANAGER },
+            { userId: member.id, role: TeamRole.MEMBER },
+            { userId: guest.id, role: TeamRole.MEMBER },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    teamId = team.id;
+
+    const teamPath = `/api/teams/${teamId}`;
+    const membersPath = `${teamPath}/members`;
+
+    for (const user of [owner, manager, member, guest]) {
+      const details = await request("GET", teamPath, user.id);
+      assert.equal(details.status, 200);
+    }
+
+    for (const user of [admin, moderator]) {
+      const details = await request("GET", teamPath, user.id);
+      assert.equal(details.status, 403);
+
+      const update = await request("PATCH", teamPath, user.id, {
+        name: "Global role must not bypass membership",
+      });
+      assert.equal(update.status, 403);
+    }
+
+    const guestWrites = [
+      request("POST", "/api/teams", guest.id, { name: "Guest team" }),
+      request("PATCH", teamPath, guest.id, { name: "Guest update" }),
+      request("DELETE", teamPath, guest.id),
+      request("POST", membersPath, guest.id, {
+        username: candidate.username,
+      }),
+      request("PATCH", `${membersPath}/${member.id}`, guest.id, {
+        role: TeamRole.MANAGER,
+      }),
+      request("DELETE", `${membersPath}/${member.id}`, guest.id),
+      request("PATCH", `${teamPath}/owner`, guest.id, {
+        userId: member.id,
+      }),
+    ];
+
+    for (const response of await Promise.all(guestWrites)) {
+      assert.equal(response.status, 403);
+    }
+
+    const managerUpdate = await request("PATCH", teamPath, manager.id, {
+      name: "Manager update",
+    });
+    assert.equal(managerUpdate.status, 403);
+
+    const managerDelete = await request("DELETE", teamPath, manager.id);
+    assert.equal(managerDelete.status, 403);
+
+    const managerRoleChange = await request(
+      "PATCH",
+      `${membersPath}/${member.id}`,
+      manager.id,
+      { role: TeamRole.MANAGER },
+    );
+    assert.equal(managerRoleChange.status, 403);
+
+    const managerAdd = await request("POST", membersPath, manager.id, {
+      username: candidate.username,
+    });
+    assert.equal(managerAdd.status, 201);
+
+    const ownerUpdate = await request("PATCH", teamPath, owner.id, {
+      name: `Updated permission test ${suffix}`,
+    });
+    assert.equal(ownerUpdate.status, 200);
+
+    const ownerRoleChange = await request(
+      "PATCH",
+      `${membersPath}/${candidate.id}`,
+      owner.id,
+      { role: TeamRole.MANAGER },
+    );
+    assert.equal(ownerRoleChange.status, 200);
+
+    const deleteTeam = await request("DELETE", teamPath, owner.id);
+    assert.equal(deleteTeam.status, 204);
+    teamId = undefined;
+  } finally {
+    if (teamId) {
+      await prisma.team.deleteMany({ where: { id: teamId } });
+    }
+
+    if (users.length > 0) {
+      await prisma.user.deleteMany({
+        where: { id: { in: users.map((user) => user.id) } },
+      });
+    }
+
+    await prisma.$disconnect();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});

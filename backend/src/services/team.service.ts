@@ -1,7 +1,8 @@
-import { TeamRole } from "../generated/prisma/enums";
+import { GlobalRole, TeamRole } from "../generated/prisma/enums";
 import type {
   AddTeamMemberInput,
   CreateTeamInput,
+  TransferTeamOwnershipInput,
   UpdateTeamMemberRoleInput,
   UpdateTeamInput,
 } from "../validators/team.validator";
@@ -89,6 +90,117 @@ export class TeamOwnerLeaveError extends Error {
     super("Transfer ownership or delete the team before leaving");
     this.name = "TeamOwnerLeaveError";
   }
+}
+
+export class TeamOwnershipAlreadyAssignedError extends Error {
+  constructor() {
+    super("This user is already the team owner");
+    this.name = "TeamOwnershipAlreadyAssignedError";
+  }
+}
+
+export class TeamGuestOwnershipError extends Error {
+  constructor() {
+    super("A guest cannot become a team owner");
+    this.name = "TeamGuestOwnershipError";
+  }
+}
+
+export async function transferTeamOwnershipService(
+  teamId: string,
+  currentUserId: string,
+  data: TransferTeamOwnershipInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const team = await tx.team.findUnique({
+      where: { id: teamId },
+      select: {
+        id: true,
+        members: {
+          where: {
+            userId: { in: [currentUserId, data.userId] },
+          },
+          select: {
+            userId: true,
+            role: true,
+            user: {
+              select: { globalRole: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!team) {
+      throw new TeamNotFoundError();
+    }
+
+    const currentMembership = team.members.find(
+      (member) => member.userId === currentUserId,
+    );
+
+    if (!currentMembership) {
+      throw new TeamAccessDeniedError();
+    }
+
+    if (currentMembership.role !== TeamRole.OWNER) {
+      throw new TeamOwnerRequiredError();
+    }
+
+    if (data.userId === currentUserId) {
+      throw new TeamOwnershipAlreadyAssignedError();
+    }
+
+    const newOwnerMembership = team.members.find(
+      (member) => member.userId === data.userId,
+    );
+
+    if (!newOwnerMembership) {
+      throw new TeamMemberNotFoundError();
+    }
+
+    if (newOwnerMembership.role === TeamRole.OWNER) {
+      throw new TeamOwnershipAlreadyAssignedError();
+    }
+
+    if (newOwnerMembership.user.globalRole === GlobalRole.GUEST) {
+      throw new TeamGuestOwnershipError();
+    }
+
+    const previousOwner = await tx.teamMember.updateMany({
+      where: {
+        teamId,
+        userId: currentUserId,
+        role: TeamRole.OWNER,
+      },
+      data: { role: TeamRole.MANAGER },
+    });
+
+    if (previousOwner.count !== 1) {
+      throw new TeamOwnerRequiredError();
+    }
+
+    await tx.teamMember.update({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: data.userId,
+        },
+      },
+      data: { role: TeamRole.OWNER },
+    });
+
+    return {
+      previousOwner: {
+        userId: currentUserId,
+        role: TeamRole.MANAGER,
+      },
+      owner: {
+        userId: data.userId,
+        role: TeamRole.OWNER,
+      },
+    };
+  });
 }
 
 export async function leaveTeamService(teamId: string, userId: string) {

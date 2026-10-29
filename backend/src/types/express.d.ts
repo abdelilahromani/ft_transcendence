@@ -1,3 +1,5 @@
+import type { GlobalRole } from "../generated/prisma/enums";
+
 declare global {
   namespace Express {
     interface Request {
@@ -5,6 +7,11 @@ declare global {
         userId: string;
         authType: "session" | "oauth" | "apiKey";
       };
+    }
+
+    interface Locals {
+      userId: string;
+      globalRole: GlobalRole;
     }
   }
 }
