@@ -16,14 +16,19 @@ import {
 } from "../validators/conversation.validator";
 
 export async function listConversations(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   try {
-    const conversations = await listConversationsService(
-      res.locals.userId,
-    );
+    const conversations = await listConversationsService(userId);
 
     res.status(200).json({ conversations });
   } catch (error) {
@@ -36,6 +41,13 @@ export async function createDirectConversation(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = createDirectConversationValidator.safeParse(
     req.body,
   );
@@ -51,7 +63,7 @@ export async function createDirectConversation(
   try {
     const { conversation, created } =
       await createDirectConversationService(
-        res.locals.userId,
+        userId,
         result.data,
       );
 
@@ -84,6 +96,13 @@ export async function createTeamConversation(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = createTeamConversationValidator.safeParse(
     req.body,
   );
@@ -99,7 +118,7 @@ export async function createTeamConversation(
   try {
     const { conversation, created } =
       await createTeamConversationService(
-        res.locals.userId,
+        userId,
         result.data,
       );
 

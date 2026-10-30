@@ -33,6 +33,13 @@ export async function listMessages(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const conversationIdResult = conversationIdValidator.safeParse(
     req.params.conversationId,
   );
@@ -45,7 +52,7 @@ export async function listMessages(
   try {
     const messages = await listMessagesService(
       conversationIdResult.data,
-      res.locals.userId,
+      userId,
     );
 
     res.status(200).json({ messages });
@@ -61,6 +68,13 @@ export async function createMessage(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const conversationIdResult = conversationIdValidator.safeParse(
     req.params.conversationId,
   );
@@ -83,7 +97,7 @@ export async function createMessage(
   try {
     const message = await createMessageService(
       conversationIdResult.data,
-      res.locals.userId,
+      userId,
       dataResult.data,
     );
 

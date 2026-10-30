@@ -170,7 +170,7 @@ req.auth = {
 res.locals.userId = payload.userId;
 ```
 
-Task controllers read `req.auth?.userId`. Message controllers currently read `res.locals.userId`. Setting both keeps authentication consistent while the controller code is organized by the team.
+Task, conversation, and message controllers read `req.auth?.userId`. The middleware still sets `res.locals.userId` for compatibility with other existing middleware while the remaining backend modules are organized by the team.
 
 ## Why rooms are needed
 
