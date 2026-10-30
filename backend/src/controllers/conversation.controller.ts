@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
   ConversationRecipientNotFoundError,
   createDirectConversationService,
@@ -55,7 +56,7 @@ export async function createDirectConversation(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid direct conversation data",
-      errors: result.error.flatten(),
+      errors: z.flattenError(result.error),
     });
     return;
   }
@@ -110,7 +111,7 @@ export async function createTeamConversation(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid team conversation data",
-      errors: result.error.flatten(),
+      errors: z.flattenError(result.error),
     });
     return;
   }

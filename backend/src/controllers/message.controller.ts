@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
   createMessageService,
   listMessagesService,
@@ -89,7 +90,7 @@ export async function createMessage(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid message data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
