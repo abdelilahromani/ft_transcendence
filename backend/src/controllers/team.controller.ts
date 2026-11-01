@@ -41,6 +41,13 @@ export async function transferTeamOwnership(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
 
   if (!teamIdResult.success) {
@@ -61,7 +68,7 @@ export async function transferTeamOwnership(
   try {
     const ownership = await transferTeamOwnershipService(
       teamIdResult.data,
-      res.locals.userId,
+      userId,
       dataResult.data,
     );
     res.status(200).json(ownership);
@@ -99,6 +106,13 @@ export async function leaveTeam(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = teamIdValidator.safeParse(req.params.teamId);
 
   if (!result.success) {
@@ -107,7 +121,7 @@ export async function leaveTeam(
   }
 
   try {
-    await leaveTeamService(result.data, res.locals.userId);
+    await leaveTeamService(result.data, userId);
     res.status(204).send();
   } catch (error) {
     if (error instanceof TeamOwnerLeaveError) {
@@ -134,6 +148,13 @@ export async function removeTeamMember(
   res: Response,
   next: NextFunction,
 ) {
+  const currentUserId = req.auth?.userId;
+
+  if (!currentUserId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
   const userIdResult = teamMemberIdValidator.safeParse(req.params.userId);
 
@@ -146,7 +167,7 @@ export async function removeTeamMember(
     await removeTeamMemberService(
       teamIdResult.data,
       userIdResult.data,
-      res.locals.userId,
+      currentUserId,
     );
     res.status(204).send();
   } catch (error) {
@@ -183,6 +204,13 @@ export async function updateTeamMemberRole(
   res: Response,
   next: NextFunction,
 ) {
+  const currentUserId = req.auth?.userId;
+
+  if (!currentUserId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
   const userIdResult = teamMemberIdValidator.safeParse(req.params.userId);
 
@@ -205,7 +233,7 @@ export async function updateTeamMemberRole(
     const member = await updateTeamMemberRoleService(
       teamIdResult.data,
       userIdResult.data,
-      res.locals.userId,
+      currentUserId,
       dataResult.data,
     );
     res.status(200).json(member);
@@ -240,6 +268,13 @@ export async function addTeamMember(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
 
   if (!teamIdResult.success) {
@@ -260,7 +295,7 @@ export async function addTeamMember(
   try {
     const member = await addTeamMemberService(
       teamIdResult.data,
-      res.locals.userId,
+      userId,
       dataResult.data,
     );
     res.status(201).json(member);
@@ -295,6 +330,13 @@ export async function getTeamMembers(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = teamIdValidator.safeParse(req.params.teamId);
 
   if (!result.success) {
@@ -305,7 +347,7 @@ export async function getTeamMembers(
   try {
     const members = await getTeamMembersService(
       result.data,
-      res.locals.userId,
+      userId,
     );
     res.status(200).json({ members });
   } catch (error) {
@@ -328,6 +370,13 @@ export async function deleteTeam(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = teamIdValidator.safeParse(req.params.teamId);
 
   if (!result.success) {
@@ -336,7 +385,7 @@ export async function deleteTeam(
   }
 
   try {
-    await deleteTeamService(result.data, res.locals.userId);
+    await deleteTeamService(result.data, userId);
     res.status(204).send();
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
@@ -361,6 +410,13 @@ export async function updateTeam(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
 
   if (!teamIdResult.success) {
@@ -381,7 +437,7 @@ export async function updateTeam(
   try {
     const team = await updateTeamService(
       teamIdResult.data,
-      res.locals.userId,
+      userId,
       dataResult.data,
     );
     res.status(200).json(team);
@@ -408,6 +464,13 @@ export async function getTeam(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = teamIdValidator.safeParse(req.params.teamId);
 
   if (!result.success) {
@@ -416,7 +479,7 @@ export async function getTeam(
   }
 
   try {
-    const team = await getTeamService(result.data, res.locals.userId);
+    const team = await getTeamService(result.data, userId);
     res.status(200).json(team);
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
@@ -434,12 +497,19 @@ export async function getTeam(
 }
 
 export async function getTeams(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   try {
-    const teams = await getUserTeamsService(res.locals.userId);
+    const teams = await getUserTeamsService(userId);
     res.status(200).json({ teams });
   } catch (error) {
     next(error);
@@ -451,6 +521,13 @@ export async function createTeam(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = createTeamValidator.safeParse(req.body);
 
   if (!result.success) {
@@ -462,7 +539,7 @@ export async function createTeam(
   }
 
   try {
-    const team = await createTeamService(res.locals.userId, result.data);
+    const team = await createTeamService(userId, result.data);
     res.status(201).json(team);
   } catch (error) {
     if (error instanceof UserNotFoundError) {
