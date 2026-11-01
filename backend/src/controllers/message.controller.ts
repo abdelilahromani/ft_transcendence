@@ -1,14 +1,19 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
-  ConversationAccessDeniedError,
-  ConversationNotFoundError,
   createMessageService,
   listMessagesService,
 } from "../services/message.service";
 import {
+  ConversationAccessDeniedError,
+  ConversationNotFoundError,
+} from "../services/conversation-access.service";
+import {
   conversationIdValidator,
   createMessageValidator,
 } from "../validators/message.validator";
+import type { Server } from "socket.io";
+import { conversationRoom } from "../sockets/conversation.socket";
 
 function handleMessageServiceError(error: unknown, res: Response) {
   if (error instanceof ConversationNotFoundError) {
@@ -29,6 +34,13 @@ export async function listMessages(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const conversationIdResult = conversationIdValidator.safeParse(
     req.params.conversationId,
   );
@@ -41,7 +53,7 @@ export async function listMessages(
   try {
     const messages = await listMessagesService(
       conversationIdResult.data,
-      res.locals.userId,
+      userId,
     );
 
     res.status(200).json({ messages });
@@ -57,6 +69,13 @@ export async function createMessage(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const conversationIdResult = conversationIdValidator.safeParse(
     req.params.conversationId,
   );
@@ -71,7 +90,7 @@ export async function createMessage(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid message data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
@@ -79,9 +98,17 @@ export async function createMessage(
   try {
     const message = await createMessageService(
       conversationIdResult.data,
-      res.locals.userId,
+      userId,
       dataResult.data,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      io.to(conversationRoom(conversationIdResult.data)).emit(
+        "message:created",
+        message,
+      );
+    }
 
     res.status(201).json(message);
   } catch (error) {

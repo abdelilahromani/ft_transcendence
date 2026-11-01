@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
   ConversationRecipientNotFoundError,
   createDirectConversationService,
@@ -16,14 +17,19 @@ import {
 } from "../validators/conversation.validator";
 
 export async function listConversations(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   try {
-    const conversations = await listConversationsService(
-      res.locals.userId,
-    );
+    const conversations = await listConversationsService(userId);
 
     res.status(200).json({ conversations });
   } catch (error) {
@@ -36,6 +42,13 @@ export async function createDirectConversation(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = createDirectConversationValidator.safeParse(
     req.body,
   );
@@ -43,7 +56,7 @@ export async function createDirectConversation(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid direct conversation data",
-      errors: result.error.flatten(),
+      errors: z.flattenError(result.error),
     });
     return;
   }
@@ -51,7 +64,7 @@ export async function createDirectConversation(
   try {
     const { conversation, created } =
       await createDirectConversationService(
-        res.locals.userId,
+        userId,
         result.data,
       );
 
@@ -84,6 +97,13 @@ export async function createTeamConversation(
   res: Response,
   next: NextFunction,
 ) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = createTeamConversationValidator.safeParse(
     req.body,
   );
@@ -91,7 +111,7 @@ export async function createTeamConversation(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid team conversation data",
-      errors: result.error.flatten(),
+      errors: z.flattenError(result.error),
     });
     return;
   }
@@ -99,7 +119,7 @@ export async function createTeamConversation(
   try {
     const { conversation, created } =
       await createTeamConversationService(
-        res.locals.userId,
+        userId,
         result.data,
       );
 

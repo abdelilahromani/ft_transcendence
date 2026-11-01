@@ -1,26 +1,80 @@
 import "dotenv/config";
 import { createServer } from "node:http";
+import { parseCookie } from "cookie";
+import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import app from "./app";
-
-const PORT = process.env.PORT || 3000;
+import { registerConversationSocket } from "./sockets/conversation.socket";
+import { registerTeamSocket } from "./sockets/team.socket";
 
 const httpServer = createServer(app);
+const port = process.env.PORT || 3000;
+const frontendOrigin = process.env.FRONTEND_ORIGIN;
+const jwtSecret = process.env.JWT_SECRET;
+
+if (!frontendOrigin) {
+  throw new Error("FRONTEND_ORIGIN is required");
+}
+
+if (!jwtSecret) {
+  throw new Error("JWT_SECRET is required");
+}
 
 const io = new Server(httpServer, {
   cors: {
-    origin: "*",
+    origin: frontendOrigin,
+    credentials: true,
   },
 });
 
+app.set("io", io);
+
+io.use((socket, next) => {
+  const cookieHeader = socket.handshake.headers.cookie;
+
+  if (!cookieHeader) {
+    next(new Error("Authentication required"));
+    return;
+  }
+
+  const token = parseCookie(cookieHeader).token;
+
+  if (!token) {
+    next(new Error("Authentication required"));
+    return;
+  }
+
+  try {
+    const payload = jwt.verify(token, jwtSecret);
+
+    if (
+      typeof payload === "string" ||
+      typeof payload.userId !== "string"
+    ) {
+      next(new Error("Authentication required"));
+      return;
+    }
+
+    socket.data.userId = payload.userId;
+    next();
+  } catch {
+    next(new Error("Authentication required"));
+  }
+});
+
 io.on("connection", (socket) => {
-  console.log(`Socket connected: ${socket.id}`);
+  const userId = socket.data.userId;
+
+  console.log(`User ${userId} connected with socket ${socket.id}`);
+
+  registerConversationSocket(socket);
+  registerTeamSocket(socket);
 
   socket.on("disconnect", () => {
     console.log(`Socket disconnected: ${socket.id}`);
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+httpServer.listen(port, () => {
+  console.log(`Server running on http://localhost:${port}`);
 });
