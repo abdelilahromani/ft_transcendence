@@ -2,7 +2,7 @@ import { z } from "zod";
 import { GlobalRole } from "../generated/prisma/enums";
 import { registerSchema } from "./auth.validator";
 
-export const adminUserIdValidator = z.string().uuid();
+export const adminUserIdValidator = z.uuid();
 
 export const updateAdminUserValidator = registerSchema
   .pick({ username: true, email: true })

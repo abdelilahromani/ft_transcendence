@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
   addTeamMemberValidator,
   createTeamValidator,
@@ -60,7 +61,7 @@ export async function transferTeamOwnership(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid ownership data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
@@ -224,7 +225,7 @@ export async function updateTeamMemberRole(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid member role",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
@@ -287,7 +288,7 @@ export async function addTeamMember(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid member data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
@@ -429,7 +430,7 @@ export async function updateTeam(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid team data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }
@@ -533,7 +534,7 @@ export async function createTeam(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid team data",
-      errors: result.error.flatten().fieldErrors,
+      errors: z.flattenError(result.error).fieldErrors,
     });
     return;
   }

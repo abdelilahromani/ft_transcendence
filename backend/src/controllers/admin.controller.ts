@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 import {
   getCurrentUserService as getUserByIdService,
   UserAlreadyExistsError,
@@ -24,6 +25,13 @@ export async function deleteAdminUser(
   res: Response,
   next: NextFunction,
 ) {
+  const currentUserId = req.auth?.userId;
+
+  if (!currentUserId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const result = adminUserIdValidator.safeParse(req.params.userId);
 
   if (!result.success) {
@@ -32,7 +40,7 @@ export async function deleteAdminUser(
   }
 
   try {
-    await deleteAdminUserService(result.data, res.locals.userId);
+    await deleteAdminUserService(result.data, currentUserId);
     res.status(204).send();
   } catch (error) {
     if (error instanceof AdminUserNotFoundError) {
@@ -70,7 +78,7 @@ export async function updateAdminUser(
   if (!dataResult.success) {
     res.status(400).json({
       message: "Invalid user data",
-      errors: dataResult.error.flatten(),
+      errors: z.flattenError(dataResult.error),
     });
     return;
   }

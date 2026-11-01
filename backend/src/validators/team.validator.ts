@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-export const teamIdValidator = z.string().uuid();
-export const teamMemberIdValidator = z.string().uuid();
+export const teamIdValidator = z.uuid();
+export const teamMemberIdValidator = z.uuid();
 
 export const addTeamMemberValidator = z.union([
   z.object({ username: z.string().trim().min(1) }).strict(),
-  z.object({ email: z.string().trim().email() }).strict(),
+  z.object({ email: z.string().trim().pipe(z.email()) }).strict(),
 ]);
 
 export const updateTeamMemberRoleValidator = z
