@@ -18,6 +18,7 @@ import {
 } from "../validators/conversation.validator";
 import { conversationRoom } from "../sockets/conversation.socket";
 import { userRoom } from "../sockets/presence.socket";
+import { teamRoom } from "../sockets/team.socket";
 
 export async function listConversations(
   req: Request,
@@ -142,6 +143,21 @@ export async function createTeamConversation(
         userId,
         result.data,
       );
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io && created) {
+      const targetRoom = teamRoom(result.data.teamId);
+
+      io.in(targetRoom).socketsJoin(
+        conversationRoom(conversation.id),
+      );
+
+      io.to(targetRoom).emit(
+        "conversation:created",
+        conversation,
+      );
+    }
 
     res
       .status(created ? 201 : 200)

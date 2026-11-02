@@ -11,8 +11,10 @@ import {
   type Socket,
 } from "socket.io-client";
 import app from "../src/app";
+import { TeamRole } from "../src/generated/prisma/enums";
 import { registerPresenceSocket } from "../src/sockets/presence.socket";
 import { PresenceStore } from "../src/sockets/presence.store";
+import { registerTeamSocket } from "../src/sockets/team.socket";
 import { prisma } from "../src/utils/prisma";
 
 type ConversationCreatedEvent = {
@@ -28,6 +30,17 @@ type MessageCreatedEvent = {
   conversationId: string;
   content: string;
 };
+
+type TeamConversationCreatedEvent = {
+  id: string;
+  type: "TEAM";
+  name: string | null;
+  teamId: string;
+};
+
+type TeamRoomResponse =
+  | { ok: true }
+  | { ok: false; message: string };
 
 const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret";
 const frontendOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
@@ -83,6 +96,7 @@ function attachTestSocketServer(httpServer: ReturnType<typeof createServer>) {
       presenceStore,
       async () => [],
     );
+    registerTeamSocket(socket);
   });
 
   return io;
@@ -129,6 +143,24 @@ function waitForEvent<T>(socket: Socket, event: string) {
       clearTimeout(timeout);
       resolve(payload);
     });
+  });
+}
+
+function joinTeam(socket: Socket, teamId: string) {
+  return new Promise<TeamRoomResponse>((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error("Timed out while joining the team room")),
+      2_000,
+    );
+
+    socket.emit(
+      "team:join",
+      { teamId },
+      (response: TeamRoomResponse) => {
+        clearTimeout(timeout);
+        resolve(response);
+      },
+    );
   });
 }
 
@@ -267,6 +299,178 @@ test("conversation:created reaches both participants and joins their sockets", a
     if (conversationId) {
       await prisma.conversation.deleteMany({
         where: { id: conversationId },
+      });
+    }
+
+    if (userIds.length > 0) {
+      await prisma.user.deleteMany({
+        where: { id: { in: userIds } },
+      });
+    }
+
+    await prisma.$disconnect();
+
+    if (httpServer.listening) {
+      await new Promise<void>((resolve, reject) => {
+        httpServer.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }
+});
+
+test("conversation:created reaches team members and joins their sockets", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const userIds: string[] = [];
+  const sockets: Socket[] = [];
+  let teamId: string | undefined;
+
+  const httpServer = createServer(app);
+  const io = attachTestSocketServer(httpServer);
+
+  await new Promise<void>((resolve) =>
+    httpServer.listen(0, "127.0.0.1", resolve),
+  );
+
+  const address = httpServer.address();
+  assert(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    const users = await Promise.all(
+      ["team_chat_owner", "team_chat_member", "team_chat_outsider"].map(
+        (label) =>
+          prisma.user.create({
+            data: {
+              username: `${label}_${suffix}`,
+              email: `${label}_${suffix}@test.local`,
+            },
+            select: { id: true },
+          }),
+      ),
+    );
+    const [owner, member, outsider] = users;
+    userIds.push(...users.map((user) => user.id));
+
+    const team = await prisma.team.create({
+      data: {
+        name: `Team chat ${suffix}`,
+        createdById: owner.id,
+        members: {
+          create: [
+            { userId: owner.id, role: TeamRole.OWNER },
+            { userId: member.id, role: TeamRole.MEMBER },
+          ],
+        },
+      },
+      select: { id: true, name: true },
+    });
+    teamId = team.id;
+
+    const ownerSocket = await connectSocket(baseUrl, owner.id);
+    const memberSocket = await connectSocket(baseUrl, member.id);
+    const outsiderSocket = await connectSocket(baseUrl, outsider.id);
+    sockets.push(ownerSocket, memberSocket, outsiderSocket);
+
+    assert.deepEqual(await joinTeam(ownerSocket, team.id), { ok: true });
+    assert.deepEqual(await joinTeam(memberSocket, team.id), { ok: true });
+
+    const outsiderJoin = await joinTeam(outsiderSocket, team.id);
+    assert.equal(outsiderJoin.ok, false);
+
+    let ownerEventCount = 0;
+    let memberEventCount = 0;
+    let outsiderEventCount = 0;
+    ownerSocket.on("conversation:created", () => ownerEventCount++);
+    memberSocket.on("conversation:created", () => memberEventCount++);
+    outsiderSocket.on("conversation:created", () => outsiderEventCount++);
+
+    const ownerCreated = waitForEvent<TeamConversationCreatedEvent>(
+      ownerSocket,
+      "conversation:created",
+    );
+    const memberCreated = waitForEvent<TeamConversationCreatedEvent>(
+      memberSocket,
+      "conversation:created",
+    );
+
+    const createResponse = await fetch(
+      `${baseUrl}/api/conversations/team`,
+      {
+        method: "POST",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ teamId: team.id }),
+      },
+    );
+
+    assert.equal(createResponse.status, 201);
+    const createdConversation =
+      (await createResponse.json()) as TeamConversationCreatedEvent;
+    const [ownerEvent, memberEvent] = await Promise.all([
+      ownerCreated,
+      memberCreated,
+    ]);
+
+    assert.equal(ownerEvent.id, createdConversation.id);
+    assert.equal(memberEvent.id, createdConversation.id);
+    assert.equal(memberEvent.teamId, team.id);
+    assert.equal(memberEvent.name, team.name);
+
+    const memberMessage = waitForEvent<MessageCreatedEvent>(
+      memberSocket,
+      "message:created",
+    );
+    const messageResponse = await fetch(
+      `${baseUrl}/api/conversations/${createdConversation.id}/messages`,
+      {
+        method: "POST",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ content: "First team message" }),
+      },
+    );
+
+    assert.equal(messageResponse.status, 201);
+    const messageEvent = await memberMessage;
+    assert.equal(messageEvent.conversationId, createdConversation.id);
+    assert.equal(messageEvent.content, "First team message");
+
+    const existingResponse = await fetch(
+      `${baseUrl}/api/conversations/team`,
+      {
+        method: "POST",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ teamId: team.id }),
+      },
+    );
+
+    assert.equal(existingResponse.status, 200);
+    assert.equal(
+      ((await existingResponse.json()) as TeamConversationCreatedEvent).id,
+      createdConversation.id,
+    );
+
+    await delay(100);
+    assert.equal(ownerEventCount, 1);
+    assert.equal(memberEventCount, 1);
+    assert.equal(outsiderEventCount, 0);
+  } finally {
+    for (const socket of sockets) {
+      socket.close();
+    }
+
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+
+    if (teamId) {
+      await prisma.team.deleteMany({
+        where: { id: teamId },
       });
     }
 
