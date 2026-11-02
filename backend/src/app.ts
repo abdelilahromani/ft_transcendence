@@ -5,7 +5,6 @@ import router from "./routes";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/error-handler";
 
-
 const app = express();
 
 app.use(
@@ -14,15 +13,9 @@ app.use(
     origin: "*",
     methods: ["GET", "POST", "PUT", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
-
-app.use(
-  cors({
-    origin: frontendOrigin,
-    credentials: true,
   }),
 );
+
 app.use(express.json());
 app.use(cookieParser());
 
