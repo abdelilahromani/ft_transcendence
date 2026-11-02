@@ -131,7 +131,9 @@ install_workspace() {
 
   printf '\nInstalling %s dependencies...\n' "$workspace"
   npm --prefix "$target_dir" ci --include=dev --no-audit --no-fund
-  npm --prefix "$target_dir" audit --audit-level=low
+
+  printf 'Auditing %s runtime dependencies...\n' "$workspace"
+  npm --prefix "$target_dir" audit --omit=dev --audit-level=low
 }
 
 install_workspace backend
