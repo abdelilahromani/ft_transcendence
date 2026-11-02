@@ -5,13 +5,17 @@ import router from "./routes";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/error-handler";
 
-const frontendOrigin = process.env.FRONTEND_ORIGIN;
-
-if (!frontendOrigin) {
-  throw new Error("FRONTEND_ORIGIN is required");
-}
 
 const app = express();
+
+app.use(
+  "/api/public",
+  cors({
+    origin: "*",
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
 app.use(
   cors({
