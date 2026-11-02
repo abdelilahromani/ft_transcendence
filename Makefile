@@ -10,6 +10,9 @@ down:
 build:
 	docker compose up -d --build
 
+rebuild:
+	docker compose up -d --build $(service)
+
 logs:
 	docker compose logs -f
 
