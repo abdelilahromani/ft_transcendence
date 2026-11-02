@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import type { Server } from "socket.io";
 import { z } from "zod";
 import {
   ConversationRecipientNotFoundError,
@@ -15,6 +16,8 @@ import {
   createDirectConversationValidator,
   createTeamConversationValidator,
 } from "../validators/conversation.validator";
+import { conversationRoom } from "../sockets/conversation.socket";
+import { userRoom } from "../sockets/presence.socket";
 
 export async function listConversations(
   req: Request,
@@ -67,6 +70,23 @@ export async function createDirectConversation(
         userId,
         result.data,
       );
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io && created) {
+      const participantRooms = [
+        userRoom(userId),
+        userRoom(result.data.recipientId),
+      ];
+
+      io.in(participantRooms).socketsJoin(
+        conversationRoom(conversation.id),
+      );
+      io.to(participantRooms).emit(
+        "conversation:created",
+        conversation,
+      );
+    }
 
     res
       .status(created ? 201 : 200)
