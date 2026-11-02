@@ -11,23 +11,13 @@ import { registerPresenceSocket } from "./sockets/presence.socket";
 
 const httpServer = createServer(app);
 const port = process.env.PORT || 3000;
-const frontendOrigin = process.env.FRONTEND_ORIGIN;
 const jwtSecret = process.env.JWT_SECRET;
-
-if (!frontendOrigin) {
-  throw new Error("FRONTEND_ORIGIN is required");
-}
 
 if (!jwtSecret) {
   throw new Error("JWT_SECRET is required");
 }
 
-const io = new Server(httpServer, {
-  cors: {
-    origin: frontendOrigin,
-    credentials: true,
-  },
-});
+const io = new Server(httpServer);
 
 app.set("io", io);
 

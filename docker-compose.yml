@@ -24,7 +24,6 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql://teamroom:teamroom_password@postgres:5432/teamroom
-      FRONTEND_ORIGIN: http://localhost:8080
     ports:
       - "3000:3000"
 
