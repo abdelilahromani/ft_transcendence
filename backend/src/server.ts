@@ -6,6 +6,8 @@ import { Server } from "socket.io";
 import app from "./app";
 import { registerConversationSocket } from "./sockets/conversation.socket";
 import { registerTeamSocket } from "./sockets/team.socket";
+import { PresenceStore } from "./sockets/presence.store";
+import { registerPresenceSocket } from "./sockets/presence.socket";
 
 const httpServer = createServer(app);
 const port = process.env.PORT || 3000;
@@ -28,6 +30,8 @@ const io = new Server(httpServer, {
 });
 
 app.set("io", io);
+
+const presenceStore = new PresenceStore();
 
 io.use((socket, next) => {
   const cookieHeader = socket.handshake.headers.cookie;
@@ -66,6 +70,10 @@ io.on("connection", (socket) => {
   const userId = socket.data.userId;
 
   console.log(`User ${userId} connected with socket ${socket.id}`);
+
+  void registerPresenceSocket(io, socket, presenceStore).catch((error) => {
+    console.error("Failed to register socket presence", error);
+  });
 
   registerConversationSocket(socket);
   registerTeamSocket(socket);
