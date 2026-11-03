@@ -89,9 +89,7 @@ export async function createDirectConversation(
       );
     }
 
-    res
-      .status(created ? 201 : 200)
-      .json(conversation);
+    res.status(created ? 201 : 200).json(conversation);
   } catch (error) {
     if (error instanceof DirectConversationSelfError) {
       res.status(400).json({
@@ -159,9 +157,7 @@ export async function createTeamConversation(
       );
     }
 
-    res
-      .status(created ? 201 : 200)
-      .json(conversation);
+    res.status(created ? 201 : 200).json(conversation);
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
       res.status(404).json({

@@ -36,6 +36,11 @@ import {
   updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
+import type { Server } from "socket.io";
+import { userRoom } from "../sockets/presence.socket";
+import { teamRoom } from "../sockets/team.socket";
+import { conversationRoom } from "../sockets/conversation.socket";
+import { getTeamConversationIdService } from "../services/conversation.service";
 
 export async function transferTeamOwnership(
   req: Request,
@@ -122,7 +127,27 @@ export async function leaveTeam(
   }
 
   try {
+    const conversationId =
+      await getTeamConversationIdService(result.data);
+
     await leaveTeamService(result.data, userId);
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io) {
+      const targetUserRoom = userRoom(userId);
+
+      io.in(targetUserRoom).socketsLeave(
+        teamRoom(result.data),
+      );
+
+      if (conversationId) {
+        io.in(targetUserRoom).socketsLeave(
+          conversationRoom(conversationId),
+        );
+      }
+    }
+
     res.status(204).send();
   } catch (error) {
     if (error instanceof TeamOwnerLeaveError) {
@@ -165,11 +190,31 @@ export async function removeTeamMember(
   }
 
   try {
+    const conversationId =
+      await getTeamConversationIdService(teamIdResult.data);
+
     await removeTeamMemberService(
       teamIdResult.data,
       userIdResult.data,
       currentUserId,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io) {
+      const targetUserRoom = userRoom(userIdResult.data);
+
+      io.in(targetUserRoom).socketsLeave(
+        teamRoom(teamIdResult.data),
+      );
+
+      if (conversationId) {
+        io.in(targetUserRoom).socketsLeave(
+          conversationRoom(conversationId),
+        );
+      }
+    }
+
     res.status(204).send();
   } catch (error) {
     if (
@@ -299,6 +344,26 @@ export async function addTeamMember(
       userId,
       dataResult.data,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io) {
+      const targetUserRoom = userRoom(member.userId);
+
+      io.in(targetUserRoom).socketsJoin(
+        teamRoom(teamIdResult.data),
+      );
+
+      const conversationId =
+        await getTeamConversationIdService(teamIdResult.data);
+
+      if (conversationId) {
+        io.in(targetUserRoom).socketsJoin(
+          conversationRoom(conversationId),
+        );
+      }
+    }
+
     res.status(201).json(member);
   } catch (error) {
     if (
