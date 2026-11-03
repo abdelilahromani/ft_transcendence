@@ -8,6 +8,7 @@ import { registerConversationSocket } from "./sockets/conversation.socket";
 import { registerTeamSocket } from "./sockets/team.socket";
 import { PresenceStore } from "./sockets/presence.store";
 import { registerPresenceSocket } from "./sockets/presence.socket";
+import { restoreSocketMembershipRooms } from "./sockets/membership.socket";
 
 const httpServer = createServer(app);
 const port = process.env.PORT || 3000;
@@ -63,6 +64,10 @@ io.on("connection", (socket) => {
 
   void registerPresenceSocket(io, socket, presenceStore).catch((error) => {
     console.error("Failed to register socket presence", error);
+  });
+
+  void restoreSocketMembershipRooms(socket).catch((error) => {
+    console.error("Failed to restore socket membership rooms", error);
   });
 
   registerConversationSocket(socket);
