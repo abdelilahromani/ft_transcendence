@@ -451,7 +451,33 @@ export async function deleteTeam(
   }
 
   try {
-    await deleteTeamService(result.data, userId);
+    const deletedTeam = await deleteTeamService(
+      result.data,
+      userId,
+    );
+
+    const io = req.app.get("io") as Server | undefined;
+
+    if (io) {
+      const memberRooms = deletedTeam.memberIds.map(
+        (memberId) => userRoom(memberId),
+      );
+
+      io.to(memberRooms).emit("team:deleted", {
+        teamId: deletedTeam.teamId,
+      });
+
+      io.in(memberRooms).socketsLeave(
+        teamRoom(deletedTeam.teamId),
+      );
+
+      if (deletedTeam.conversationId) {
+        io.in(memberRooms).socketsLeave(
+          conversationRoom(deletedTeam.conversationId),
+        );
+      }
+    }
+
     res.status(204).send();
   } catch (error) {
     if (error instanceof TeamNotFoundError) {

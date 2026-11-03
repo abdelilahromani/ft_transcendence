@@ -516,15 +516,24 @@ export async function getTeamMembersService(teamId: string, userId: string) {
   }));
 }
 
-export async function deleteTeamService(teamId: string, userId: string) {
+export async function deleteTeamService(
+  teamId: string,
+  userId: string,
+) {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
     select: {
       id: true,
       members: {
-        where: { userId },
-        select: { role: true },
-        take: 1,
+        select: {
+          userId: true,
+          role: true,
+        },
+      },
+      conversation: {
+        select: {
+          id: true,
+        },
       },
     },
   });
@@ -533,7 +542,9 @@ export async function deleteTeamService(teamId: string, userId: string) {
     throw new TeamNotFoundError();
   }
 
-  const membership = team.members[0];
+  const membership = team.members.find(
+    (member) => member.userId === userId,
+  );
 
   if (!membership) {
     throw new TeamAccessDeniedError();
@@ -546,6 +557,14 @@ export async function deleteTeamService(teamId: string, userId: string) {
   await prisma.team.delete({
     where: { id: teamId },
   });
+
+  return {
+    teamId: team.id,
+    memberIds: team.members.map(
+      (member) => member.userId,
+    ),
+    conversationId: team.conversation?.id ?? null,
+  };
 }
 
 export async function updateTeamService(
