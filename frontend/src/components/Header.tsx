@@ -100,6 +100,7 @@ export default function Header({ children }: HeaderProps) {
         </div>
       </nav>
 
+      {/* optional content to add inside header */}
       {children && <div className="relative">{children}</div>}
     </header>
   );
