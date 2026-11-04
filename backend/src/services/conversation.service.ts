@@ -205,3 +205,14 @@ export async function createTeamConversationService(
     created: true,
   };
 }
+
+export async function getTeamConversationIdService(
+  teamId: string,
+): Promise<string | null> {
+  const conversation = await prisma.conversation.findUnique({
+    where: { teamId },
+    select: { id: true },
+  });
+
+  return conversation?.id ?? null;
+}

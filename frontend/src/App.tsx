@@ -1,10 +1,12 @@
-function App() {
+import { Routes, Route } from "react-router-dom";
+import Home from "./pages/Home";
+import ApiDocs from "./pages/ApiDocs";
 
+export default function App() {
   return (
-    <>
-      <h1 className="text-3xl font-bold text-center p-10">Hello Ouedzem!</h1>
-    </>
-  )
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/docs/api" element={<ApiDocs />} />
+    </Routes>
+  );
 }
-
-export default App

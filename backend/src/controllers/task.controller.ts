@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import type { Server } from "socket.io";
 import { z } from "zod";
 
 import {
@@ -14,6 +15,7 @@ import {
   updateTaskService,
   deleteTaskService,
 } from "../services/task.service";
+import { teamRoom } from "../sockets/team.socket";
 
 export async function createTask(
   req: Request,
@@ -53,6 +55,13 @@ export async function createTask(
         });
       }
     }
+
+    const io = req.app.get("io") as Server | undefined;
+
+    io?.to(teamRoom(serviceResult.task.teamId)).emit(
+      "task:created",
+      serviceResult.task,
+    );
 
     return res.status(201).json({
       task: serviceResult.task,
@@ -172,6 +181,13 @@ export async function updateTask(
       }
     }
 
+    const io = req.app.get("io") as Server | undefined;
+
+    io?.to(teamRoom(serviceResult.task.teamId)).emit(
+      "task:updated",
+      serviceResult.task,
+    );
+
     return res.status(200).json({
       task: serviceResult.task,
     });
@@ -209,6 +225,13 @@ export async function deleteTask(
         });
       }
     }
+
+    const io = req.app.get("io") as Server | undefined;
+
+    io?.to(teamRoom(serviceResult.task.teamId)).emit(
+      "task:deleted",
+      serviceResult.task,
+    );
 
     return res.status(200).json({
       message: "Task deleted successfully",
