@@ -1,3 +1,9 @@
 export { default as Button } from "./Button";
 export type { ButtonSize, ButtonVariant } from "./buttonStyles";
 export { default as IconButton } from "./IconButton";
+export { default as Checkbox } from "./Checkbox";
+export { default as ColorPicker } from "./ColorPicker";
+export { default as FormField } from "./FormField";
+export { default as Input } from "./Input";
+export { default as Select } from "./Select";
+export { default as Textarea } from "./Textarea";
