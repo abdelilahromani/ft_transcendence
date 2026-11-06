@@ -28,3 +28,6 @@ export { default as Spinner } from "./Spinner";
 export { default as Toast, ToastViewport } from "./Toast";
 export type { ToastMessage } from "./Toast";
 export type { FeedbackTone } from "./feedbackStyles";
+export { default as DataTable } from "./DataTable";
+export type { DataTableColumn } from "./DataTable";
+export { default as Pagination } from "./Pagination";
