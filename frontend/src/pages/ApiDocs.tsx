@@ -1,16 +1,17 @@
 import Header from "../components/Header";
 import EndpointCard from "../components/EndpointCard";
-import { Card, SectionLabel } from "../components/ui";
 
 export default function ApiDocs() {
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-screen bg-[#f7f8fa] text-[#19192f]">
       <Header>
-        <section className="mx-auto max-w-[var(--tr-content-width)] px-5 pb-20 pt-14 sm:px-6 sm:pt-16 lg:px-8">
-          <SectionLabel className="text-sky-300">Developers · Public API</SectionLabel>
+        <section className="mx-auto max-w-[1000px] px-5 pb-20 pt-16">
+          <p className="font-mono text-xs tracking-[0.2em] text-yellow-400">
+            DEVELOPERS · PUBLIC API
+          </p>
 
-          <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">
-            Build with <span className="text-accent">TeamRoom.</span>
+          <h1 className="mt-6 text-5xl font-bold tracking-tight">
+            Build with <span className="text-[#ff6836]">TeamRoom.</span>
           </h1>
 
           <p className="mt-5 max-w-xl text-lg leading-8 text-slate-300">
@@ -20,25 +21,21 @@ export default function ApiDocs() {
         </section>
       </Header>
 
-      <main className="mx-auto max-w-[var(--tr-content-width)] space-y-12 px-5 py-14 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-5xl space-y-10 px-6 py-14">
         <section>
-          <SectionLabel>Getting started</SectionLabel>
-          <h2 className="mb-3 mt-2 text-2xl font-bold">Authentication</h2>
+          <h2 className="mb-3 text-2xl font-bold">Authentication</h2>
 
-          <p className="mb-4 text-sm text-muted">
+          <p className="mb-4 text-sm text-slate-600">
             All requests require a valid API key.
           </p>
 
-          <Card className="overflow-x-auto" padding="md" tone="dark">
-            <code className="whitespace-nowrap font-mono text-sm">
-              Authorization: Bearer YOUR_API_KEY
-            </code>
-          </Card>
+          <pre className="overflow-x-auto rounded-xl bg-[#19192f] p-5 text-sm text-white">
+            Authorization: Bearer YOUR_API_KEY
+          </pre>
         </section>
 
         <section>
-          <SectionLabel>REST reference</SectionLabel>
-          <h2 className="mb-5 mt-2 text-2xl font-bold">Task endpoints</h2>
+          <h2 className="mb-5 text-2xl font-bold">Task endpoints</h2>
 
           <div className="space-y-3">
             <EndpointCard

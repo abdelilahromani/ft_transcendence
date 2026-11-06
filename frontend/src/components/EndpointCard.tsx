@@ -1,18 +1,8 @@
-import { Badge, Card, type BadgeTone } from "./ui";
-
 type Props = {
   method: string;
   path: string;
   description: string;
   inputs?: string[];
-};
-
-const methodTones: Record<string, BadgeTone> = {
-  GET: "brand",
-  POST: "success",
-  PUT: "warning",
-  PATCH: "warning",
-  DELETE: "danger",
 };
 
 export default function EndpointCard({
@@ -22,30 +12,26 @@ export default function EndpointCard({
   inputs = [],
 }: Props) {
   return (
-    <Card>
+    <div className="rounded-xl border border-gray-200 bg-white p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Badge tone={methodTones[method] ?? "neutral"} className="font-mono">
+        <span className="rounded bg-orange-100 px-2 py-1 font-mono text-xs font-bold text-orange-600">
           {method}
-        </Badge>
-        <code className="break-all text-sm font-semibold text-ink">{path}</code>
+        </span>
+        <code className="text-sm font-semibold">{path}</code>
       </div>
 
-      <p className="mt-3 text-sm leading-6 text-muted">{description}</p>
+      <p className="mt-3 text-sm text-gray-600">{description}</p>
 
       {inputs.length > 0 && (
-        <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink">
-            Inputs
-          </p>
-          <ul className="space-y-1.5 text-muted">
-            {inputs.map((input) => (
-              <li key={input} className="font-mono text-xs leading-5">
-                {input}
-              </li>
-            ))}
-          </ul>
+        <div className="mt-4 text-sm text-gray-600">
+          <p className="mb-2 font-semibold text-gray-900">Inputs</p>
+          {inputs.map((input) => (
+            <p key={input} className="py-1 font-mono text-xs">
+              {input}
+            </p>
+          ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
