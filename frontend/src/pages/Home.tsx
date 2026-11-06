@@ -1,9 +1,14 @@
 import { Link } from "react-router-dom";
+import Header from "../components/Header";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-gray-50 px-6 text-center">
-      <h1 className="text-4xl font-bold text-gray-900">Welcome to TeamRoom</h1>
+    <div className="min-h-screen bg-[#f7f8fa] text-[#19192f]">
+      <Header>
+        <h1 className="text-4xl font-bold text-gray-900">
+          Welcome to TeamRoom
+        </h1>
+      </Header>
 
       <p className="mt-4 text-gray-600">
         A simple platform for team collaboration and task management.
@@ -15,6 +20,6 @@ export default function Home() {
       >
         View API Documentation
       </Link>
-    </main>
+    </div>
   );
 }
