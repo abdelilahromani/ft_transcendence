@@ -632,6 +632,9 @@ export async function createTeam(
 
   try {
     const team = await createTeamService(userId, result.data);
+    const io = req.app.get("io") as Server | undefined;
+
+    io?.in(userRoom(userId)).socketsJoin(teamRoom(team.id));
     res.status(201).json(team);
   } catch (error) {
     if (error instanceof UserNotFoundError) {
