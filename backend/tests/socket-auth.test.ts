@@ -131,6 +131,36 @@ function expectAuthenticationRejection(
   });
 }
 
+function connectUntilServerDisconnect(
+  baseUrl: string,
+  cookie: string,
+) {
+  return new Promise<string>((resolve, reject) => {
+    const socket = createSocketClient(baseUrl, {
+      autoConnect: false,
+      transports: ["websocket"],
+      forceNew: true,
+      reconnection: false,
+      extraHeaders: { cookie },
+    });
+    const timeout = setTimeout(() => {
+      socket.close();
+      reject(new Error("Socket remained connected after JWT expiration"));
+    }, 4_000);
+
+    socket.once("connect_error", (error) => {
+      clearTimeout(timeout);
+      socket.close();
+      reject(error);
+    });
+    socket.once("disconnect", (reason) => {
+      clearTimeout(timeout);
+      resolve(reason);
+    });
+    socket.connect();
+  });
+}
+
 test("Socket.IO handshake rejects invalid authentication", async (t) => {
   const port = await getAvailablePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -185,6 +215,22 @@ test("Socket.IO handshake rejects invalid authentication", async (t) => {
           `token=${token}`,
         ),
         "Authentication required",
+      );
+    });
+
+    await t.test("valid JWT disconnects when it expires", async () => {
+      const token = jwt.sign(
+        { userId: randomUUID() },
+        jwtSecret,
+        { expiresIn: "2s" },
+      );
+
+      assert.equal(
+        await connectUntilServerDisconnect(
+          baseUrl,
+          `token=${token}`,
+        ),
+        "io server disconnect",
       );
     });
   } finally {
