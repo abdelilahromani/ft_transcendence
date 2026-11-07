@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
   createMessageService,
+  InvalidMessageCursorError,
   listMessagesService,
 } from "../services/message.service";
 import {
@@ -11,6 +12,7 @@ import {
 import {
   conversationIdValidator,
   createMessageValidator,
+  messageHistoryQueryValidator,
 } from "../validators/message.validator";
 import type { Server } from "socket.io";
 import { conversationRoom } from "../sockets/conversation.socket";
@@ -50,14 +52,30 @@ export async function listMessages(
     return;
   }
 
+  const queryResult = messageHistoryQueryValidator.safeParse(req.query);
+
+  if (!queryResult.success) {
+    res.status(400).json({
+      message: "Invalid message history query",
+      errors: z.flattenError(queryResult.error),
+    });
+    return;
+  }
+
   try {
-    const messages = await listMessagesService(
+    const history = await listMessagesService(
       conversationIdResult.data,
       userId,
+      queryResult.data,
     );
 
-    res.status(200).json({ messages });
+    res.status(200).json(history);
   } catch (error) {
+    if (error instanceof InvalidMessageCursorError) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
     if (!handleMessageServiceError(error, res)) {
       next(error);
     }
