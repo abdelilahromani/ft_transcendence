@@ -125,6 +125,103 @@ test("message API enforces conversation access", async () => {
     assert.equal(listedMessages.body.messages.length, 2);
     assert.equal(listedMessages.body.messages[0].id, firstMessage.body.id);
     assert.equal(listedMessages.body.messages[1].id, secondMessage.body.id);
+    assert.equal(listedMessages.body.nextCursor, null);
+
+    assert.equal(
+      (await request("GET", `${messagesPath}?limit=0`, sender.id)).status,
+      400,
+    );
+    assert.equal(
+      (await request("GET", `${messagesPath}?limit=101`, sender.id)).status,
+      400,
+    );
+    assert.equal(
+      (await request("GET", `${messagesPath}?cursor=invalid`, sender.id))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await request(
+        "GET",
+        `${messagesPath}?cursor=${randomUUID()}`,
+        sender.id,
+      )).status,
+      400,
+    );
+
+    const paginationConversation = await prisma.conversation.create({
+      data: {
+        type: ConversationType.DIRECT,
+        members: {
+          create: [{ userId: sender.id }, { userId: recipient.id }],
+        },
+        messages: {
+          create: Array.from({ length: 5 }, (_, index) => ({
+            content: `History message ${index + 1}`,
+            senderId: sender.id,
+            createdAt: new Date(Date.UTC(2026, 0, index + 1)),
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    conversationIds.push(paginationConversation.id);
+
+    const paginationPath =
+      `/api/conversations/${paginationConversation.id}/messages`;
+    assert.equal(
+      (await request(
+        "GET",
+        `${paginationPath}?cursor=${firstMessage.body.id}`,
+        sender.id,
+      )).status,
+      400,
+    );
+
+    const newestPage = await request(
+      "GET",
+      `${paginationPath}?limit=2`,
+      sender.id,
+    );
+
+    assert.equal(newestPage.status, 200);
+    assert.deepEqual(
+      newestPage.body.messages.map((message: { content: string }) =>
+        message.content
+      ),
+      ["History message 4", "History message 5"],
+    );
+    assert.equal(typeof newestPage.body.nextCursor, "string");
+
+    const middlePage = await request(
+      "GET",
+      `${paginationPath}?limit=2&cursor=${newestPage.body.nextCursor}`,
+      sender.id,
+    );
+
+    assert.equal(middlePage.status, 200);
+    assert.deepEqual(
+      middlePage.body.messages.map((message: { content: string }) =>
+        message.content
+      ),
+      ["History message 2", "History message 3"],
+    );
+    assert.equal(typeof middlePage.body.nextCursor, "string");
+
+    const oldestPage = await request(
+      "GET",
+      `${paginationPath}?limit=2&cursor=${middlePage.body.nextCursor}`,
+      sender.id,
+    );
+
+    assert.equal(oldestPage.status, 200);
+    assert.deepEqual(
+      oldestPage.body.messages.map((message: { content: string }) =>
+        message.content
+      ),
+      ["History message 1"],
+    );
+    assert.equal(oldestPage.body.nextCursor, null);
 
     const team = await prisma.team.create({
       data: {

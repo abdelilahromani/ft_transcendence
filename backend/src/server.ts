@@ -51,6 +51,11 @@ io.use((socket, next) => {
     }
 
     socket.data.userId = payload.userId;
+
+    if (typeof payload.exp === "number") {
+      socket.data.tokenExpiresAt = payload.exp * 1000;
+    }
+
     next();
   } catch {
     next(new Error("Authentication required"));
@@ -59,8 +64,19 @@ io.use((socket, next) => {
 
 io.on("connection", (socket) => {
   const userId = socket.data.userId;
+  const tokenExpiresAt = socket.data.tokenExpiresAt;
 
   console.log(`User ${userId} connected with socket ${socket.id}`);
+
+  if (typeof tokenExpiresAt === "number") {
+    const expirationTimer = setTimeout(() => {
+      socket.disconnect(true);
+    }, Math.max(0, tokenExpiresAt - Date.now()));
+
+    socket.once("disconnect", () => {
+      clearTimeout(expirationTimer);
+    });
+  }
 
   void registerPresenceSocket(io, socket, presenceStore).catch((error) => {
     console.error("Failed to register socket presence", error);

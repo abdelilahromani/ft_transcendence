@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import type { Server } from "socket.io";
 import { z } from "zod";
 
 import {
@@ -13,6 +14,7 @@ import {
   InvalidCredentialsError,
   getCurrentUserService,
 } from "../services/auth.service";
+import { userRoom } from "../sockets/presence.socket";
 
 export async function register(
   req: Request,
@@ -95,15 +97,22 @@ export async function me(
 }
 
 export function logout(
-  _req: Request,
+  req: Request,
   res: Response, 
 ) {
+  const userId = req.auth?.userId;
+
   res.clearCookie("token", 
     { 
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production"
   });
+
+  if (userId) {
+    const io = req.app.get("io") as Server | undefined;
+    io?.in(userRoom(userId)).disconnectSockets(true);
+  }
 
   return res.status(204).send();
 }

@@ -1,4 +1,5 @@
 import { ConversationType } from "../generated/prisma/enums";
+import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../utils/prisma";
 import type {
   CreateDirectConversationInput,
@@ -46,8 +47,46 @@ export async function listConversationsService(userId: string) {
     orderBy: {
       updatedAt: "desc",
     },
+    include: {
+      members: {
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      },
+      team: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
   });
 }
+
+function buildDirectConversationKey(userIdA: string, userIdB: string) {
+  return [userIdA, userIdB].sort().join(":");
+}
+
+const directConversationInclude = {
+  members: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  },
+} as const;
 
 export async function createDirectConversationService(
   currentUserId: string,
@@ -75,46 +114,17 @@ export async function createDirectConversationService(
     data.recipientId,
   ];
 
-  const existingConversation =
-    await prisma.conversation.findFirst({
-      where: {
-        type: ConversationType.DIRECT,
-        AND: [
-          {
-            members: {
-              some: { userId: currentUserId },
-            },
-          },
-          {
-            members: {
-              some: { userId: data.recipientId },
-            },
-          },
-          {
-            members: {
-              every: {
-                userId: {
-                  in: participantIds,
-                },
-              },
-            },
-          },
-        ],
-      },
-      include: {
-        members: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                username: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-      },
-    });
+  const directKey = buildDirectConversationKey(
+    currentUserId,
+    data.recipientId,
+  );
+
+  const existingConversation = await prisma.conversation.findUnique({
+    where: {
+      directKey,
+    },
+    include: directConversationInclude,
+  });
 
   if (existingConversation) {
     return {
@@ -123,34 +133,44 @@ export async function createDirectConversationService(
     };
   }
 
-  const conversation = await prisma.conversation.create({
-    data: {
-      type: ConversationType.DIRECT,
-      members: {
-        create: participantIds.map((userId) => ({
-          userId,
-        })),
-      },
-    },
-    include: {
-      members: {
-        include: {
-          user: {
-            select: {
-              id: true,
-              username: true,
-              avatarUrl: true,
-            },
-          },
+  try {
+    const conversation = await prisma.conversation.create({
+      data: {
+        type: ConversationType.DIRECT,
+        directKey,
+        members: {
+          create: participantIds.map((userId) => ({
+            userId,
+          })),
         },
       },
-    },
-  });
+      include: directConversationInclude,
+    });
 
-  return {
-    conversation,
-    created: true,
-  };
+    return {
+      conversation,
+      created: true,
+    };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const conversation = await prisma.conversation.findUnique({
+        where: { directKey },
+        include: directConversationInclude,
+      });
+
+      if (conversation) {
+        return {
+          conversation,
+          created: false,
+        };
+      }
+    }
+
+    throw error;
+  }
 }
 
 export async function createTeamConversationService(
