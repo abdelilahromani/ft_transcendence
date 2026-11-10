@@ -50,11 +50,25 @@ export default function Header({ children }: HeaderProps) {
         <div className="flex items-center gap-10">
           <Link to="/" className="flex items-center gap-3">
             <div className="relative h-6 w-6 shrink-0">
-              <span className="absolute left-[9px] top-0 h-[5px] w-[5px] rounded-full bg-white" />
-              <span className="absolute left-0 top-[9px] h-[5px] w-[5px] rounded-full bg-yellow-400" />
-              <span className="absolute left-[8px] top-[8px] h-[9px] w-[9px] rounded-full bg-[#ff6836]" />
-              <span className="absolute right-0 top-[9px] h-[5px] w-[5px] rounded-full bg-white" />
-              <span className="absolute left-[9px] bottom-0 h-[5px] w-[5px] rounded-full bg-sky-400" />
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 32 32"
+                aria-hidden="true"
+              >
+                <rect
+                  x="10"
+                  y="10"
+                  width="12"
+                  height="12"
+                  rx="3"
+                  fill="#FF6B35"
+                ></rect>
+                <circle cx="16" cy="4.5" r="3" fill="currentColor"></circle>
+                <circle cx="27.5" cy="16" r="3" fill="currentColor"></circle>
+                <circle cx="16" cy="27.5" r="3" fill="currentColor"></circle>
+                <circle cx="4.5" cy="16" r="3" fill="#FFD23F"></circle>
+              </svg>
             </div>
 
             <span className="text-lg font-bold tracking-tight">TeamRoom</span>
