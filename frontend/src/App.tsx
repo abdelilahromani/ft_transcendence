@@ -5,6 +5,7 @@ import Dashboard from "./pages/app/Dashboard";
 import Tasks from "./pages/app/Tasks";
 import Developer from "./pages/app/Developer";
 import TeamOverview from "./pages/app/team/Overview";
+import TeamUiRoutes from "./features/team-ui/TeamUiRoutes";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
           <Route index element={<TeamOverview />} />
         </Route>
       </Route>
+      <Route path="/teams/*" element={<TeamUiRoutes />} />
     </Routes>
   );
 }

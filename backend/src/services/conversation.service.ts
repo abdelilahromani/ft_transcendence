@@ -47,6 +47,26 @@ export async function listConversationsService(userId: string) {
     orderBy: {
       updatedAt: "desc",
     },
+    include: {
+      members: {
+        select: {
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      },
+      team: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
   });
 }
 
