@@ -1,24 +1,26 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import TeamSidebarItem from "./TeamSidebarItem";
-
-type Team = {
-  id: string;
-  name: string;
-  color: string;
-};
+import type { Team } from "../../types/team";
 
 type Props = {
   teams: Team[];
+  isLoading?: boolean;
+  hasError?: boolean;
 };
 
-export default function TeamsSection({ teams }: Props) {
+export default function TeamsSection({
+  teams,
+  isLoading = false,
+  hasError = false,
+}: Props) {
+  const location = useLocation();
   const [isOpen, setIsOpen] = useState(true);
-  const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
-
-  function toggleTeam(teamId: string) {
-    setExpandedTeamId((current) => (current === teamId ? null : teamId));
-  }
+  const teamPathMatch = location.pathname.match(/^\/app\/teams\/([^/]+)/);
+  const expandedTeamId = teamPathMatch
+    ? decodeURIComponent(teamPathMatch[1])
+    : null;
 
   return (
     <section className="mt-6">
@@ -42,12 +44,21 @@ export default function TeamsSection({ teams }: Props) {
 
       {isOpen && (
         <div className="space-y-0.5">
+          {isLoading && (
+            <p className="px-3 py-2 text-xs text-gray-400">Loading teams...</p>
+          )}
+
+          {hasError && (
+            <p className="px-3 py-2 text-xs text-red-600">
+              Could not load teams.
+            </p>
+          )}
+
           {teams.map((team) => (
             <TeamSidebarItem
               key={team.id}
               team={team}
               expanded={expandedTeamId === team.id}
-              onToggle={() => toggleTeam(team.id)}
             />
           ))}
         </div>
