@@ -10,40 +10,10 @@ import {
   UsersRound,
 } from "lucide-react";
 import TeamsSection from "./TeamsSection";
+import { useTeams } from "../../hooks/useTeams";
 
 export default function AppSidebar() {
-  const mockTeams = [
-    {
-      id: "launch-crew",
-      name: "Launch crew",
-      color: "#ff6836",
-    },
-    {
-      id: "ops-desk",
-      name: "Ops desk",
-      color: "#55556e",
-    },
-    {
-      id: "dev-team",
-      name: "Development team",
-      color: "#2563eb",
-    },
-    {
-      id: "design-studio",
-      name: "Design studio",
-      color: "#9333ea",
-    },
-    {
-      id: "marketing",
-      name: "Marketing",
-      color: "#16a34a",
-    },
-    {
-      id: "product",
-      name: "Product team",
-      color: "#d97706",
-    },
-  ];
+  const { data: teams = [], isPending, isError } = useTeams();
 
   return (
     <aside className="w-60 shrink-0 border-r border-gray-200 bg-white">
@@ -74,9 +44,13 @@ export default function AppSidebar() {
           <span className="text-lg font-bold tracking-tight">TeamRoom</span>
         </Link>
 
-        <button className="p-2 hover:bg-gray-200 rounded-lg cursor-pointer">
+        <Link
+          to="/app/teams?create=true"
+          aria-label="Create team"
+          className="cursor-pointer rounded-lg p-2 hover:bg-gray-200"
+        >
           <Plus size={16} />
-        </button>
+        </Link>
       </div>
 
       <nav className="flex flex-col gap-y-1 p-2.5 text-gray-600">
@@ -85,7 +59,11 @@ export default function AppSidebar() {
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" />
         <SidebarLink to="/app/people" icon={UsersRound} label="People" />
-        <TeamsSection teams={mockTeams} />
+        <TeamsSection
+          teams={teams}
+          isLoading={isPending}
+          hasError={isError}
+        />
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" />
       </nav>
     </aside>
