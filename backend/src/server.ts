@@ -9,6 +9,7 @@ import { registerTeamSocket } from "./sockets/team.socket";
 import { PresenceStore } from "./sockets/presence.store";
 import { registerPresenceSocket } from "./sockets/presence.socket";
 import { restoreSocketMembershipRooms } from "./sockets/membership.socket";
+import { refreshPresenceSnapshots } from "./sockets/presence.socket";
 
 const httpServer = createServer(app);
 const port = process.env.PORT || 3000;
@@ -23,6 +24,10 @@ const io = new Server(httpServer);
 app.set("io", io);
 
 const presenceStore = new PresenceStore();
+
+app.set("refreshPresenceSnapshots", (userIds: string[]) =>
+  refreshPresenceSnapshots(io, presenceStore, userIds),
+);
 
 io.use((socket, next) => {
   const cookieHeader = socket.handshake.headers.cookie;
@@ -46,7 +51,7 @@ io.use((socket, next) => {
       typeof payload === "string" ||
       typeof payload.userId !== "string"
     ) {
-      next(new Error("Authentication required"));
+      next(new Error("Authentication required"));0
       return;
     }
 
