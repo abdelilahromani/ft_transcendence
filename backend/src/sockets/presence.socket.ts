@@ -19,6 +19,20 @@ export function userRoom(userId: string) {
   return `user:${userId}`;
 }
 
+export async function refreshPresenceSnapshots(
+  io: Server,
+  presenceStore: PresenceStore,
+  userIds: string[],
+): Promise<void> {
+  for (const userId of new Set(userIds)) {
+    const friendIds = await getAcceptedFriendIds(userId);
+
+    io.to(userRoom(userId)).emit("presence:snapshot", {
+      onlineUserIds: presenceStore.getOnlineUserIds(friendIds),
+    } satisfies PresenceSnapshotPayload);
+  }
+}
+
 export async function registerPresenceSocket(
   io: Server,
   socket: Socket,
