@@ -1,27 +1,22 @@
-import Header from "../components/Header";
-import EndpointCard from "../components/EndpointCard";
+import EndpointCard from "../../components/EndpointCard";
 
-export default function ApiDocs() {
+export default function Developer() {
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#19192f]">
-      <Header>
-        <section className="mx-auto max-w-[1000px] px-5 pb-20 pt-16">
-          <p className="font-mono text-xs tracking-[0.2em] text-yellow-400">
-            DEVELOPERS · PUBLIC API
-          </p>
+    <div className="min-h-screen">
+      <section className="mx-auto max-w-[1000px] px-5 py-10">
+        <p className="font-mono text-xs tracking-[0.2em]">
+          DEVELOPERS · PUBLIC API
+        </p>
 
-          <h1 className="mt-6 text-5xl font-bold tracking-tight">
-            Build with <span className="text-[#ff6836]">TeamRoom.</span>
-          </h1>
+        <h1 className="mt-5 text-2xl font-bold tracking-tight">Developer</h1>
 
-          <p className="mt-5 max-w-xl text-lg leading-8 text-slate-300">
-            Use our REST API to search, create, update and manage tasks from
-            your own applications.
-          </p>
-        </section>
-      </Header>
+        <p className="mt-2 max-w-xl text-sm text-gray-600">
+          Use our REST API to search, create, update and manage tasks from your
+          own applications.
+        </p>
+      </section>
 
-      <main className="mx-auto max-w-5xl space-y-10 px-6 py-14">
+      <main className="mx-auto max-w-5xl space-y-10 px-6 pb-10">
         <section>
           <h2 className="mb-3 text-2xl font-bold">Authentication</h2>
 

@@ -1,4 +1,4 @@
-export default function MyTasks() {
+export default function Tasks() {
   return (
     <div className="mx-auto max-w-6xl p-8">
       <p className="font-mono text-xs tracking-widest text-gray-500">

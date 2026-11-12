@@ -1,21 +1,30 @@
 import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
-import ApiDocs from "./pages/ApiDocs";
 import AppLayout from "./layouts/AppLayout";
-import Dashboard from "./pages/Dashboard";
-import MyTasks from "./pages/tasks/MyTasks";
-import TeamUiRoutes from "./features/team-ui/TeamUiRoutes";
+import Dashboard from "./pages/app/Dashboard";
+import Tasks from "./pages/app/Tasks";
+import Developer from "./pages/app/Developer";
+import Teams from "./pages/app/Teams";
+import TeamOverview from "./pages/app/team/Overview";
+import TeamMembers from "./pages/app/team/Members";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/docs/api" element={<ApiDocs />} />
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<Dashboard />} />
-        <Route path="tasks" element={<MyTasks />} />
+        <Route path="tasks" element={<Tasks />} />
+        <Route path="developer" element={<Developer />} />
+
+        <Route path="teams">
+          <Route index element={<Teams />} />
+          <Route path=":teamId">
+            <Route index element={<TeamOverview />} />
+            <Route path="members" element={<TeamMembers />} />
+          </Route>
+        </Route>
       </Route>
-      <Route path="/teams/*" element={<TeamUiRoutes />} />
     </Routes>
   );
 }
