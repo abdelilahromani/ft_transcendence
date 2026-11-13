@@ -6,11 +6,9 @@ import {
   requireConversationAccess,
 } from "../services/conversation-access.service";
 
-const joinConversationValidator = z
-  .object({
-    conversationId: z.string().uuid(),
-  })
-  .strict();
+const joinConversationValidator = z.strictObject({
+  conversationId: z.uuid(),
+});
 
 type JoinConversationResponse =
   | { ok: true }

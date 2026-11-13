@@ -6,11 +6,9 @@ import {
   TeamNotFoundError,
 } from "../services/team.service";
 
-const teamRoomValidator = z
-  .object({
-    teamId: z.string().uuid(),
-  })
-  .strict();
+const teamRoomValidator = z.strictObject({
+  teamId: z.uuid(),
+});
 
 type TeamRoomResponse =
   | { ok: true }
