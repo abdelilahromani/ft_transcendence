@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 
-const userIdSchema = z.string().uuid();
+const userIdSchema = z.uuid();
 
 export function requireUser(
   req: Request,
