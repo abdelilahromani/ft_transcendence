@@ -12,8 +12,14 @@ import {
 import {
   UsernameAlreadyTakenError,
   UserNotFoundError,
-  updateProfileService
+  updateProfileService,
+  updateAvatarService
 } from "../services/user.service";
+import { validateAvatar } from "../middleware/avatar-upload";
+import { processAvatar } from "../utils/process-avatar";
+import { saveAvatar } from "../utils/save-avatar";
+import { deleteAvatar } from "../utils/delete-avatar";
+import { getCurrentUserService } from "../services/auth.service";
 
 export async function updateProfile(
   req: Request,
@@ -21,17 +27,17 @@ export async function updateProfile(
   next: NextFunction
 ) {
   try {
+    const userId = req.auth?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required"
+      });
+    }
     const result = updateProfileSchema.safeParse(req.body);
     if (!result.success) {
       return res.status(400).json({
         message: "Invalid profile data",
         details: z.flattenError(result.error)
-      });
-    }
-    const userId = req.auth?.userId;
-    if (!userId) {
-      return res.status(401).json({
-        message: "Authentication required"
       });
     }
     const updatedUser = await updateProfileService(userId, result.data);
@@ -48,5 +54,73 @@ export async function updateProfile(
       })
     }
     next(error);
+  }
+}
+
+export async function uploadAvatar(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const userId = req.auth?.userId;
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required"
+      });
+    }
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Avatar file required"
+      })
+    }
+    const validAvatar = await validateAvatar(req.file.buffer);
+    if (!validAvatar) {
+      return res.status(415).json({
+        message: "Unsupported image format"
+      })
+    }
+    let processedAvatar: Buffer;
+    try {
+      processedAvatar = await processAvatar(req.file.buffer);
+    } catch {
+      return res.status(422).json({
+        message: "Invalid or corrupted image"
+      });
+    }
+    const currentUser = await getCurrentUserService(userId);
+    if (!currentUser) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+    const oldAvatarUrl = currentUser.avatarUrl;
+    const avatarUrl = await saveAvatar(processedAvatar);
+    try {
+      const updatedUser = await updateAvatarService(userId, avatarUrl);
+      if (oldAvatarUrl && oldAvatarUrl.startsWith("/uploads/avatars/")) {
+        try {
+          await deleteAvatar(oldAvatarUrl);
+        } catch (cleanupError) {
+          console.error("Failed to clean up avatar:", cleanupError);
+        }
+      }
+      return res.status(200).json(updatedUser)
+    } catch (error) {
+      try {
+        await deleteAvatar(avatarUrl);
+      } catch (cleanupError) {
+        console.error("Failed to clean up avatar:", cleanupError);
+      }
+      throw error;
+    }
+    
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      return res.status(404).json({
+        message: error.message
+      })
+    }
+    next(error);    
   }
 }
