@@ -160,11 +160,7 @@ async function clearDatabase() {
 }
 
 async function seedUsers() {
-  const password = process.env.SEED_TEST_PASSWORD;
-
-  if (!password) {
-    throw new Error("SEED_TEST_PASSWORD is missing");
-  }
+  const password = "Teamroom123$";
 
   const passwordHash = await argon2.hash(password);
 
