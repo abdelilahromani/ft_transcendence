@@ -8,3 +8,5 @@ npm-debug.log*
 
 /src/generated/prisma
 generated
+uploads
+cookies.txt

@@ -132,48 +132,31 @@ install_workspace() {
   printf '\nInstalling %s dependencies...\n' "$workspace"
   npm --prefix "$target_dir" ci --include=dev --no-audit --no-fund
 
+  printf 'Verifying %s dependencies...\n' "$workspace"
+  node - "$source_dir/package.json" "$target_dir/node_modules" <<'NODE'
+const { existsSync, readFileSync } = require("node:fs");
+const { join } = require("node:path");
+
+const manifest = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const modules = process.argv[3];
+const packages = [
+  ...Object.keys(manifest.dependencies ?? {}),
+  ...Object.keys(manifest.devDependencies ?? {}),
+];
+const missing = packages.filter((name) => !existsSync(join(modules, name, "package.json")));
+
+if (missing.length > 0) {
+  console.error(`Error: missing installed packages: ${missing.join(", ")}`);
+  process.exitCode = 1;
+}
+NODE
+
   printf 'Auditing %s runtime dependencies...\n' "$workspace"
   npm --prefix "$target_dir" audit --omit=dev --audit-level=low
 }
 
 install_workspace backend
 install_workspace frontend
-
-printf '\nVerifying backend runtime dependencies...\n'
-node - "$CACHE_ROOT/backend/node_modules" <<'NODE'
-const modules = process.argv[2];
-const packages = [
-  "@prisma/adapter-pg",
-  "@prisma/client",
-  "argon2",
-  "cookie",
-  "cookie-parser",
-  "cors",
-  "dotenv",
-  "engine.io",
-  "express",
-  "express-rate-limit",
-  "jsonwebtoken",
-  "pg",
-  "socket.io",
-  "zod",
-];
-const typePackages = [
-  "@types/cookie-parser",
-  "@types/cors",
-  "@types/express",
-  "@types/jsonwebtoken",
-  "@types/node",
-];
-
-require("node:http");
-for (const packageName of packages) {
-  require.resolve(packageName, { paths: [modules] });
-}
-for (const packageName of typePackages) {
-  require.resolve(`${packageName}/package.json`, { paths: [modules] });
-}
-NODE
 
 link_directory \
   "$PROJECT_ROOT/backend/src/generated/prisma" \

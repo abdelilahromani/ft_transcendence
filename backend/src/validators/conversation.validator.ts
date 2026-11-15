@@ -1,22 +1,14 @@
 import { z } from "zod";
 import { teamIdValidator } from "./team.validator";
 
-export const createDirectConversationValidator = z
-  .object({
-    recipientId: z.string().uuid(),
-  })
-  .strict();
+export const createDirectConversationValidator = z.strictObject({
+  recipientId: z.uuid(),
+});
 
-export type CreateDirectConversationInput = z.infer<
-  typeof createDirectConversationValidator
->;
+export type CreateDirectConversationInput = z.infer<typeof createDirectConversationValidator>;
 
-export const createTeamConversationValidator = z
-  .object({
-    teamId: teamIdValidator,
-  })
-  .strict();
+export const createTeamConversationValidator = z.strictObject({
+  teamId: teamIdValidator,
+});
 
-export type CreateTeamConversationInput = z.infer<
-  typeof createTeamConversationValidator
->;
+export type CreateTeamConversationInput = z.infer<typeof createTeamConversationValidator>;

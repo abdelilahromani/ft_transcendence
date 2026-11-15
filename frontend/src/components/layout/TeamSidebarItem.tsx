@@ -6,37 +6,26 @@ import {
   UsersRound,
 } from "lucide-react";
 import SidebarLink from "./SidebarLink";
-
-type Team = {
-  id: string;
-  name: string;
-  color: string;
-};
+import type { Team } from "../../types/team";
+import { getTeamColor, getTeamInitials } from "../../utils/teamDisplay";
 
 type Props = {
   team: Team;
   expanded: boolean;
-  onToggle: () => void;
 };
 
-export default function TeamSidebarItem({ team, expanded, onToggle }: Props) {
+export default function TeamSidebarItem({ team, expanded }: Props) {
   const navigate = useNavigate();
   const basePath = `/app/teams/${team.id}`;
+  const color = getTeamColor(team.id);
 
   function handleClick() {
-    onToggle();
-
     if (!expanded) {
       navigate(basePath);
     }
   }
 
-  const initials = team.name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getTeamInitials(team.name);
 
   return (
     <div>
@@ -50,7 +39,7 @@ export default function TeamSidebarItem({ team, expanded, onToggle }: Props) {
       >
         <span
           className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white"
-          style={{ backgroundColor: team.color }}
+          style={{ backgroundColor: color }}
         >
           {initials}
         </span>

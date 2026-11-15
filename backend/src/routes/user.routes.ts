@@ -1,0 +1,16 @@
+import { Router } from "express";
+import { requireAuth } from "../middleware/require-auth";
+import {
+  getUserProfile,
+  updateProfile,
+  uploadAvatar
+} from "../controllers/user.controller"
+import { upload } from "../middleware/avatar-upload"
+
+const router = Router();
+
+router.patch("/me", requireAuth, updateProfile);
+router.post("/me/avatar", requireAuth, upload.single("avatar"), uploadAvatar)
+router.get("/:userId", requireAuth, getUserProfile);
+
+export default router;

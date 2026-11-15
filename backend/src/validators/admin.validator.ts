@@ -4,10 +4,9 @@ import { registerSchema } from "./auth.validator";
 
 export const adminUserIdValidator = z.uuid();
 
-export const updateAdminUserValidator = registerSchema
-  .pick({ username: true, email: true })
-  .partial()
-  .extend({
+export const updateAdminUserValidator = z
+  .strictObject({
+    ...registerSchema.pick({ username: true, email: true }).partial().shape,
     globalRole: z
       .enum([
         GlobalRole.ADMIN,
@@ -17,15 +16,12 @@ export const updateAdminUserValidator = registerSchema
       ])
       .optional(),
   })
-  .strict()
   .refine(
     (data) =>
       data.username !== undefined ||
       data.email !== undefined ||
       data.globalRole !== undefined,
-    { message: "At least one field is required" },
+    { error: "At least one field is required" },
   );
 
-export type UpdateAdminUserInput = z.infer<
-  typeof updateAdminUserValidator
->;
+export type UpdateAdminUserInput = z.infer<typeof updateAdminUserValidator>;

@@ -4,8 +4,9 @@ import AppLayout from "./layouts/AppLayout";
 import Dashboard from "./pages/app/Dashboard";
 import MyTasks from "./pages/app/MyTasks";
 import Developer from "./pages/app/Developer";
+import Teams from "./pages/app/Teams";
 import TeamOverview from "./pages/app/team/Overview";
-import TeamUiRoutes from "./features/team-ui/TeamUiRoutes";
+import TeamMembers from "./pages/app/team/Members";
 
 export default function App() {
   return (
@@ -16,11 +17,14 @@ export default function App() {
         <Route path="tasks" element={<MyTasks />} />
         <Route path="developer" element={<Developer />} />
 
-        <Route path="teams/:teamId">
-          <Route index element={<TeamOverview />} />
+        <Route path="teams">
+          <Route index element={<Teams />} />
+          <Route path=":teamId">
+            <Route index element={<TeamOverview />} />
+            <Route path="members" element={<TeamMembers />} />
+          </Route>
         </Route>
       </Route>
-      <Route path="/teams/*" element={<TeamUiRoutes />} />
     </Routes>
   );
 }
