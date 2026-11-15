@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import Header from "../components/Header";
+import DevLogin from "./DevLogin";
 
 export default function Home() {
   return (
@@ -26,6 +27,8 @@ export default function Home() {
           Dashboard
         </button>
       </Link>
+
+      <DevLogin />
     </div>
   );
 }
