@@ -24,7 +24,7 @@ const createTask = (
 export const mockTasks: Task[] = [
   createTask(
     1,
-    "Book the van for set-up morning",
+    "Book the van for set-up morning something very long text here",
     "launch-crew",
     "ravi",
     "DONE",

@@ -50,7 +50,7 @@ export default function MyTasks() {
 
       <Divider className="my-4" />
 
-      <div className="bg-white border border-gray-200 rounded-md p-3 flex flex-col gap-4">
+      <div className="bg-white border border-gray-200 rounded-md p-3 flex flex-col gap-4 mb-5">
         <div className="relative">
           <input
             className="w-full text-sm border border-gray-300 rounded-md p-2 pl-8 outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"

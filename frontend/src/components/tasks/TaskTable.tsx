@@ -37,14 +37,8 @@ export default function TaskTable({
               key={task.id}
               className="border-t border-gray-200 transition-colors hover:bg-gray-50"
             >
-              <td className="px-5 py-4">
-                <p className="font-mono text-xs text-gray-400">
-                  {task.id.slice(0, 8)}
-                </p>
-
-                <p className="mt-1 text-sm font-bold text-[#19192f]">
-                  {task.title}
-                </p>
+              <td className="px-5 py-4 max-w-56">
+                <p className="mt-1 text-sm font-bold">{task.title}</p>
               </td>
 
               <td className="px-5 py-4">
@@ -59,7 +53,7 @@ export default function TaskTable({
                 />
               </td>
 
-              <td className="px-5 py-4 text-sm text-[#19192f]">
+              <td className="px-5 py-4 text-sm">
                 {task.assigneeId ?? "Unassigned"}
               </td>
 
