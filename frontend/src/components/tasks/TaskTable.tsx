@@ -1,6 +1,5 @@
-import { CalendarClock } from "lucide-react";
-
 import TaskStatus from "./TaskStatus";
+import { CalendarClock } from "lucide-react";
 import type { TeamRole } from "../../utils/mockAuth";
 import type { Task, TaskStatus as Status } from "../../types/task";
 import { canUpdateTaskStatus } from "../../utils/taskPermissions";
@@ -44,17 +43,34 @@ export default function TaskTable({
               <td className="px-5 py-4">
                 <TaskStatus
                   status={task.status}
-                  editable={canUpdateTaskStatus(
-                    task,
-                    currentUserId,
-                    memberships[task.teamId],
-                  )}
+                  editable={
+                    task.assigneeId === currentUserId ||
+                    canUpdateTaskStatus(
+                      task,
+                      currentUserId,
+                      memberships[task.teamId],
+                    )
+                  }
                   onChange={(status) => onStatusChange(task.id, status)}
                 />
               </td>
 
               <td className="px-5 py-4 text-sm">
-                {task.assigneeId ?? "Unassigned"}
+                {task.assignee ? (
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={task.assignee.avatarUrl ?? ""}
+                      alt={task.assignee.username}
+                      className="h-7 w-7 rounded-full object-cover"
+                    />
+
+                    <span className="whitespace-nowrap font-medium text-[#19192f]">
+                      {task.assignee.username}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-gray-400">Unassigned</span>
+                )}
               </td>
 
               <td className="px-5 py-4 text-sm text-gray-600">
@@ -71,7 +87,9 @@ export default function TaskTable({
                 )}
               </td>
 
-              <td className="px-5 py-4 text-sm text-gray-600">{task.teamId}</td>
+              <td className="px-5 py-4 text-sm text-gray-600">
+                {task.team?.name}
+              </td>
             </tr>
           ))}
         </tbody>

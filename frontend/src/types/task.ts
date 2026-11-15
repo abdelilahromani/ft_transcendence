@@ -1,5 +1,16 @@
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
 
+export type TaskUser = {
+  id: string;
+  username: string;
+  avatarUrl: string | null;
+};
+
+export type TaskTeam = {
+  id: string;
+  name: string;
+};
+
 export type Task = {
   id: string;
   title: string;
@@ -8,9 +19,11 @@ export type Task = {
   deadline: string | null;
   teamId: string;
   assigneeId: string | null;
-  createdById: string;
+  createdById: string | null;
   createdAt: string;
   updatedAt: string;
+  team: TaskTeam;
+  assignee: TaskUser | null;
 };
 
 export type TaskFilters = {
