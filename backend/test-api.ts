@@ -452,6 +452,42 @@ const tests: TestCase[] = [
   },
 
   {
+    name: "Assigned MEMBER can update task status",
+    run: async (ctx) => {
+      expect(ctx.teamRoomTaskId !== null, "No task was created");
+
+      const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
+        method: "PUT",
+        headers: authHeaders(API_KEYS.sara),
+        body: JSON.stringify({
+          status: "DONE",
+        }),
+      });
+
+      const body = await json(res);
+
+      expect(res.status === 200, `Expected 200, got ${res.status}`);
+      expect(body?.task?.status === "DONE", "Task status was not updated");
+    },
+  },
+  {
+    name: "Assigned MEMBER cannot update title",
+    run: async (ctx) => {
+      expect(ctx.teamRoomTaskId !== null, "No task was created");
+
+      const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
+        method: "PUT",
+        headers: authHeaders(API_KEYS.sara),
+        body: JSON.stringify({
+          title: "Unauthorized title change",
+        }),
+      });
+
+      expect(res.status === 403, `Expected 403, got ${res.status}`);
+    },
+  },
+
+  {
     name: "MEMBER cannot update task",
     run: async (ctx) => {
       expect(ctx.teamRoomTaskId !== null, "No task was created");
