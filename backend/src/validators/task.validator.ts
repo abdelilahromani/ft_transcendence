@@ -15,10 +15,10 @@ export const createTaskSchema = z.object({
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
 // update
-export const updateTaskSchema = z.object({
+export const updateTaskSchema = z.strictObject({
   title: z.string().min(1).max(100).optional(),
   description: z.string().max(1000).optional(),
-  status: z.enum(["TODO", "IN_PROGRESS", "DONE"] as const).optional(),
+  status: z.enum(taskStatusEnum).optional(),
   deadline: z.iso.datetime().optional(),
   assigneeId: z.string().min(1).optional(),
 });

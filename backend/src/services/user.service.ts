@@ -83,3 +83,22 @@ export async function updateAvatarService(
     throw error;
   }
 }
+
+export async function getUserProfileService(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: {
+      id: userId
+    },
+    select: {
+      id: true,
+      username: true,
+      avatarUrl: true
+    }
+  });
+
+  if (!user) {
+    throw new UserNotFoundError();
+  }
+
+  return user;
+}
