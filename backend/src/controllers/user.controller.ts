@@ -13,7 +13,8 @@ import {
   UsernameAlreadyTakenError,
   UserNotFoundError,
   updateProfileService,
-  updateAvatarService
+  updateAvatarService,
+  getUserProfileService
 } from "../services/user.service";
 import { validateAvatar } from "../middleware/avatar-upload";
 import { processAvatar } from "../utils/process-avatar";
@@ -122,5 +123,36 @@ export async function uploadAvatar(
       })
     }
     next(error);    
+  }
+}
+
+export async function getUserProfile(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const userId = req.params.userId;
+
+    const result = z.uuid().safeParse(userId);
+
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid user ID"
+      });
+    }
+
+    const user = await getUserProfileService(result.data);
+
+    return res.status(200).json(user);
+
+  } catch (error) {
+    if (error instanceof UserNotFoundError) {
+      return res.status(404).json({
+        message: error.message
+      });
+    }
+
+    next(error);
   }
 }

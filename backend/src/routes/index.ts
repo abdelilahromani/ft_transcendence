@@ -7,6 +7,7 @@ import teamRoutes from "./team.routes";
 import conversationRoutes from "./conversation.routes";
 import authRoutes from "./auth.routes";
 import userRoutes from "./user.routes";
+import friendRoutes from "./friend.routes"
 import { requireAuth } from "../middleware/require-auth";
 import adminRoutes from "./admin.routes";
 
@@ -19,6 +20,7 @@ router.use("/teams", teamRoutes);
 router.use("/conversations", conversationRoutes);
 router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
+router.use("/friends", friendRoutes);
 router.use("/admin", adminRoutes);
 
 export default router;
