@@ -43,6 +43,21 @@ async function getAccessibleTask(id: string, userId: string) {
         },
       },
     },
+    include: {
+      team: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      assignee: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+        },
+      },
+    },
   });
 }
 
@@ -127,16 +142,28 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
     prisma.task.findMany({
       where,
       orderBy: query.sort
-        ? {
-            [query.sort]: query.order ?? "asc",
-          }
-        : undefined,
+        ? { [query.sort]: query.order ?? "asc" }
+        : { createdAt: "desc" },
       skip,
       take: limit,
+
+      include: {
+        team: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        assignee: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
+        },
+      },
     }),
-    prisma.task.count({
-      where,
-    }),
+    prisma.task.count({ where }),
   ]);
 
   return {
