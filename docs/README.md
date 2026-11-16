@@ -36,6 +36,7 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 10. [Chat and real-time workflows](chat-realtime.md) — direct/team chat, persistence, history, presence, and tasks.
 11. [Security](security.md) — trust boundaries, current controls, and limitations.
 12. [Docker and Nginx](docker-nginx.md) — containers, reverse proxying, storage, startup, and networking.
+13. [Makefile workflow](makefile.md) — one-command startup, service lifecycle, ports, and operational commands.
 
 ## Implementation status
 
