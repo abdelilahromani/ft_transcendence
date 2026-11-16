@@ -1,0 +1,71 @@
+# TeamRoom backend handbook
+
+This handbook explains the backend of **ft_transcendence / TeamRoom** from the code that is currently in this repository. It connects the theory of Node.js, TypeScript, Express, HTTP, Zod, JWT, Prisma, PostgreSQL, Socket.IO, Docker, and Nginx to the functions that implement the application.
+
+The repository is the evidence for implementation claims. A dependency or database field alone is not treated as a completed feature. For example, `intraId` and an `"oauth"` authentication type exist, but no OAuth route or callback handler is present; OAuth is therefore documented as **not implemented in the inspected backend**.
+
+## System at a glance
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTP and Socket.IO| N[Nginx :8080]
+    N -->|static files| F[React build]
+    N -->|/api, /uploads, /health| E[Express :3000]
+    N -->|/socket.io upgrade| S[Socket.IO on same HTTP server]
+    E --> C[Controllers]
+    C --> SV[Services]
+    SV --> P[Prisma Client]
+    P --> DB[(PostgreSQL)]
+    C -->|emit after successful write| S
+    S -->|rooms and events| B
+```
+
+Nginx is the public entry point in the Docker stack. Express handles request/response work. Socket.IO shares Express's Node HTTP server and delivers live events. Prisma translates service operations into PostgreSQL queries.
+
+## Reading order
+
+1. [Backend fundamentals](fundamentals.md) — the client/server model and TeamRoom's complete shape.
+2. [Node.js and TypeScript](nodejs-typescript.md) — runtime, event loop, asynchronous work, compilation, and startup.
+3. [Express](express.md) — application creation, routers, `req`, `res`, and middleware execution.
+4. [HTTP and REST](http-rest.md) — methods, paths, data locations, status codes, and project endpoints.
+5. [Middleware, controllers, and services](middleware-controllers-services.md) — the layered request flow.
+6. [Validation with Zod](validation-zod.md) — runtime validation and inferred TypeScript types.
+7. [Authentication and JWT](authentication-jwt.md) — registration, login, cookies, authorization, logout, and socket authentication.
+8. [Prisma and PostgreSQL](prisma-database.md) — models, relationships, queries, transactions, and migrations.
+9. [Socket.IO](socketio.md) — handshake, rooms, events, presence, reconnection, and all implemented events.
+10. [Chat and real-time workflows](chat-realtime.md) — direct/team chat, persistence, history, presence, and tasks.
+11. [Security](security.md) — trust boundaries, current controls, and limitations.
+12. [Docker and Nginx](docker-nginx.md) — containers, reverse proxying, storage, startup, and networking.
+
+## Implementation status
+
+| Area | Status in the inspected repository | Main evidence |
+|---|---|---|
+| Registration, password login, JWT cookie | Implemented | `auth.controller.ts`, `auth.service.ts`, `require-auth.ts` |
+| OAuth 2.0 / 42 login | Not found | No OAuth route, controller, or callback; only `intraId` and an auth type exist |
+| Profiles and avatars | Implemented | `user.controller.ts`, upload middleware, `/uploads` proxy |
+| Friend requests and friends list | Implemented | friend route/controller/service |
+| Teams and permissions | Implemented | team route/controller/service and role middleware |
+| Tasks, filtering, search, pagination | Implemented | task validator/controller/service |
+| Persistent direct and team chat | Implemented on backend | conversation/message controllers, services, and Prisma models |
+| Message-history cursor pagination | Implemented | `listMessagesService()` |
+| Socket authentication and JWT expiry disconnect | Implemented | `server.ts` |
+| Rooms, presence, reconnect restoration | Implemented | files under `backend/src/sockets/` |
+| Real-time task events | Implemented | `task.controller.ts` |
+| Browser chat UI / live client listeners | Not found in current frontend | `socket.io-client` is installed, but `frontend/src` has no socket client setup |
+| API-key management | Partial | public API auth exists; management controller uses placeholder `"user123"` |
+| HTTPS termination | Not configured | Nginx listens on port 80 only |
+
+## Source map
+
+The most important entry points are:
+
+- [`backend/src/server.ts`](../backend/src/server.ts): Node HTTP server and Socket.IO lifecycle.
+- [`backend/src/app.ts`](../backend/src/app.ts): Express application and global middleware.
+- [`backend/src/routes/index.ts`](../backend/src/routes/index.ts): API router composition.
+- [`backend/src/utils/prisma.ts`](../backend/src/utils/prisma.ts): shared Prisma Client.
+- [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma): relational data model.
+- [`docker-compose.yml`](../docker-compose.yml): service topology.
+- [`nginx/nginx.conf`](../nginx/nginx.conf): public routing and WebSocket proxying.
+
+Code links in this handbook are relative to `docs/`, so they work in GitHub and common Markdown viewers.
