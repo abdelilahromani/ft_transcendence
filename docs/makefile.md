@@ -2,7 +2,7 @@
 
 This guide explains how the root `Makefile` starts TeamRoom, how Docker packages the frontend and backend, and why the project uses ports `5173`, `3000`, `5432`, and `8080`.
 
-For Socket.IO events, rooms, presence, and real-time flows, see [`socket.md`](socket.md).
+For Socket.IO events, rooms, presence, and real-time flows, see [`socketio.md`](socketio.md).
 
 ## 1. The one-command goal
 
@@ -46,7 +46,7 @@ It uses three running containers:
 | `teamroom-backend` | Node.js, Express, Prisma, Socket.IO |
 | `teamroom-nginx` | Nginx plus the compiled React frontend |
 
-There is no separate frontend runtime container because [`frontend/Dockerfile`](../../frontend/Dockerfile) uses a multi-stage build:
+There is no separate frontend runtime container because [`frontend/Dockerfile`](../frontend/Dockerfile) uses a multi-stage build:
 
 ```mermaid
 flowchart LR
