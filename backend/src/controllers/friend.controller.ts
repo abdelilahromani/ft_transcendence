@@ -19,7 +19,8 @@ import {
   ReceiverNotFoundError, 
   rejectFriendRequestService, 
   removeFriendService, 
-  sendFriendRequestService 
+  sendFriendRequestService,
+  getPendingFriendRequestsService
 } from "../services/friend.service";
 
 export async function sendFriendRequest(
@@ -272,6 +273,31 @@ export async function removeFriend(
         message: error.message
       });
     }
+    next(error);
+  }
+}
+
+export async function getPendingFriendRequests(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required"
+      });
+    }
+
+    const requests = await getPendingFriendRequestsService(userId);
+
+    return res.status(200).json({
+      requests
+    });
+
+  } catch (error) {
     next(error);
   }
 }
