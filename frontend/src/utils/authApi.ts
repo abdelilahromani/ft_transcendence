@@ -16,6 +16,13 @@ export type AuthUser = {
   avatarUrl: string | null;
 };
 
+export class AuthenticationRequiredError extends Error {
+  constructor() {
+    super("Authentication required");
+    this.name = "AuthenticationRequiredError";
+  }
+}
+
 export async function loginUser(
   data: LoginInput
 ): Promise<AuthUser> {
@@ -61,6 +68,23 @@ export async function registerUser(
         ? errorData.message
         : "Registration failed"
     );
+  }
+
+  return (await response.json()) as AuthUser;
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  const response = await fetch("/api/auth/me", {
+    method: "GET",
+    credentials: "include"
+  });
+
+  if (response.status === 401) {
+    throw new AuthenticationRequiredError();
+  }
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch current user");
   }
 
   return (await response.json()) as AuthUser;
