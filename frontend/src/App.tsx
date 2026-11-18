@@ -7,11 +7,13 @@ import Developer from "./pages/app/Developer";
 import Teams from "./pages/app/Teams";
 import TeamOverview from "./pages/app/team/Overview";
 import TeamMembers from "./pages/app/team/Members";
+import Login from "./pages/Login";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/login" element={<Login />} />
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="tasks" element={<Tasks />} />
