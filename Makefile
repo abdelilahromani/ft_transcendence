@@ -1,20 +1,36 @@
-all:
-	docker compose up -d
+COMPOSE := docker compose
+APP_URL := http://localhost:8080
+
+.DEFAULT_GOAL := up
+
+.PHONY: up start stop down restart build rebuild logs
 
 up:
-	docker compose up -d
+	$(COMPOSE) up -d --build
+	@echo "TeamRoom is available at $(APP_URL)"
+
+start:
+	$(COMPOSE) up -d
+	@echo "TeamRoom is available at $(APP_URL)"
+
+stop:
+	$(COMPOSE) stop
 
 down:
-	docker compose down
+	$(COMPOSE) down
+
+restart:
+	$(COMPOSE) down
+	$(COMPOSE) up -d --build
+	@echo "TeamRoom is available at $(APP_URL)"
 
 build:
-	docker compose up -d --build
+	$(COMPOSE) build
 
 rebuild:
-	docker compose up -d --build $(service)
+	$(COMPOSE) build --no-cache
+	$(COMPOSE) up -d
+	@echo "TeamRoom is available at $(APP_URL)"
 
 logs:
-	docker compose logs -f
-
-clean:
-	docker compose down -v
+	$(COMPOSE) logs -f

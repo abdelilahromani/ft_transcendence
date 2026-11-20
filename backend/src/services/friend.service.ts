@@ -275,3 +275,26 @@ export async function removeFriendService(
   }
 
 }
+
+export async function getPendingFriendRequestsService(userId: string) {
+  const requests = await prisma.friendship.findMany({
+    where: {
+      receiverId: userId,
+      status: "WAITING"
+    },
+    include: {
+      requestor: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true
+        }
+      }
+    },
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
+
+  return requests;
+}

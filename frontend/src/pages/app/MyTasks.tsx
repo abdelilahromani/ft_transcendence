@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
-
-import Divider from "../../components/Divider";
+import type { TaskFilters, TaskStatus } from "../../types/task";
 import FilterSelect from "../../components/FilterSelect";
 import TaskTable from "../../components/tasks/TaskTable";
-
+import Pagination from "../../components/Pagination";
 import { useTasks } from "../../hooks/useTasks";
-import type { TaskStatus } from "../../types/task";
+import { useTeams } from "../../hooks/useTeams";
+import Divider from "../../components/Divider";
+import { Plus, Search } from "lucide-react";
+import { useState } from "react";
 
 type CurrentUser = {
   id: string;
@@ -18,8 +18,6 @@ type CurrentUser = {
 export default function MyTasks() {
   const queryClient = useQueryClient();
 
-  const { data, isPending, isError } = useTasks();
-
   const { data: user, isPending: userPending } = useQuery<CurrentUser>({
     queryKey: ["auth", "me"],
     queryFn: async () => {
@@ -27,13 +25,12 @@ export default function MyTasks() {
         credentials: "include",
       });
 
-      if (!res.ok) {
-        throw new Error("Failed to get current user");
-      }
-
+      if (!res.ok) throw new Error("Failed to get user");
       return res.json();
     },
   });
+
+  const { data: teamsData } = useTeams();
 
   const [search, setSearch] = useState("");
   const [team, setTeam] = useState("");
@@ -41,136 +38,42 @@ export default function MyTasks() {
   const [status, setStatus] = useState("");
   const [deadline, setDeadline] = useState("");
   const [sort, setSort] = useState("deadline");
+  const [page, setPage] = useState(1);
+
+  const filters: TaskFilters = {
+    page,
+    limit: 10,
+    search: search || undefined,
+    teamId: team || undefined,
+    assigneeId: assignee === "me" ? user?.id : assignee || undefined,
+    status: status ? (status as TaskStatus) : undefined,
+    sort: sort as TaskFilters["sort"],
+    order: sort === "updatedAt" ? "desc" : "asc",
+  };
+
+  if (deadline === "overdue") {
+    filters.deadlineTo = new Date().toISOString();
+  }
+
+  if (deadline === "week") {
+    const now = new Date();
+    const end = new Date();
+
+    end.setDate(now.getDate() + 7);
+
+    filters.deadlineFrom = now.toISOString();
+    filters.deadlineTo = end.toISOString();
+  }
+
+  const { data, isPending, isError } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
 
-  const teamOptions = useMemo(() => {
-    const teams = new Map<string, string>();
-
-    tasks.forEach((task) => {
-      teams.set(task.teamId, task.team?.name ?? task.teamId);
-    });
-
-    return [
-      { label: "All teams", value: "" },
-      ...Array.from(teams, ([value, label]) => ({
-        label,
-        value,
-      })),
-    ];
-  }, [data]);
-
-  const assigneeOptions = useMemo(() => {
-    const users = new Map<string, string>();
-
-    tasks.forEach((task) => {
-      if (task.assigneeId) {
-        users.set(task.assigneeId, task.assignee?.username ?? task.assigneeId);
-      }
-    });
-
-    return [
-      { label: "All assignees", value: "" },
-      { label: "Assigned to me", value: "me" },
-      { label: "Unassigned", value: "unassigned" },
-      ...Array.from(users, ([value, label]) => ({
-        label,
-        value,
-      })),
-    ];
-  }, [data]);
-
-  const filteredTasks = useMemo(() => {
-    const now = new Date();
-
-    // Monday through Sunday of the current week
-    const startOfWeek = new Date(now);
-    startOfWeek.setHours(0, 0, 0, 0);
-    startOfWeek.setDate(
-      startOfWeek.getDate() - ((startOfWeek.getDay() + 6) % 7),
-    );
-
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(endOfWeek.getDate() + 7);
-
-    const result = tasks.filter((task) => {
-      const searchText = [
-        task.id,
-        task.title,
-        task.description ?? "",
-        task.assignee?.username ?? "",
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      if (search && !searchText.includes(search.toLowerCase().trim())) {
-        return false;
-      }
-
-      if (team && task.teamId !== team) {
-        return false;
-      }
-
-      if (status && task.status !== status) {
-        return false;
-      }
-
-      if (assignee === "me" && task.assigneeId !== user?.id) {
-        return false;
-      }
-
-      if (assignee === "unassigned" && task.assigneeId !== null) {
-        return false;
-      }
-
-      if (
-        assignee &&
-        assignee !== "me" &&
-        assignee !== "unassigned" &&
-        task.assigneeId !== assignee
-      ) {
-        return false;
-      }
-
-      if (deadline) {
-        if (!task.deadline) return false;
-
-        const taskDate = new Date(task.deadline);
-
-        if (deadline === "overdue") {
-          if (taskDate >= now || task.status === "DONE") {
-            return false;
-          }
-        }
-
-        if (deadline === "week") {
-          if (taskDate < startOfWeek || taskDate >= endOfWeek) {
-            return false;
-          }
-        }
-      }
-
-      return true;
-    });
-
-    return result.sort((a, b) => {
-      if (sort === "title") {
-        return a.title.localeCompare(b.title);
-      }
-
-      if (sort === "updatedAt") {
-        return (
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-        );
-      }
-
-      // Soonest deadline, with tasks without deadlines last
-      if (!a.deadline) return b.deadline ? 1 : 0;
-      if (!b.deadline) return -1;
-
-      return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
-    });
-  }, [tasks, search, team, assignee, status, deadline, sort, user?.id]);
+  const assignees = tasks.filter(
+    (task, index) =>
+      task.assigneeId &&
+      tasks.findIndex((t) => t.assigneeId === task.assigneeId) === index,
+  );
 
   const updateTask = useMutation({
     mutationFn: async ({
@@ -189,13 +92,10 @@ export default function MyTasks() {
         body: JSON.stringify({ status }),
       });
 
-      if (!res.ok) {
-        throw new Error(`Failed to update task (${res.status})`);
-      }
+      if (!res.ok) throw new Error("Failed to update task");
 
       return res.json();
     },
-
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     },
@@ -208,6 +108,7 @@ export default function MyTasks() {
     setStatus("");
     setDeadline("");
     setSort("deadline");
+    setPage(1);
   }
 
   if (isPending || userPending) {
@@ -215,7 +116,7 @@ export default function MyTasks() {
   }
 
   if (isError || !user) {
-    return <p className="p-5">Failed to load tasks or user.</p>;
+    return <p className="p-5">Failed to load tasks.</p>;
   }
 
   return (
@@ -243,10 +144,13 @@ export default function MyTasks() {
         <div className="relative">
           <input
             className="w-full rounded-md border border-gray-300 p-2 pl-8 text-sm outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
-            placeholder="Search by title, description, person, or ID"
+            placeholder="Search by title or description"
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <Search
@@ -256,17 +160,43 @@ export default function MyTasks() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <FilterSelect value={team} onChange={setTeam} options={teamOptions} />
+          <FilterSelect
+            value={team}
+            onChange={(value) => {
+              setTeam(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "All teams", value: "" },
+              ...(teamsData ?? []).map((t) => ({
+                label: t.name,
+                value: t.id,
+              })),
+            ]}
+          />
 
           <FilterSelect
             value={assignee}
-            onChange={setAssignee}
-            options={assigneeOptions}
+            onChange={(value) => {
+              setAssignee(value);
+              setPage(1);
+            }}
+            options={[
+              { label: "All assignees", value: "" },
+              { label: "Assigned to me", value: "me" },
+              ...assignees.map((task) => ({
+                label: task.assignee?.username ?? "",
+                value: task.assigneeId ?? "",
+              })),
+            ]}
           />
 
           <FilterSelect
             value={status}
-            onChange={setStatus}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
             options={[
               { label: "Any status", value: "" },
               { label: "To do", value: "TODO" },
@@ -277,17 +207,23 @@ export default function MyTasks() {
 
           <FilterSelect
             value={deadline}
-            onChange={setDeadline}
+            onChange={(value) => {
+              setDeadline(value);
+              setPage(1);
+            }}
             options={[
               { label: "Any deadline", value: "" },
-              { label: "Overdue", value: "overdue" },
-              { label: "Due this week", value: "week" },
+              { label: "Past deadline", value: "overdue" },
+              { label: "Due within 7 days", value: "week" },
             ]}
           />
 
           <FilterSelect
             value={sort}
-            onChange={setSort}
+            onChange={(value) => {
+              setSort(value);
+              setPage(1);
+            }}
             options={[
               { label: "Sort: soonest deadline", value: "deadline" },
               { label: "Sort: recently updated", value: "updatedAt" },
@@ -296,11 +232,10 @@ export default function MyTasks() {
           />
         </div>
 
-        <div className="flex justify-between">
-          <div className="text-sm text-gray-600">
-            <span>{filteredTasks.length}</span> of <span>{tasks.length}</span>{" "}
-            loaded tasks
-          </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-gray-600">
+            {tasks.length} of {data?.pagination.total ?? 0} tasks
+          </span>
 
           <button
             className="cursor-pointer text-sm font-semibold text-orange-700 hover:underline"
@@ -313,25 +248,27 @@ export default function MyTasks() {
 
       {updateTask.isError && (
         <p className="mb-3 text-sm text-red-600">
-          Failed to update task status. Please try again.
+          Failed to update task status.
         </p>
       )}
 
-      <TaskTable
-        tasks={filteredTasks}
-        currentUserId={user.id}
-        memberships={{}}
-        onStatusChange={(taskId, status) =>
-          updateTask.mutate({ taskId, status })
-        }
-      />
+      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <TaskTable
+          tasks={tasks}
+          currentUserId={user.id}
+          memberships={{}}
+          onStatusChange={(taskId, status) =>
+            updateTask.mutate({ taskId, status })
+          }
+        />
 
-      {data && data.pagination.totalPages > 1 && (
-        <p className="mt-3 text-center text-xs text-gray-500">
-          Showing one page of {data.pagination.total} tasks. Pagination will be
-          added next.
-        </p>
-      )}
+        <Pagination
+          page={data?.pagination.page ?? 1}
+          totalPages={data?.pagination.totalPages ?? 0}
+          total={data?.pagination.total ?? 0}
+          onPageChange={setPage}
+        />
+      </div>
     </div>
   );
 }

@@ -1,17 +1,23 @@
-import type { Task } from "../types/task";
+import type { TaskFilters, TasksResponse } from "../types/task";
 
-export type TasksResponse = {
-  tasks: Task[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-};
+export async function getTasks(
+  filters: TaskFilters = {},
+): Promise<TasksResponse> {
+  const params = new URLSearchParams();
 
-export async function getTasks(): Promise<TasksResponse> {
-  const res = await fetch("/api/tasks", {
+  if (filters.search) params.set("search", filters.search);
+  if (filters.teamId) params.set("teamId", filters.teamId);
+  if (filters.assigneeId) params.set("assigneeId", filters.assigneeId);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.deadlineFrom) params.set("deadlineFrom", filters.deadlineFrom);
+  if (filters.deadlineTo) params.set("deadlineTo", filters.deadlineTo);
+  if (filters.sort) params.set("sort", filters.sort);
+  if (filters.order) params.set("order", filters.order);
+
+  params.set("page", String(filters.page ?? 1));
+  params.set("limit", String(filters.limit ?? 10));
+
+  const res = await fetch(`/api/tasks?${params}`, {
     credentials: "include",
   });
 

@@ -7,21 +7,29 @@ import Developer from "./pages/app/Developer";
 import Teams from "./pages/app/Teams";
 import TeamOverview from "./pages/app/team/Overview";
 import TeamMembers from "./pages/app/team/Members";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/app" element={<AppLayout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="tasks" element={<MyTasks />} />
-        <Route path="developer" element={<Developer />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
-        <Route path="teams">
-          <Route index element={<Teams />} />
-          <Route path=":teamId">
-            <Route index element={<TeamOverview />} />
-            <Route path="members" element={<TeamMembers />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/app" element={<AppLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="tasks" element={<MyTasks />} />
+          <Route path="developer" element={<Developer />} />
+
+          <Route path="teams">
+            <Route index element={<Teams />} />
+            <Route path=":teamId">
+              <Route index element={<TeamOverview />} />
+              <Route path="members" element={<TeamMembers />} />
+            </Route>
           </Route>
         </Route>
       </Route>

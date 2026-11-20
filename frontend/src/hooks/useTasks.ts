@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import type { TaskFilters } from "../types/task";
 import { getTasks } from "../api/tasks";
 
-export function useTasks() {
+export function useTasks(filters: TaskFilters = {}) {
   return useQuery({
-    queryKey: ["tasks"],
-    queryFn: getTasks,
+    queryKey: ["tasks", filters],
+    queryFn: () => getTasks(filters),
   });
 }

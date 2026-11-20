@@ -18,7 +18,7 @@ export default function TaskTable({
   onStatusChange,
 }: Props) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+    <div className="overflow-x-auto">
       <table className="w-full min-w-[750px] text-left">
         <thead className="border-b border-gray-200 bg-gray-50">
           <tr className="font-mono text-[11px] uppercase tracking-widest text-gray-500">
@@ -94,7 +94,6 @@ export default function TaskTable({
           ))}
         </tbody>
       </table>
-
       {tasks.length === 0 && (
         <p className="px-5 py-10 text-center text-sm text-gray-500">
           No tasks found.
