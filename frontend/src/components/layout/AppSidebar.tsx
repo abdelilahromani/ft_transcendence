@@ -11,12 +11,13 @@ import {
 } from "lucide-react";
 import TeamsSection from "./TeamsSection";
 import { useTeams } from "../../hooks/useTeams";
+import AccountMenu from "../auth/AccountMenu";
 
 export default function AppSidebar() {
   const { data: teams = [], isPending, isError } = useTeams();
 
   return (
-    <aside className="w-60 shrink-0 border-r border-gray-200 bg-white">
+    <aside className="flex min-h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white">
       <div className=" py-2.5 px-4 border-gray-200 border-b flex gap-4 justify-between items-center">
         <Link to="/" className="flex items-center gap-3">
           <div className="relative h-7 w-7 shrink-0">
@@ -66,6 +67,7 @@ export default function AppSidebar() {
         />
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" />
       </nav>
+      <AccountMenu />
     </aside>
   );
 }
