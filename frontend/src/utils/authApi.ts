@@ -14,6 +14,11 @@ export type AuthUser = {
   username: string;
   email: string;
   avatarUrl: string | null;
+  globalRole: "ADMIN" | "MODERATOR" | "USER" | "GUEST";
+};
+
+export type UpdateProfileInput = {
+  username: string;
 };
 
 export class AuthenticationRequiredError extends Error {
@@ -87,5 +92,39 @@ export async function getCurrentUser(): Promise<AuthUser> {
     throw new Error("Failed to fetch current user");
   }
 
+  return (await response.json()) as AuthUser;
+}
+
+export async function logoutUser(): Promise<void> {
+  const response = await fetch("/api/auth/logout", {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to logout");
+  }
+}
+
+export async function updateProfile(
+  data: UpdateProfileInput
+) {
+  const response = await fetch("/api/users/me", {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(data)
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null);
+
+    throw new Error(
+      typeof errorData?.message === "string"
+        ? errorData.message
+        : "Update profile failed"
+    );
+  }
   return (await response.json()) as AuthUser;
 }

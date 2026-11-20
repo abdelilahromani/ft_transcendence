@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { registerUser } from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
+import AuthField from "../components/auth/AuthField";
+import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -11,7 +13,6 @@ export default function Register() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
     async function handleSubmit(
     event: React.SubmitEvent<HTMLFormElement>
@@ -41,60 +42,37 @@ export default function Register() {
       description="It takes a minute. You can invite teammates afterwards."
     >
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-        <div>
-          <label htmlFor="username" className="mb-2 block text-sm font-medium">
-            Username
-          </label>
-          <input
-            id="username"
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            required
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3"
-          />
-        </div>
+        <AuthField
+          id="username"
+          label="Username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          autoComplete="username"
+          minLength={3}
+          maxLength={30}
+          required
+        />
 
-        <div>
-          <label htmlFor="email" className="mb-2 block text-sm font-medium">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3"
-          />
-        </div>
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
 
-        <div>
-          <label htmlFor="password" className="mb-2 block text-sm font-medium">
-            Password
-          </label>
-          <div className="relative">
-            <input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"
-              required
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 pr-16"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-gray-600"
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
-        </div>
+        <AuthField
+          id="password"
+          label="Password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
 
         {error && (
           <p role="alert" className="text-sm text-red-600">
@@ -102,18 +80,17 @@ export default function Register() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-lg bg-[#004e89] px-4 py-3 font-semibold text-white hover:bg-[#003c6b] disabled:opacity-50"
+        <AuthSubmitButton
+          loading={loading}
+          loadingLabel="Creating account..."
         >
-          {loading ? "Creating account..." : "Create account"}
-        </button>
+          Create account
+        </AuthSubmitButton>
       </form>
 
       <p className="mt-6 text-center text-sm text-gray-600">
         Already have an account?{" "}
-        <Link to="/login" className="font-semibold text-[#004e89]">
+        <Link to="/login" className="font-semibold text-[#E85A2A]">
           Sign in
         </Link>
       </p>

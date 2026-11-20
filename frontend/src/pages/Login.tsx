@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
+import AuthField from "../components/auth/AuthField";
+import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -10,7 +12,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
     async function handleSubmit(
     event: React.SubmitEvent<HTMLFormElement>
@@ -34,99 +35,72 @@ export default function Login() {
       setLoading(false);
     }
   }
-    return (
-      <AuthLayout
-        title="Sign in to TeamRoom"
-        description="Pick up where your team left off."
+    
+  return (
+    <AuthLayout
+      title="Sign in to TeamRoom"
+      description="Pick up where your team left off."
+    >
+      <a
+        href="/api/auth/42"
+        className="mt-8 flex h-9 w-full items-center justify-center rounded-md border border-[#cfd3da] bg-white text-[14px] font-bold text-[#1a1a2e] hover:bg-gray-50"
       >
-        <a
-          href="/api/auth/42"
-          className="mt-8 block rounded-lg border border-gray-300 bg-white px-4 py-3 text-center font-medium text-[#19192f]"
+        Continue with 42
+      </a>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-[#e5e7eb]" />
+        <span className="text-[12px] text-[#75758c]">
+          or continue with email
+        </span>
+        <div className="h-px flex-1 bg-[#e5e7eb]" />
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthField
+          id="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
+
+        <AuthField
+          id="password"
+          label="Password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+        />
+
+        {error && (
+          <p role="alert" className="text-[13px] text-red-600">
+            {error}
+          </p>
+        )}
+
+        <AuthSubmitButton
+          loading={loading}
+          loadingLabel="Signing in..."
         >
-          Continue with 42
-        </a>
+          Sign in
+        </AuthSubmitButton>
+      </form>
 
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-gray-300" />
-          <span className="text-xs text-gray-500">
-            or continue with email
-          </span>
-          <div className="h-px flex-1 bg-gray-300" />
-        </div>
+      <p className="mt-6 text-center text-[13px] text-[#5a5a72]">
+        Don't have an account?{" "}
+        <Link
+          to="/register"
+          className="font-bold text-[#E85A2A] hover:underline"
+        >
+          Create account
+        </Link>
+      </p>
+    </AuthLayout>
+  );
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Email
-                </label>
-
-                <input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="Enter your email"
-                  autoComplete="email"
-                  required
-                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    required
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 pr-16"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-600"
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <p role="alert" className="text-sm text-red-600">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-lg bg-[#004e89] px-4 py-3 font-semibold text-white hover:bg-[#003c6b] disabled:opacity-50"
-              >
-                {loading ? "Signing in..." : "Sign in"}
-              </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-gray-600">
-          Don't have an account?{" "}
-          <Link to="/register" className="font-semibold text-[#004e89]">
-            Create account
-          </Link>
-        </p>
-      </AuthLayout>
-    );
 }
