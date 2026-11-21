@@ -19,7 +19,7 @@ export default function TaskTable({
 }: Props) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[750px] text-left">
+      <table className="w-full min-w-[740px] text-left">
         <thead className="border-b border-gray-200 bg-gray-50">
           <tr className="font-mono text-[11px] uppercase tracking-widest text-gray-500">
             <th className="px-5 py-4 font-medium">Task</th>
@@ -40,7 +40,7 @@ export default function TaskTable({
                 <p className="mt-1 text-sm font-bold">{task.title}</p>
               </td>
 
-              <td className="px-5 py-4">
+              <td className="px-5 py-4 w-36">
                 <TaskStatus
                   status={task.status}
                   editable={

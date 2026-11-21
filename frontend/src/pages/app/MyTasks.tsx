@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Plus, Search } from "lucide-react";
+
 import type { TaskFilters, TaskStatus } from "../../types/task";
+import type { TeamRole } from "../../types/team";
 import FilterSelect from "../../components/FilterSelect";
 import TaskTable from "../../components/tasks/TaskTable";
 import Pagination from "../../components/Pagination";
-import { useTasks } from "../../hooks/useTasks";
-import { useTeams } from "../../hooks/useTeams";
 import Divider from "../../components/Divider";
-import { Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { useTasks } from "../../hooks/useTasks";
 
 type CurrentUser = {
   id: string;
@@ -18,7 +19,11 @@ type CurrentUser = {
 export default function MyTasks() {
   const queryClient = useQueryClient();
 
-  const { data: user, isPending: userPending } = useQuery<CurrentUser>({
+  const {
+    data: user,
+    isPending: userPending,
+    isError: userError,
+  } = useQuery<CurrentUser>({
     queryKey: ["auth", "me"],
     queryFn: async () => {
       const res = await fetch("/api/auth/me", {
@@ -30,15 +35,15 @@ export default function MyTasks() {
     },
   });
 
-  const { data: teamsData } = useTeams();
-
   const [search, setSearch] = useState("");
   const [team, setTeam] = useState("");
   const [assignee, setAssignee] = useState("");
   const [status, setStatus] = useState("");
-  const [deadline, setDeadline] = useState("");
   const [sort, setSort] = useState("deadline");
   const [page, setPage] = useState(1);
+  const [deadline, setDeadline] = useState("");
+  const [deadlineFrom, setDeadlineFrom] = useState("");
+  const [deadlineTo, setDeadlineTo] = useState("");
 
   const filters: TaskFilters = {
     page,
@@ -47,32 +52,18 @@ export default function MyTasks() {
     teamId: team || undefined,
     assigneeId: assignee === "me" ? user?.id : assignee || undefined,
     status: status ? (status as TaskStatus) : undefined,
+    deadlineFrom: deadlineFrom || undefined,
+    deadlineTo: deadlineTo || undefined,
     sort: sort as TaskFilters["sort"],
     order: sort === "updatedAt" ? "desc" : "asc",
   };
-
-  if (deadline === "overdue") {
-    filters.deadlineTo = new Date().toISOString();
-  }
-
-  if (deadline === "week") {
-    const now = new Date();
-    const end = new Date();
-
-    end.setDate(now.getDate() + 7);
-
-    filters.deadlineFrom = now.toISOString();
-    filters.deadlineTo = end.toISOString();
-  }
 
   const { data, isPending, isError } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
 
-  const assignees = tasks.filter(
-    (task, index) =>
-      task.assigneeId &&
-      tasks.findIndex((t) => t.assigneeId === task.assigneeId) === index,
+  const memberships: Record<string, TeamRole> = Object.fromEntries(
+    (data?.filters.teams ?? []).map((team) => [team.id, team.role]),
   );
 
   const updateTask = useMutation({
@@ -86,14 +77,11 @@ export default function MyTasks() {
       const res = await fetch(`/api/tasks/${taskId}`, {
         method: "PUT",
         credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
 
       if (!res.ok) throw new Error("Failed to update task");
-
       return res.json();
     },
     onSuccess: () => {
@@ -101,12 +89,38 @@ export default function MyTasks() {
     },
   });
 
+  function changeDeadline(value: string) {
+    setDeadline(value);
+    setPage(1);
+
+    if (!value) {
+      setDeadlineFrom("");
+      setDeadlineTo("");
+      return;
+    }
+
+    const now = new Date();
+
+    if (value === "overdue") {
+      setDeadlineFrom("");
+      setDeadlineTo(now.toISOString());
+    } else if (value === "week") {
+      const end = new Date(now);
+      end.setDate(end.getDate() + 7);
+
+      setDeadlineFrom(now.toISOString());
+      setDeadlineTo(end.toISOString());
+    }
+  }
+
   function clearFilters() {
     setSearch("");
     setTeam("");
     setAssignee("");
     setStatus("");
     setDeadline("");
+    setDeadlineFrom("");
+    setDeadlineTo("");
     setSort("deadline");
     setPage(1);
   }
@@ -115,7 +129,7 @@ export default function MyTasks() {
     return <p className="p-5">Loading tasks...</p>;
   }
 
-  if (isError || !user) {
+  if (isError || userError || !user) {
     return <p className="p-5">Failed to load tasks.</p>;
   }
 
@@ -152,7 +166,6 @@ export default function MyTasks() {
               setPage(1);
             }}
           />
-
           <Search
             className="absolute top-1/2 left-2.5 -translate-y-1/2 text-gray-500"
             size={15}
@@ -164,13 +177,14 @@ export default function MyTasks() {
             value={team}
             onChange={(value) => {
               setTeam(value);
+              setAssignee("");
               setPage(1);
             }}
             options={[
               { label: "All teams", value: "" },
-              ...(teamsData ?? []).map((t) => ({
-                label: t.name,
-                value: t.id,
+              ...(data?.filters.teams ?? []).map((team) => ({
+                label: team.name,
+                value: team.id,
               })),
             ]}
           />
@@ -184,9 +198,9 @@ export default function MyTasks() {
             options={[
               { label: "All assignees", value: "" },
               { label: "Assigned to me", value: "me" },
-              ...assignees.map((task) => ({
-                label: task.assignee?.username ?? "",
-                value: task.assigneeId ?? "",
+              ...(data?.filters.assignees ?? []).map((member) => ({
+                label: member.username,
+                value: member.id,
               })),
             ]}
           />
@@ -207,10 +221,7 @@ export default function MyTasks() {
 
           <FilterSelect
             value={deadline}
-            onChange={(value) => {
-              setDeadline(value);
-              setPage(1);
-            }}
+            onChange={changeDeadline}
             options={[
               { label: "Any deadline", value: "" },
               { label: "Past deadline", value: "overdue" },
@@ -256,7 +267,7 @@ export default function MyTasks() {
         <TaskTable
           tasks={tasks}
           currentUserId={user.id}
-          memberships={{}}
+          memberships={memberships}
           onStatusChange={(taskId, status) =>
             updateTask.mutate({ taskId, status })
           }

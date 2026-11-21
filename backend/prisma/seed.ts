@@ -150,6 +150,107 @@ const tasks = [
   },
 ];
 
+// Extra sample tasks for testing pagination, search, and every filter.
+const sampleTitles = [
+  "Implement login form",
+  "Fix sidebar navigation",
+  "Design dashboard cards",
+  "Add profile settings",
+  "Review pull requests",
+  "Improve API error messages",
+  "Test task permissions",
+  "Optimize database queries",
+  "Create notification panel",
+  "Add keyboard shortcuts",
+  "Fix mobile layout",
+  "Write integration tests",
+  "Update project README",
+  "Implement team invitations",
+  "Build member directory",
+  "Add avatar upload",
+  "Improve accessibility",
+  "Create activity feed",
+  "Fix pagination controls",
+  "Add search suggestions",
+  "Write deployment guide",
+  "Review security headers",
+  "Build registration form",
+  "Improve loading states",
+  "Add form validation",
+  "Test deadline filtering",
+  "Create task details page",
+  "Fix timezone display",
+  "Implement password reset",
+  "Refactor task components",
+  "Prepare sprint presentation",
+  "Research authentication options",
+  "Create database diagram",
+  "Practice TypeScript exercises",
+  "Finish networking assignment",
+  "Review school project code",
+  "Build video upload page",
+  "Design landing page",
+  "Optimize image loading",
+  "Add dark mode toggle",
+  "Fix broken links",
+  "Write unit tests",
+  "Implement file downloads",
+  "Improve table sorting",
+  "Test responsive design",
+  "Set up CI pipeline",
+  "Add audit logs",
+  "Document database schema",
+  "Fix browser compatibility",
+  "Prepare release checklist",
+  "Improve empty states",
+  "Check API rate limits",
+  "Add task notifications",
+  "Review UI components",
+];
+
+const sampleTeams = [teams.teamRoom, teams.school, teams.sideProject];
+const sampleStatuses = ["TODO", "IN_PROGRESS", "DONE"] as const;
+const deadlineOffsets = [-21, -7, -2, 1, 3, 6, 14, 30, null];
+
+function daysFromToday(days: number) {
+  const date = new Date();
+  date.setUTCHours(12, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date;
+}
+
+sampleTitles.forEach((title, index) => {
+  const selectedTeam = sampleTeams[index % sampleTeams.length];
+  const offset = deadlineOffsets[index % deadlineOffsets.length];
+
+  // Only assign users who belong to the selected team.
+  const availableUsers =
+    selectedTeam.id === teams.teamRoom.id
+      ? [users.ayoub, users.sara, users.adam]
+      : selectedTeam.id === teams.school.id
+        ? [users.ayoub, users.sara]
+        : [users.adam];
+
+  tasks.push({
+    title,
+    description:
+      index % 6 === 0 ? null : `Complete and review: ${title.toLowerCase()}`,
+    status: sampleStatuses[Math.floor(index / 3) % sampleStatuses.length],
+    deadline: offset === null ? null : daysFromToday(offset),
+    teamId: selectedTeam.id,
+    assigneeId:
+      index % 8 === 0
+        ? null
+        : availableUsers[Math.floor(index / 3) % availableUsers.length].id,
+    createdById:
+      selectedTeam.id === teams.teamRoom.id
+        ? users.ayoub.id
+        : selectedTeam.id === teams.school.id
+          ? users.sara.id
+          : users.adam.id,
+  });
+});
+
 function hashApiKey(rawKey: string) {
   return createHash("sha256").update(rawKey).digest("hex");
 }
@@ -207,7 +308,7 @@ async function seedApiKeys() {
 }
 
 function printSeedInfo() {
-  console.log("Seed completed");
+  console.log(`Seed completed: ${tasks.length} tasks created`);
 
   console.log("\nMock users:");
 

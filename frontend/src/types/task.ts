@@ -47,6 +47,14 @@ export type TasksResponse = {
     total: number;
     totalPages: number;
   };
+  filters: {
+    teams: {
+      id: string;
+      name: string;
+      role: "OWNER" | "MANAGER" | "MEMBER";
+    }[];
+    assignees: TaskUser[];
+  };
 };
 
 export type CreateTaskInput = {
