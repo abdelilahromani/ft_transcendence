@@ -1,10 +1,10 @@
-import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import router from "./routes";
-import cookieParser from "cookie-parser";
-import path from "node:path";
 import { errorHandler } from "./middleware/error-handler";
+import cookieParser from "cookie-parser";
+import express from "express";
+import router from "./routes";
+import path from "node:path";
+import cors from "cors";
+import "dotenv/config";
 
 const app = express();
 

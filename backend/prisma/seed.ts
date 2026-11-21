@@ -19,6 +19,7 @@ const users = {
     email: "ayoub@teamroom.test",
     globalRole: "USER" as const,
     apiKey: "tr_test_ayoub_123456789",
+    avatarUrl: "https://i.imgur.com/qlJCHwr.png",
   },
   sara: {
     id: "22222222-2222-4222-8222-222222222222",
@@ -26,6 +27,7 @@ const users = {
     email: "sara@teamroom.test",
     globalRole: "USER" as const,
     apiKey: "tr_test_sara_123456789",
+    avatarUrl: "https://i.imgur.com/qlJCHwr.png",
   },
   adam: {
     id: "33333333-3333-4333-8333-333333333333",
@@ -33,6 +35,7 @@ const users = {
     email: "adam@teamroom.test",
     globalRole: "USER" as const,
     apiKey: "tr_test_adam_123456789",
+    avatarUrl: "https://i.imgur.com/qlJCHwr.png",
   },
 };
 
@@ -170,6 +173,7 @@ async function seedUsers() {
       username: user.username,
       email: user.email,
       globalRole: user.globalRole,
+      avatarUrl: user.avatarUrl,
       passwordHash,
     })),
   });

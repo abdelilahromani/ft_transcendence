@@ -26,7 +26,7 @@ export default function TaskStatus({
   if (!editable) {
     return (
       <span
-        className={`inline-flex rounded px-2 py-1 text-xs font-semibold ${styles[status]}`}
+        className={`w-full inline-flex rounded px-2 py-1 text-xs font-semibold ${styles[status]}`}
       >
         {labels[status]}
       </span>
@@ -35,7 +35,7 @@ export default function TaskStatus({
 
   return (
     <select
-      className={`cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-orange-400 ${styles[status]}`}
+      className={`w-full cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-orange-400 ${styles[status]}`}
       onChange={(e) => onChange?.(e.target.value as Status)}
       value={status}
     >
