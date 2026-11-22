@@ -65,6 +65,18 @@ export default function AccountMenu() {
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
+                navigate("/app/profile");
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[#1a1a2e] hover:bg-gray-100"
+            >
+              <UserRound className="size-4" aria-hidden="true" />
+              Your profile
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
                 setConfirmOpen(true);
               }}
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-red-600 hover:bg-red-50"
