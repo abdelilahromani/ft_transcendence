@@ -10,6 +10,9 @@ import TeamMembers from "./pages/app/team/Members";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Profile from "./pages/app/Profile";
+import People from "./pages/app/People";
+import PersonProfile from "./pages/app/PersonProfile";
 
 export default function App() {
   return (
@@ -22,6 +25,9 @@ export default function App() {
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<Tasks />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="people" element={<People />} />
+          <Route path="people/:userId" element={<PersonProfile />} />
           <Route path="developer" element={<Developer />} />
 
           <Route path="teams">
