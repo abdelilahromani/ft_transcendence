@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 
 import type { TaskFilters, TaskStatus } from "../../types/task";
@@ -36,6 +36,7 @@ export default function MyTasks() {
   });
 
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [team, setTeam] = useState("");
   const [assignee, setAssignee] = useState("");
   const [status, setStatus] = useState("");
@@ -45,10 +46,18 @@ export default function MyTasks() {
   const [deadlineFrom, setDeadlineFrom] = useState("");
   const [deadlineTo, setDeadlineTo] = useState("");
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const filters: TaskFilters = {
     page,
     limit: 10,
-    search: search || undefined,
+    search: debouncedSearch || undefined,
     teamId: team || undefined,
     assigneeId: assignee === "me" ? user?.id : assignee || undefined,
     status: status ? (status as TaskStatus) : undefined,
@@ -115,6 +124,7 @@ export default function MyTasks() {
 
   function clearFilters() {
     setSearch("");
+    setDebouncedSearch("");
     setTeam("");
     setAssignee("");
     setStatus("");
@@ -125,12 +135,12 @@ export default function MyTasks() {
     setPage(1);
   }
 
-  if (isPending || userPending) {
-    return <p className="p-5">Loading tasks...</p>;
+  if (userPending) {
+    return <p className="p-5">Loading user...</p>;
   }
 
-  if (isError || userError || !user) {
-    return <p className="p-5">Failed to load tasks.</p>;
+  if (userError || !user) {
+    return <p className="p-5">Failed to load user.</p>;
   }
 
   return (
@@ -166,6 +176,7 @@ export default function MyTasks() {
               setPage(1);
             }}
           />
+
           <Search
             className="absolute top-1/2 left-2.5 -translate-y-1/2 text-gray-500"
             size={15}
@@ -264,21 +275,29 @@ export default function MyTasks() {
       )}
 
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <TaskTable
-          tasks={tasks}
-          currentUserId={user.id}
-          memberships={memberships}
-          onStatusChange={(taskId, status) =>
-            updateTask.mutate({ taskId, status })
-          }
-        />
+        {isPending ? (
+          <p className="p-5">Loading tasks...</p>
+        ) : isError ? (
+          <p className="p-5 text-red-600">Failed to load tasks.</p>
+        ) : (
+          <>
+            <TaskTable
+              tasks={tasks}
+              currentUserId={user.id}
+              memberships={memberships}
+              onStatusChange={(taskId, status) =>
+                updateTask.mutate({ taskId, status })
+              }
+            />
 
-        <Pagination
-          page={data?.pagination.page ?? 1}
-          totalPages={data?.pagination.totalPages ?? 0}
-          total={data?.pagination.total ?? 0}
-          onPageChange={setPage}
-        />
+            <Pagination
+              page={data?.pagination.page ?? 1}
+              totalPages={data?.pagination.totalPages ?? 0}
+              total={data?.pagination.total ?? 0}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </div>
     </div>
   );
