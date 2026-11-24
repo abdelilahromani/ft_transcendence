@@ -1,6 +1,7 @@
 import type { Conversation } from "../../types/conversation";
 import { useMessageHistory } from "../../hooks/useMessages";
 import MessageList from "./MessageList";
+import MessageComposer from "./MessageComposer";
 
 type ConversationPanelProps = {
   conversation: Conversation;
@@ -112,9 +113,11 @@ export default function ConversationPanel({
       </div>
 
       <footer className="border-t border-gray-200 px-6 py-4">
-        <p className="text-sm text-gray-500">
-          The message composer comes next.
-        </p>
+        <MessageComposer
+          conversationId={conversation.id}
+          recipientName={title}
+          isTeam={conversation.type === "TEAM"}
+        />
       </footer>
     </section>
   );

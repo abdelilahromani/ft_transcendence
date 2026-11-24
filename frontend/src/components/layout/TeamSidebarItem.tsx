@@ -8,6 +8,7 @@ import {
 import SidebarLink from "./SidebarLink";
 import type { Team } from "../../types/team";
 import { getTeamColor, getTeamInitials } from "../../utils/teamDisplay";
+import { useCreateTeamConversation } from "../../hooks/useConversations";
 
 type Props = {
   team: Team;
@@ -16,6 +17,7 @@ type Props = {
 
 export default function TeamSidebarItem({ team, expanded }: Props) {
   const navigate = useNavigate();
+  const createTeamConversation = useCreateTeamConversation();
   const basePath = `/app/teams/${team.id}`;
   const color = getTeamColor(team.id);
 
@@ -23,6 +25,19 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
     if (!expanded) {
       navigate(basePath);
     }
+  }
+
+  function handleTeamChatClick() {
+    createTeamConversation.mutate(
+      {
+        teamId: team.id,
+      },
+      {
+        onSuccess: (conversation) => {
+          navigate(`/app/messages/${conversation.id}`);
+        },
+      },
+    );
   }
 
   const initials = getTeamInitials(team.name);
@@ -56,7 +71,6 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
             end
             nested
           />
-
           <SidebarLink
             to={`${basePath}/tasks`}
             icon={CheckSquare}
@@ -64,12 +78,32 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
             nested
           />
 
-          <SidebarLink
-            to={`${basePath}/chat`}
-            icon={MessagesSquare}
-            label="Team chat"
-            nested
-          />
+          <button
+            type="button"
+            onClick={handleTeamChatClick}
+            disabled={createTeamConversation.isPending}
+            className="relative flex h-9 w-full items-center gap-3 rounded-lg pr-3 pl-11 text-sm text-[#55556e] transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <MessagesSquare
+              size={15}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+
+            <span>
+              {createTeamConversation.isPending
+                ? "Opening chat..."
+                : "Team chat"}
+            </span>
+          </button>
+          {createTeamConversation.isError && (
+            <p
+              role="alert"
+              className="px-3 pl-11 text-xs text-red-600"
+            >
+              {createTeamConversation.error.message}
+            </p>
+          )}
 
           <SidebarLink
             to={`${basePath}/members`}

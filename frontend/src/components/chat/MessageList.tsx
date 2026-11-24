@@ -57,7 +57,11 @@ export default function MessageList({
         return (
           <article
             key={message.id}
-            className="flex gap-3"
+            className={`flex gap-3 ${
+              isCurrentUser
+                ? "flex-row-reverse justify-start"
+                : "justify-start"
+            }`}
           >
             <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
               {message.sender.avatarUrl ? (
@@ -74,13 +78,26 @@ export default function MessageList({
               )}
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <div
+              className={`flex max-w-[75%] flex-col ${
+                isCurrentUser
+                  ? "items-end"
+                  : "items-start"
+              }`}
+            >
+              <div
+                className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 ${
+                  isCurrentUser
+                    ? "flex-row-reverse"
+                    : ""
+                }`}
+              >
                 <span className="font-semibold text-[#1a1a2e]">
                   {isCurrentUser
                     ? "You"
                     : message.sender.username}
                 </span>
+
                 <time
                   dateTime={message.createdAt}
                   className="text-xs text-gray-400"
@@ -89,7 +106,13 @@ export default function MessageList({
                 </time>
               </div>
 
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#303044]">
+              <p
+                className={`mt-1 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-6 ${
+                  isCurrentUser
+                    ? "rounded-tr-sm bg-[#f97345] text-white"
+                    : "rounded-tl-sm bg-gray-100 text-[#303044]"
+                }`}
+              >
                 {message.content}
               </p>
             </div>
