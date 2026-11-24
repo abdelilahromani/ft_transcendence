@@ -2,13 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 
-import type { TaskFilters, TaskStatus } from "../../types/task";
+import type { Task, TaskFilters, TaskStatus } from "../../types/task";
 import type { TeamRole } from "../../types/team";
 import FilterSelect from "../../components/FilterSelect";
 import TaskTable from "../../components/tasks/TaskTable";
 import Pagination from "../../components/Pagination";
 import Divider from "../../components/Divider";
 import { useTasks } from "../../hooks/useTasks";
+import TaskModal from "../../components/tasks/TaskModal";
+import TaskDetails from "../../components/tasks/TaskDetails";
 
 type CurrentUser = {
   id: string;
@@ -46,6 +48,11 @@ export default function MyTasks() {
   const [deadlineFrom, setDeadlineFrom] = useState("");
   const [deadlineTo, setDeadlineTo] = useState("");
 
+  const [modalTask, setModalTask] = useState<Task | null | undefined>(
+    undefined,
+  );
+  const [detailsTask, setDetailsTask] = useState<Task | null>(null);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
@@ -73,6 +80,10 @@ export default function MyTasks() {
 
   const memberships: Record<string, TeamRole> = Object.fromEntries(
     (data?.filters.teams ?? []).map((team) => [team.id, team.role]),
+  );
+
+  const canCreate = (data?.filters.teams ?? []).some(
+    (team) => team.role === "OWNER" || team.role === "MANAGER",
   );
 
   const updateTask = useMutation({
@@ -156,10 +167,15 @@ export default function MyTasks() {
           Everything assigned to you, from every team you belong to.
         </p>
 
-        <button className="flex items-center justify-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-bold text-gray-900 hover:bg-orange-700">
-          <Plus size={15} />
-          <span>Create task</span>
-        </button>
+        {canCreate && (
+          <button
+            onClick={() => setModalTask(null)}
+            className="flex items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-bold text-gray-900"
+          >
+            <Plus size={15} />
+            Create task
+          </button>
+        )}
       </div>
 
       <Divider className="my-4" />
@@ -247,9 +263,9 @@ export default function MyTasks() {
               setPage(1);
             }}
             options={[
-              { label: "Sort: soonest deadline", value: "deadline" },
-              { label: "Sort: recently updated", value: "updatedAt" },
-              { label: "Sort: title A-Z", value: "title" },
+              { label: "Soonest deadline", value: "deadline" },
+              { label: "Recently updated", value: "updatedAt" },
+              { label: "Title A-Z", value: "title" },
             ]}
           />
         </div>
@@ -288,6 +304,7 @@ export default function MyTasks() {
               onStatusChange={(taskId, status) =>
                 updateTask.mutate({ taskId, status })
               }
+              onTaskClick={setDetailsTask}
             />
 
             <Pagination
@@ -299,6 +316,30 @@ export default function MyTasks() {
           </>
         )}
       </div>
+
+      {modalTask !== undefined && (
+        <TaskModal
+          key={modalTask?.id ?? "create"}
+          task={modalTask}
+          teams={data?.filters.teams ?? []}
+          assignees={data?.filters.assignees ?? []}
+          currentUserId={user.id}
+          onClose={() => setModalTask(undefined)}
+        />
+      )}
+
+      {detailsTask && (
+        <TaskDetails
+          task={detailsTask}
+          role={memberships[detailsTask.teamId]}
+          currentUserId={user.id}
+          onClose={() => setDetailsTask(null)}
+          onEdit={() => {
+            setModalTask(detailsTask);
+            setDetailsTask(null);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ type Props = {
   currentUserId: string;
   memberships: Record<string, TeamRole>;
   onStatusChange: (taskId: string, status: Status) => void;
+  onTaskClick: (task: Task) => void;
 };
 
 export default function TaskTable({
@@ -16,6 +17,7 @@ export default function TaskTable({
   currentUserId,
   memberships,
   onStatusChange,
+  onTaskClick,
 }: Props) {
   return (
     <div className="overflow-x-auto">
@@ -37,7 +39,12 @@ export default function TaskTable({
               className="border-t border-gray-200 transition-colors hover:bg-gray-50"
             >
               <td className="px-5 py-4 max-w-56">
-                <p className="mt-1 text-sm font-bold">{task.title}</p>
+                <button
+                  className="mt-1 cursor-pointer text-left text-sm font-bold hover:text-orange-600 hover:underline"
+                  onClick={() => onTaskClick(task)}
+                >
+                  {task.title}
+                </button>
               </td>
 
               <td className="px-5 py-4 w-36">
