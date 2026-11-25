@@ -8,7 +8,7 @@ The repository is the evidence for implementation claims. A dependency or databa
 
 ```mermaid
 flowchart LR
-    B[Browser] -->|HTTP and Socket.IO| N[Nginx :8080]
+    B[Browser] -->|HTTPS and WSS| N[Nginx :8443]
     N -->|static files| F[React build]
     N -->|/api, /uploads, /health| E[Express :3000]
     N -->|/socket.io upgrade| S[Socket.IO on same HTTP server]
@@ -55,7 +55,7 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 | Real-time task events | Implemented | `task.controller.ts` |
 | Browser chat UI / live client listeners | Not found in current frontend | `socket.io-client` is installed, but `frontend/src` has no socket client setup |
 | API-key management | Partial | public API auth exists; management controller uses placeholder `"user123"` |
-| HTTPS termination | Not configured | Nginx listens on port 80 only |
+| HTTPS termination and HTTP redirect | Implemented with a local self-signed certificate | `nginx.conf`, `generate-certificate.sh`, `docker-compose.yml` |
 
 ## Source map
 

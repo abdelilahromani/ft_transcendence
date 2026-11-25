@@ -1,11 +1,24 @@
 
-import { useParams, Link } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { UserRound, ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  MessageSquare,
+  UserRound,
+} from "lucide-react";
 import { getUserProfile } from "../../utils/usersApi";
+import {
+  useCreateDirectConversation,
+} from "../../hooks/useConversations";
 
 export default function PersonProfile() {
   const { userId } = useParams<{ userId: string }>();
+  const navigate = useNavigate();
+  const createDirectConversation = useCreateDirectConversation();
 
   const {
     data: user,
@@ -18,6 +31,24 @@ export default function PersonProfile() {
     enabled: Boolean(userId),
     retry: false,
   });
+
+  function handleMessageClick() {
+    if (!userId) {
+      return;
+    }
+    createDirectConversation.mutate(
+      {
+        recipientId: userId,
+      },
+      {
+        onSuccess: (conversation) => {
+          navigate(
+            `/app/messages/${conversation.id}`,
+          );
+        },
+      },
+    );
+  }
 
   if (!userId) {
     return <p role="alert">Invalid user ID.</p>;
@@ -69,8 +100,8 @@ export default function PersonProfile() {
             )}
           </div>
 
-          <div>
-            <h2 className="text-xl font-bold text-[#1a1a2e]">
+          <div className="min-w-0">
+            <h2 className="truncate text-xl font-bold text-[#1a1a2e]">
               {user.username}
             </h2>
 
@@ -78,7 +109,32 @@ export default function PersonProfile() {
               TeamRoom member
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleMessageClick}
+            disabled={createDirectConversation.isPending}
+            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-[#f97345] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#e9653a] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <MessageSquare
+              className="size-4"
+              aria-hidden="true"
+            />
+
+            {createDirectConversation.isPending
+              ? "Opening..."
+              : "Message"}
+          </button>
         </div>
+
+        {createDirectConversation.isError && (
+          <p
+            role="alert"
+            className="mt-4 text-sm text-red-600"
+          >
+            {createDirectConversation.error.message}
+          </p>
+        )}
       </div>
     </section>
   );

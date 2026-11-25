@@ -13,6 +13,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Profile from "./pages/app/Profile";
 import People from "./pages/app/People";
 import PersonProfile from "./pages/app/PersonProfile";
+import Messages from "./pages/app/Messages";
 import CheckEmail from "./pages/CheckEmail";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -37,6 +38,11 @@ export default function App() {
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
           <Route path="developer" element={<Developer />} />
+
+          <Route path="messages">
+            <Route index element={<Messages />} />
+            <Route path=":conversationId" element={<Messages />} />
+          </Route>
 
           <Route path="teams">
             <Route index element={<Teams />} />
