@@ -19,8 +19,8 @@ export const updateTaskSchema = z.strictObject({
   title: z.string().min(1).max(100).optional(),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
-  deadline: z.iso.datetime().optional(),
-  assigneeId: z.string().min(1).optional(),
+  deadline: z.iso.datetime().nullable().optional(),
+  assigneeId: z.uuid().nullable().optional(),
 });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

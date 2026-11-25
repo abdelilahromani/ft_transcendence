@@ -197,6 +197,14 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       id: true,
       username: true,
       avatarUrl: true,
+      memberships: {
+        where: {
+          teamId: { in: teams.map((team) => team.id) },
+        },
+        select: {
+          teamId: true,
+        },
+      },
     },
     orderBy: {
       username: "asc",
@@ -262,7 +270,8 @@ export async function updateTaskService(
     };
   }
 
-  const targetAssigneeId = data.assigneeId ?? existingTask.assigneeId;
+  const targetAssigneeId =
+    data.assigneeId === undefined ? existingTask.assigneeId : data.assigneeId;
 
   if (targetAssigneeId) {
     const assigneeIsMember = await isTeamMember(
@@ -279,14 +288,17 @@ export async function updateTaskService(
   }
 
   const task = await prisma.task.update({
-    where: {
-      id,
-    },
+    where: { id },
     data: {
       title: data.title,
       description: data.description,
       status: data.status,
-      deadline: data.deadline ? new Date(data.deadline) : undefined,
+      deadline:
+        data.deadline === undefined
+          ? undefined
+          : data.deadline === null
+            ? null
+            : new Date(data.deadline),
       assigneeId: data.assigneeId,
     },
   });

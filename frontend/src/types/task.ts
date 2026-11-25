@@ -53,7 +53,9 @@ export type TasksResponse = {
       name: string;
       role: "OWNER" | "MANAGER" | "MEMBER";
     }[];
-    assignees: TaskUser[];
+    assignees: (TaskUser & {
+      memberships: { teamId: string }[];
+    })[];
   };
 };
 

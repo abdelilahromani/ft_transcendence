@@ -39,6 +39,10 @@ export default function TaskModal({
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? "TODO");
   const [deadline, setDeadline] = useState(task?.deadline?.slice(0, 10) ?? "");
 
+  const teamAssignees = assignees.filter((user) =>
+    user.memberships.some((member) => member.teamId === teamId),
+  );
+
   const now = new Date();
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
@@ -56,10 +60,10 @@ export default function TaskModal({
               title: title.trim(),
               description,
               status,
-              assigneeId: assigneeId || undefined,
+              assigneeId: assigneeId || null,
               deadline: deadline
                 ? new Date(`${deadline}T12:00:00Z`).toISOString()
-                : undefined,
+                : null,
               ...(!isEdit ? { teamId } : {}),
             };
 
@@ -197,7 +201,7 @@ export default function TaskModal({
                 onChange={(e) => setAssigneeId(e.target.value)}
               >
                 <option value="">Unassigned</option>
-                {assignees.map((user) => (
+                {teamAssignees.map((user) => (
                   <option key={user.id} value={user.id}>
                     {user.username}
                   </option>
