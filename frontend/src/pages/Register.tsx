@@ -25,7 +25,9 @@ export default function Register() {
     try {
       await registerUser({ username, email, password });
 
-      navigate("/login");
+      navigate("/check-email", {
+        state: { email },
+      });
     } catch (error) {
       if (error instanceof Error) {
         setError(error.message);
