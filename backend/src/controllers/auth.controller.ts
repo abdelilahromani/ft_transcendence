@@ -1,6 +1,17 @@
 import type { Request, Response, NextFunction } from "express";
+import {
+  forgotPassword,
+  resetPassword,
+  InvalidPasswordResetTokenError,
+} from "../services/password-reset.service";
 import type { Server } from "socket.io";
 import { z } from "zod";
+import {
+  verifyEmailToken,
+  InvalidEmailVerificationTokenError,
+  resendVerificationEmail,
+} from "../services/email-verification.service";
+
 
 import {
   loginSchema,
@@ -13,6 +24,7 @@ import {
   UserAlreadyExistsError,
   InvalidCredentialsError,
   getCurrentUserService,
+  EmailNotVerifiedError,
 } from "../services/auth.service";
 import { userRoom } from "../sockets/presence.socket";
 
@@ -73,6 +85,11 @@ export async function login(
     if (error instanceof InvalidCredentialsError) {
       return res.status(401).json({ message: error.message });
     }
+    if (error instanceof EmailNotVerifiedError) {
+      return res.status(403).json({
+        message: error.message,
+      });
+    }
     next(error);
   }
 }
@@ -115,4 +132,131 @@ export function logout(
   }
 
   return res.status(204).send();
+}
+
+
+export async function verifyEmail(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const result = z.object({
+      token: z.string().regex(/^[a-f0-9]{64}$/),
+    }).safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid verification token",
+      });
+    }
+
+    await verifyEmailToken(result.data.token);
+
+    return res.status(200).json({
+      message: "Email verified successfully",
+    });
+  } catch (error) {
+    if (error instanceof InvalidEmailVerificationTokenError) {
+      return res.status(400).json({
+        message: error.message,
+      });
+    }
+
+    next(error);
+  }
+}
+
+
+export async function resendVerification(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const result = z.object({
+    email: z.email(),
+  }).safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      message: "Invalid email address",
+    });
+  }
+
+  try {
+    await resendVerificationEmail(result.data.email);
+
+    return res.status(200).json({
+      message:
+        "If this account needs verification, a new email will be sent if eligible.",
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+export async function requestPasswordReset(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const result = z.object({
+    email: z.email(),
+  }).safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      message: "Invalid email address",
+    });
+  }
+
+  try {
+    await forgotPassword(result.data.email);
+  } catch {
+    console.error("Password reset request failed");
+  }
+
+  return res.status(200).json({
+    message:
+      "If an eligible account exists, a password reset link will be sent.",
+  });
+}
+
+
+export async function resetPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const result = z.object({
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    newPassword: registerSchema.shape.password,
+  }).safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({
+      message: "Invalid token or password",
+      details: z.flattenError(result.error),
+    });
+  }
+
+  try {
+    await resetPassword(
+      result.data.token,
+      result.data.newPassword
+    );
+
+    return res.status(200).json({
+      message: "Password reset successfully",
+    });
+  } catch (error) {
+    if (error instanceof InvalidPasswordResetTokenError) {
+      return res.status(400).json({
+        message: error.message,
+      });
+    }
+
+    next(error);
+  }
 }

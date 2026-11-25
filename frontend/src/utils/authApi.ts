@@ -1,3 +1,5 @@
+import { broadcastLogout } from "./authEvents";
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -109,6 +111,7 @@ export async function logoutUser(): Promise<void> {
   if (!response.ok) {
     throw new Error("Failed to logout");
   }
+  broadcastLogout();
 }
 
 export async function updateProfile(

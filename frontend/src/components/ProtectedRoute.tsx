@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { LOGOUT_EVENT_KEY } from "../utils/authEvents";
 
 import {
   getCurrentUser,
@@ -13,10 +15,24 @@ type AuthStatus =
   | "error";
 
 export default function ProtectedRoute() {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>("loading");
 
   useEffect(() => {
     let active = true;
+
+    function handleStorage(event: StorageEvent) {
+      if (
+        event.key === LOGOUT_EVENT_KEY &&
+        event.newValue !== null
+      ) {
+        active = false;
+        queryClient.clear();
+        setStatus("unauthenticated");
+      }
+    }
+
+    window.addEventListener("storage", handleStorage);
 
     async function checkAuth() {
       try {
@@ -40,8 +56,9 @@ export default function ProtectedRoute() {
 
     return () => {
       active = false;
+      window.removeEventListener("storage", handleStorage);
     };
-  }, []);
+  }, [queryClient]);
 
   if (status === "loading") {
     return <p role="status">Checking your session...</p>;
