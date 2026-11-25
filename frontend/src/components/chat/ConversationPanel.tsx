@@ -1,5 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import type { Conversation } from "../../types/conversation";
 import { useMessageHistory } from "../../hooks/useMessages";
+import { useRealtime } from "../../realtime/RealtimeProvider";
+import { getFriends } from "../../utils/friendsApi";
 import MessageList from "./MessageList";
 import MessageComposer from "./MessageComposer";
 
@@ -52,6 +55,39 @@ export default function ConversationPanel({
     conversation,
     currentUserId,
   );
+  const { connectionStatus, presenceReady, isOnline } =
+    useRealtime();
+
+  const otherUserId =
+    conversation.type === "DIRECT"
+      ? conversation.members?.find(
+          (member) => member.userId !== currentUserId,
+        )?.userId
+      : undefined;
+
+  const {
+    data: friends = [],
+    isSuccess: friendsReady,
+    isFetching: friendsFetching,
+  } = useQuery({
+    queryKey: ["friends"],
+    queryFn: getFriends,
+    enabled: otherUserId !== undefined,
+  });
+
+  const isFriend =
+    otherUserId !== undefined &&
+    friends.some((friend) => friend.id === otherUserId);
+
+  const showPresence =
+    connectionStatus === "connected" &&
+    presenceReady &&
+    friendsReady &&
+    !friendsFetching &&
+    isFriend;
+
+  const otherOnline =
+    otherUserId !== undefined && isOnline(otherUserId);
 
   return (
     <section className="flex h-screen min-w-0 flex-col bg-white">
@@ -76,6 +112,22 @@ export default function ConversationPanel({
                 ? "Team channel"
                 : "Direct message"}
             </p>
+            {showPresence && (
+              <p
+                role="status"
+                className={`mt-1 flex items-center gap-1.5 text-xs ${
+                  otherOnline ? "text-emerald-700" : "text-gray-500"
+                }`}
+              >
+                <span
+                  className={`size-2 rounded-full ${
+                    otherOnline ? "bg-emerald-500" : "bg-gray-400"
+                  }`}
+                  aria-hidden="true"
+                />
+                {otherOnline ? "Online" : "Offline"}
+              </p>
+            )}
           </div>
         </div>
       </header>

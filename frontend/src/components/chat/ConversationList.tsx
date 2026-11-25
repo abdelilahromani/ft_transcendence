@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { UserRound, UsersRound } from "lucide-react";
 import type { Conversation } from "../../types/conversation";
+import { useRealtime } from "../../realtime/RealtimeProvider";
 
 type ConversationListProps = {
   conversations: Conversation[];
@@ -11,6 +12,7 @@ type ConversationDisplay = {
   name: string;
   avatarUrl: string | null;
   isTeam: boolean;
+  otherUserId: string | null;
 };
 
 function getConversationDisplay(
@@ -25,6 +27,7 @@ function getConversationDisplay(
         "Team conversation",
       avatarUrl: null,
       isTeam: true,
+      otherUserId: null,
     };
   }
 
@@ -40,6 +43,7 @@ function getConversationDisplay(
       otherMember?.user.avatarUrl ??
       null,
     isTeam: false,
+    otherUserId: otherMember?.userId ?? null,
   };
 }
 
@@ -47,6 +51,8 @@ export default function ConversationList({
   conversations,
   currentUserId,
 }: ConversationListProps) {
+  const { connectionStatus, isOnline } = useRealtime();
+
   if (conversations.length === 0) {
     return (
       <p className="mt-4 text-sm text-gray-500">
@@ -66,6 +72,11 @@ export default function ConversationList({
           currentUserId,
         );
 
+        const showOnline =
+          connectionStatus === "connected" &&
+          display.otherUserId !== null &&
+          isOnline(display.otherUserId);
+
         return (
           <NavLink
             key={conversation.id}
@@ -80,21 +91,29 @@ export default function ConversationList({
               ].join(" ")
             }
           >
-            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
-              {display.avatarUrl ? (
-                <img
-                  src={display.avatarUrl}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : display.isTeam ? (
-                <UsersRound
-                  className="size-5"
-                  aria-hidden="true"
-                />
-              ) : (
-                <UserRound
-                  className="size-5"
+            <div className="relative size-10 shrink-0">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+                {display.avatarUrl ? (
+                  <img
+                    src={display.avatarUrl}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : display.isTeam ? (
+                  <UsersRound
+                    className="size-5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <UserRound
+                    className="size-5"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              {showOnline && (
+                <span
+                  className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-white bg-emerald-500"
                   aria-hidden="true"
                 />
               )}
@@ -102,6 +121,7 @@ export default function ConversationList({
 
             <span className="min-w-0 truncate">
               {display.name}
+              {showOnline && <span className="sr-only"> (online)</span>}
             </span>
           </NavLink>
         );

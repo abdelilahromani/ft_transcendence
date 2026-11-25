@@ -1,0 +1,175 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+
+import {
+  addMessageToHistory,
+  messageKeys,
+} from "../hooks/useMessages";
+import { conversationKeys } from "../hooks/useConversations";
+import type { Message } from "../types/message";
+import { socket } from "./socket";
+
+type ConnectionStatus =
+  | "connecting"
+  | "connected"
+  | "disconnected";
+
+type RealtimeContextValue = {
+  connectionStatus: ConnectionStatus;
+  onlineUserIds: ReadonlySet<string>;
+  isOnline: (userId: string) => boolean;
+  presenceReady: boolean;
+};
+
+const RealtimeContext =
+  createContext<RealtimeContextValue | null>(null);
+
+type RealtimeProviderProps = {
+  children: ReactNode;
+};
+
+export function RealtimeProvider({
+  children,
+}: RealtimeProviderProps) {
+  const queryClient = useQueryClient();
+
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>("connecting");
+
+  const [onlineUserIds, setOnlineUserIds] =
+    useState<Set<string>>(() => new Set());
+
+  const [presenceReady, setPresenceReady] = useState(false);
+
+  useEffect(() => {
+    function handleConnect() {
+      setConnectionStatus("connected");
+      setPresenceReady(false);
+
+      // Re-fetch data that may have changed while disconnected.
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: messageKeys.all,
+      });
+    }
+
+    function handleDisconnect() {
+      setConnectionStatus("disconnected");
+      setPresenceReady(false);
+
+      // Presence data may be stale until the next snapshot arrives.
+      setOnlineUserIds(new Set());
+    }
+
+    function handleConnectError(error: Error) {
+      setConnectionStatus("disconnected");
+      setPresenceReady(false);
+      console.error("Socket connection failed:", error.message);
+    }
+
+    function handleMessageCreated(message: Message) {
+      addMessageToHistory(queryClient, message);
+
+      // A new message can affect conversation ordering.
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.list(),
+      });
+    }
+
+    function handleConversationCreated() {
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.list(),
+      });
+    }
+
+    function handlePresenceSnapshot(data: {
+      onlineUserIds: string[];
+    }) {
+      setOnlineUserIds(new Set(data.onlineUserIds));
+      setPresenceReady(true);
+
+      // Friendship may have changed since it was last fetched.
+      void queryClient.invalidateQueries({
+        queryKey: ["friends"],
+      });
+    }
+
+    function handlePresenceChanged(data: {
+      userId: string;
+      status: "online" | "offline";
+    }) {
+      setOnlineUserIds((currentIds) => {
+        const nextIds = new Set(currentIds);
+
+        if (data.status === "online") {
+          nextIds.add(data.userId);
+        } else {
+          nextIds.delete(data.userId);
+        }
+
+        return nextIds;
+      });
+    }
+
+    // Register listeners before connecting.
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("message:created", handleMessageCreated);
+    socket.on("conversation:created", handleConversationCreated);
+    socket.on("presence:snapshot", handlePresenceSnapshot);
+    socket.on("presence:changed", handlePresenceChanged);
+
+    socket.connect();
+
+    // Remove these exact handlers when the provider unmounts.
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("message:created", handleMessageCreated);
+      socket.off("conversation:created", handleConversationCreated);
+      socket.off("presence:snapshot", handlePresenceSnapshot);
+      socket.off("presence:changed", handlePresenceChanged);
+
+      socket.disconnect();
+    };
+  }, [queryClient]);
+
+  const contextValue = useMemo(
+    () => ({
+      connectionStatus,
+      presenceReady,
+      onlineUserIds,
+      isOnline: (userId: string) => onlineUserIds.has(userId),
+    }),
+    [connectionStatus, presenceReady, onlineUserIds],
+  );
+
+  return (
+    <RealtimeContext.Provider value={contextValue}>
+      {children}
+    </RealtimeContext.Provider>
+  );
+}
+
+export function useRealtime() {
+  const context = useContext(RealtimeContext);
+
+  if (!context) {
+    throw new Error(
+      "useRealtime must be used inside RealtimeProvider",
+    );
+  }
+
+  return context;
+}
