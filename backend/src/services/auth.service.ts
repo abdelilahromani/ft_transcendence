@@ -6,6 +6,7 @@ import type {
 	LoginInput,
 } from "../validators/auth.validator";
 import { Prisma } from "../generated/prisma/client";
+import { sendVerificationEmail } from "./email-verification.service";
 
 export class UserAlreadyExistsError extends Error {
 	constructor() {
@@ -19,6 +20,13 @@ export class InvalidCredentialsError extends Error {
 		super("Invalid email or password");
 		this.name = "InvalidCredentialsError";
 	}
+}
+
+export class EmailNotVerifiedError extends Error {
+  constructor() {
+    super("Please verify your email before signing in");
+    this.name = "EmailNotVerifiedError";
+  }
 }
 
 export async function registerService(data: RegisterInput) {
@@ -40,7 +48,8 @@ export async function registerService(data: RegisterInput) {
 			data: {
 					username: data.username,
 					email: data.email,
-					passwordHash: hash
+					passwordHash: hash,
+					emailVerificationRequired: true,
 			},
 			select: {
 					id: true,
@@ -50,7 +59,13 @@ export async function registerService(data: RegisterInput) {
 					globalRole: true,
 					createdAt: true
 			},
-		}); 
+		});
+		try {
+			await sendVerificationEmail(created.id, created.email);
+		} catch {
+				console.error("Failed to send verification email");
+		}
+
 		return created;
 	} catch (error) {
 		if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -76,7 +91,15 @@ export async function loginService(data: LoginInput) {
 		throw new InvalidCredentialsError();
 	}
 
-	const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+	if (user.emailVerificationRequired && !user.emailVerifiedAt) {
+		throw new EmailNotVerifiedError();
+	}
+
+	const token = jwt.sign(
+		{ userId: user.id },
+		process.env.JWT_SECRET!,
+		{ expiresIn: "7d" }
+	);
 
 	return { user:
 		{ 
