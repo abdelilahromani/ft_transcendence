@@ -48,6 +48,7 @@ function createClient(cookie: string) {
     transports: ["websocket"],
     forceNew: true,
     reconnection: false,
+    rejectUnauthorized: false,
     extraHeaders: { cookie },
   });
 }
@@ -179,6 +180,11 @@ test(
         assert.equal(response.status, 201);
         userIds.push(response.body.id);
       }
+
+      await prisma.user.updateMany({
+        where: { id: { in: userIds } },
+        data: { emailVerifiedAt: new Date() },
+      });
 
       const [ownerId, memberId] = userIds;
       const loggedIn = await Promise.all(
@@ -337,15 +343,24 @@ test(
       teamId = createdTeamId;
       await joinTeamRoom(ownerSocket, createdTeamId);
 
-      const memberResponse = await apiRequest(
-        `/api/teams/${createdTeamId}/members`,
+      const invitationResponse = await apiRequest(
+        `/api/teams/${createdTeamId}/invitations`,
         {
           method: "POST",
           cookie: ownerCookie,
-          body: { username: users[1].username },
+          body: { inviteeId: userIds[1] },
         },
       );
-      assert.equal(memberResponse.status, 201);
+      assert.equal(invitationResponse.status, 201);
+
+      const acceptanceResponse = await apiRequest(
+        `/api/team-invitations/${invitationResponse.body.id}/accept`,
+        {
+          method: "PATCH",
+          cookie: memberCookie,
+        },
+      );
+      assert.equal(acceptanceResponse.status, 200);
 
       const ownerTask = waitForEvent<{ id: string }>(
         ownerSocket,

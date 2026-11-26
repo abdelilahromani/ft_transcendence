@@ -1,10 +1,25 @@
 import { AuthenticationRequiredError } from "./authApi";
+import { apiRequest } from "./apiClient";
 
 export type PublicUser = {
   id: string;
   username: string;
   avatarUrl: string | null;
 };
+
+export async function getPlatformUsers(search = "") {
+  const params = new URLSearchParams({ limit: "50" });
+  const cleanSearch = search.trim();
+
+  if (cleanSearch) {
+    params.set("search", cleanSearch);
+  }
+
+  const result = await apiRequest<{ users: PublicUser[] }>(
+    `/users?${params.toString()}`,
+  );
+  return result.users;
+}
 
 export async function getUserProfile(
   userId: string

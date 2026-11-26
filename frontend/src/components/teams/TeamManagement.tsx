@@ -8,7 +8,12 @@ import {
   useTransferTeamOwnership,
 } from "../../hooks/useTeams";
 import type { TeamRole } from "../../types/team";
+import {
+  getTeamColor,
+  getTeamInitials,
+} from "../../utils/teamDisplay";
 import ConfirmModal from "./ConfirmModal";
+import TeamSelect, { type TeamSelectOption } from "./TeamSelect";
 
 type TeamAction = "transfer" | "leave" | "delete";
 
@@ -33,6 +38,26 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
   const newOwner = ownershipCandidates.find(
     (member) => member.userId === newOwnerId,
   );
+  const ownershipOptions: TeamSelectOption<string>[] =
+    ownershipCandidates.map((member) => ({
+      value: member.userId,
+      label: member.username,
+      description: `Current role: ${formatRole(member.role)}`,
+      leading: member.avatarUrl ? (
+        <img
+          src={member.avatarUrl}
+          alt=""
+          className="size-8 shrink-0 rounded-full object-cover"
+        />
+      ) : (
+        <span
+          className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+          style={{ backgroundColor: getTeamColor(member.userId) }}
+        >
+          {getTeamInitials(member.username)}
+        </span>
+      ),
+    }));
 
   function openAction(action: TeamAction) {
     resetActions();
@@ -97,12 +122,12 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
 
   return (
     <section aria-labelledby="team-management-title" className="mt-8">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="font-mono text-xs text-[#e44912]">02</span>
-        <h2 id="team-management-title" className="text-lg font-bold text-[#19192f]">
-          Team management
-        </h2>
-      </div>
+      <h2
+        id="team-management-title"
+        className="mb-4 text-lg font-bold text-[#19192f]"
+      >
+        Team management
+      </h2>
 
       {role === "OWNER" && (
         <div className="rounded-xl border border-gray-200 bg-white p-6">
@@ -117,29 +142,27 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <select
+          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <TeamSelect
               value={newOwnerId}
-              onChange={(event) => setNewOwnerId(event.target.value)}
-              disabled={membersQuery.isPending || ownershipCandidates.length === 0}
-              className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#19192f] outline-none focus:border-[#ff6836] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <option value="">
-                {membersQuery.isPending
+              options={ownershipOptions}
+              placeholder={
+                membersQuery.isPending
                   ? "Loading members..."
-                  : "Select a new owner"}
-              </option>
-              {ownershipCandidates.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  {member.username} · {member.role}
-                </option>
-              ))}
-            </select>
+                  : ownershipCandidates.length === 0
+                    ? "No eligible members"
+                    : "Choose the next owner"
+              }
+              ariaLabel="Select a new team owner"
+              disabled={membersQuery.isPending || ownershipCandidates.length === 0}
+              className="min-w-0"
+              onChange={setNewOwnerId}
+            />
             <button
               type="button"
               onClick={() => openAction("transfer")}
               disabled={!newOwnerId}
-              className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-12 cursor-pointer rounded-xl bg-[#ff6836] px-5 py-3 text-sm font-bold text-[#19192f] transition hover:bg-[#f45a27] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ff6836]/20 disabled:cursor-not-allowed disabled:border disabled:border-gray-200 disabled:bg-[#f4f4f7] disabled:text-[#9999a8]"
             >
               Transfer ownership
             </button>
@@ -225,6 +248,10 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
       )}
     </section>
   );
+}
+
+function formatRole(role: TeamRole) {
+  return role.charAt(0) + role.slice(1).toLowerCase();
 }
 
 function getConfirmTitle(action: TeamAction, teamName: string) {

@@ -1,17 +1,17 @@
-import { useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
-  Pencil,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import TeamFormModal from "../../../components/teams/TeamFormModal";
-import type { TeamFormValues } from "../../../components/teams/TeamFormModal";
 import TeamManagement from "../../../components/teams/TeamManagement";
-import { useTeam, useUpdateTeam } from "../../../hooks/useTeams";
-import type { TeamRole } from "../../../types/team";
+import TeamPageHeader from "../../../components/teams/TeamPageHeader";
+import {
+  useTeam,
+  useTeamMembers,
+} from "../../../hooks/useTeams";
+import type { TeamMember, TeamRole } from "../../../types/team";
 import {
   formatTeamDate,
   getTeamColor,
@@ -22,26 +22,7 @@ import {
 export default function TeamOverview() {
   const { teamId = "" } = useParams();
   const { data: team, isPending, isError, error, refetch } = useTeam(teamId);
-  const updateTeam = useUpdateTeam(teamId);
-  const [isEditOpen, setIsEditOpen] = useState(false);
-
-  function openEditModal() {
-    updateTeam.reset();
-    setIsEditOpen(true);
-  }
-
-  function closeEditModal() {
-    updateTeam.reset();
-    setIsEditOpen(false);
-  }
-
-  async function handleUpdateTeam(values: TeamFormValues) {
-    await updateTeam.mutateAsync({
-      name: values.name,
-      description: values.description || null,
-    });
-    closeEditModal();
-  }
+  const membersQuery = useTeamMembers(teamId);
 
   if (isPending) {
     return <OverviewLoading />;
@@ -79,55 +60,22 @@ export default function TeamOverview() {
 
   return (
     <div className="mx-auto max-w-6xl px-8 py-10">
-      <header className="border-b border-gray-200 pb-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-[#55556e]">
-              <span style={{ color: getTeamColor(team.id) }}>
-                {getTeamInitials(team.name)}
-              </span>
-              TEAM OVERVIEW · SINCE {formatTeamDate(team.createdAt)}
-            </p>
-
-            <h1 className="mt-4 text-4xl font-bold tracking-tight text-[#19192f]">
-              {team.name}
-            </h1>
-
-            <p className="mt-3 max-w-3xl text-lg text-[#55556e]">
-              {team.description || "This team does not have a description yet."}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Link
-              to={`/app/teams/${team.id}/members`}
-              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50"
-            >
-              <UsersRound size={17} />
-              View members
-            </Link>
-
-            {team.role === "OWNER" && (
-              <button
-                type="button"
-                onClick={openEditModal}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27]"
-              >
-                <Pencil size={16} />
-                Edit team
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+      <TeamPageHeader
+        team={team}
+        sectionLabel="Team overview"
+        title={team.name}
+        description={
+          team.description || "This team does not have a description yet."
+        }
+      />
 
       <section aria-labelledby="team-details-title" className="mt-8">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="font-mono text-xs text-[#e44912]">01</span>
-          <h2 id="team-details-title" className="text-lg font-bold text-[#19192f]">
-            Team details
-          </h2>
-        </div>
+        <h2
+          id="team-details-title"
+          className="mb-4 text-lg font-bold text-[#19192f]"
+        >
+          Team details
+        </h2>
 
         <div className="grid overflow-hidden rounded-xl border border-gray-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-gray-200">
           <DetailItem
@@ -149,26 +97,54 @@ export default function TeamOverview() {
         </div>
       </section>
 
-      <section className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
-        <p className="font-mono text-xs tracking-[0.16em] text-[#55556e]">
-          MEMBERS
-        </p>
-        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section
+        aria-labelledby="overview-members-title"
+        className="mt-8 overflow-hidden rounded-xl border border-gray-200 bg-white"
+      >
+        <div className="px-5 py-5 sm:px-6">
+          <p className="font-mono text-xs tracking-[0.16em] text-[#55556e]">
+            MEMBERS
+          </p>
           <div>
-            <h2 className="text-xl font-bold text-[#19192f]">
+            <h2
+              id="overview-members-title"
+              className="mt-3 text-xl font-bold text-[#19192f]"
+            >
               People in this team
             </h2>
             <p className="mt-1 text-sm text-[#55556e]">
-              View members and manage their roles based on your permissions.
+              Member information and their current team permissions.
             </p>
           </div>
-          <Link
-            to={`/app/teams/${team.id}/members`}
-            className="text-sm font-bold text-[#c53c08] hover:text-[#9f3006]"
-          >
-            Open members →
-          </Link>
         </div>
+
+        {membersQuery.isPending ? (
+          <OverviewMembersLoading />
+        ) : membersQuery.isError ? (
+          <div className="border-t border-gray-200 px-6 py-8 text-center">
+            <p role="alert" className="font-bold text-[#19192f]">
+              Could not load team members
+            </p>
+            <p className="mt-1 text-sm text-[#55556e]">
+              {membersQuery.error instanceof Error
+                ? membersQuery.error.message
+                : "Try loading the member list again."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void membersQuery.refetch()}
+              className="mt-4 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-gray-200 border-t border-gray-200">
+            {(membersQuery.data ?? []).map((member) => (
+              <OverviewMemberRow key={member.userId} member={member} />
+            ))}
+          </div>
+        )}
       </section>
 
       <TeamManagement
@@ -177,21 +153,6 @@ export default function TeamOverview() {
         role={team.role}
       />
 
-      {isEditOpen && (
-        <TeamFormModal
-          title="Edit team"
-          submitLabel="Save changes"
-          pendingLabel="Saving..."
-          initialValues={{
-            name: team.name,
-            description: team.description ?? "",
-          }}
-          isSubmitting={updateTeam.isPending}
-          error={updateTeam.error instanceof Error ? updateTeam.error.message : undefined}
-          onClose={closeEditModal}
-          onSubmit={handleUpdateTeam}
-        />
-      )}
     </div>
   );
 }
@@ -219,6 +180,79 @@ function DetailItem({ icon: Icon, label, value, role }: DetailItemProps) {
       ) : (
         <p className="mt-3 font-bold text-[#19192f]">{value}</p>
       )}
+    </div>
+  );
+}
+
+const rolePermissionText = {
+  OWNER: "Full team control",
+  MANAGER: "Can manage members and invitations",
+  MEMBER: "Standard team access",
+} satisfies Record<TeamRole, string>;
+
+function OverviewMemberRow({ member }: { member: TeamMember }) {
+  return (
+    <div className="grid gap-4 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">
+      <div className="flex min-w-0 items-center gap-4">
+        {member.avatarUrl ? (
+          <img
+            src={member.avatarUrl}
+            alt=""
+            className="size-11 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+            style={{ backgroundColor: getTeamColor(member.userId) }}
+          >
+            {getTeamInitials(member.username)}
+          </span>
+        )}
+
+        <div className="min-w-0">
+          <p className="truncate font-bold text-[#19192f]">
+            {member.username}
+          </p>
+          <p className="truncate text-sm text-[#55556e]">
+            {member.email}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-sm text-[#55556e] sm:text-right">
+        Joined {formatTeamDate(member.joinedAt)}
+      </p>
+
+      <div className="sm:min-w-52 sm:text-right">
+        <span
+          className={`inline-block rounded-md border px-2.5 py-1 font-mono text-[11px] ${getTeamRoleStyle(member.role)}`}
+        >
+          {member.role}
+        </span>
+        <p className="mt-1.5 text-xs text-[#77778c]">
+          {rolePermissionText[member.role]}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function OverviewMembersLoading() {
+  return (
+    <div
+      className="divide-y divide-gray-200 border-t border-gray-200"
+      aria-label="Loading team members"
+    >
+      {[1, 2, 3].map((item) => (
+        <div
+          key={item}
+          className="grid animate-pulse gap-4 px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:px-6"
+        >
+          <div className="h-11 max-w-72 rounded-lg bg-gray-100" />
+          <div className="h-5 w-28 rounded bg-gray-100" />
+          <div className="h-10 w-48 rounded-lg bg-gray-100" />
+        </div>
+      ))}
     </div>
   );
 }

@@ -131,8 +131,8 @@ test("team API applies global and team permissions together", async () => {
       request("POST", "/api/teams", guest.id, { name: "Guest team" }),
       request("PATCH", teamPath, guest.id, { name: "Guest update" }),
       request("DELETE", teamPath, guest.id),
-      request("POST", membersPath, guest.id, {
-        username: candidate.username,
+      request("POST", `${teamPath}/invitations`, guest.id, {
+        inviteeId: candidate.id,
       }),
       request("PATCH", `${membersPath}/${member.id}`, guest.id, {
         role: TeamRole.MANAGER,
@@ -163,10 +163,20 @@ test("team API applies global and team permissions together", async () => {
     );
     assert.equal(managerRoleChange.status, 403);
 
-    const managerAdd = await request("POST", membersPath, manager.id, {
-      username: candidate.username,
-    });
-    assert.equal(managerAdd.status, 201);
+    const managerInvitation = await request(
+      "POST",
+      `${teamPath}/invitations`,
+      manager.id,
+      { inviteeId: candidate.id },
+    );
+    assert.equal(managerInvitation.status, 201);
+
+    const candidateAcceptance = await request(
+      "PATCH",
+      `/api/team-invitations/${managerInvitation.body.id}/accept`,
+      candidate.id,
+    );
+    assert.equal(candidateAcceptance.status, 200);
 
     const ownerUpdate = await request("PATCH", teamPath, owner.id, {
       name: `Updated permission test ${suffix}`,
