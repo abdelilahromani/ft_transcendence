@@ -4,17 +4,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type {
-  AddTeamMemberInput,
   CreateTeamInput,
   TransferTeamOwnershipInput,
   UpdateTeamInput,
   UpdateTeamMemberRoleInput,
 } from "../types/team";
 import {
-  addTeamMember,
   createTeam,
   deleteTeam,
   getTeam,
+  getTeamDirectory,
   getTeamMembers,
   getTeams,
   leaveTeam,
@@ -27,6 +26,7 @@ import {
 export const teamKeys = {
   all: ["teams"] as const,
   list: () => [...teamKeys.all, "list"] as const,
+  directory: () => [...teamKeys.all, "directory"] as const,
   detail: (teamId: string) => [...teamKeys.all, "detail", teamId] as const,
   members: (teamId: string) =>
     [...teamKeys.detail(teamId), "members"] as const,
@@ -36,6 +36,13 @@ export function useTeams() {
   return useQuery({
     queryKey: teamKeys.list(),
     queryFn: getTeams,
+  });
+}
+
+export function useTeamDirectory() {
+  return useQuery({
+    queryKey: teamKeys.directory(),
+    queryFn: getTeamDirectory,
   });
 }
 
@@ -62,6 +69,7 @@ export function useCreateTeam() {
     mutationFn: (data: CreateTeamInput) => createTeam(data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
     },
   });
 }
@@ -74,6 +82,7 @@ export function useUpdateTeam(teamId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
       void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
     },
   });
 }
@@ -86,16 +95,8 @@ export function useDeleteTeam(teamId: string) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
       void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
     },
-  });
-}
-
-export function useAddTeamMember(teamId: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: AddTeamMemberInput) => addTeamMember(teamId, data),
-    onSuccess: () => refreshTeam(queryClient, teamId),
   });
 }
 
@@ -128,6 +129,7 @@ export function useLeaveTeam(teamId: string) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
       void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
     },
   });
 }
@@ -148,4 +150,5 @@ function refreshTeam(
 ) {
   void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
   void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
+  void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
 }
