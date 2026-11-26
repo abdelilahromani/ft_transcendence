@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
-  addTeamMemberValidator,
   createTeamValidator,
   teamIdValidator,
   teamMemberIdValidator,
@@ -10,19 +9,17 @@ import {
   updateTeamValidator,
 } from "../validators/team.validator";
 import {
-  addTeamMemberService,
   createTeamService,
   deleteTeamService,
+  getTeamDirectoryService,
   getTeamMembersService,
   getTeamService,
   getUserTeamsService,
   leaveTeamService,
   removeTeamMemberService,
   TeamAccessDeniedError,
-  TeamMemberAlreadyExistsError,
   TeamMemberNotFoundError,
   TeamMemberRemovalDeniedError,
-  TeamManagerRequiredError,
   TeamNotFoundError,
   TeamGuestOwnershipError,
   TeamOwnerLeaveError,
@@ -309,88 +306,6 @@ export async function updateTeamMemberRole(
   }
 }
 
-export async function addTeamMember(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
-  const userId = req.auth?.userId;
-
-  if (!userId) {
-    res.status(401).json({ message: "Authentication required" });
-    return;
-  }
-
-  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
-
-  if (!teamIdResult.success) {
-    res.status(400).json({ message: "Invalid team ID" });
-    return;
-  }
-
-  const dataResult = addTeamMemberValidator.safeParse(req.body);
-
-  if (!dataResult.success) {
-    res.status(400).json({
-      message: "Invalid member data",
-      errors: z.flattenError(dataResult.error),
-    });
-    return;
-  }
-
-  try {
-    const member = await addTeamMemberService(
-      teamIdResult.data,
-      userId,
-      dataResult.data,
-    );
-
-    const io = req.app.get("io") as Server | undefined;
-
-    if (io) {
-      const targetUserRoom = userRoom(member.userId);
-
-      io.in(targetUserRoom).socketsJoin(
-        teamRoom(teamIdResult.data),
-      );
-
-      const conversationId =
-        await getTeamConversationIdService(teamIdResult.data);
-
-      if (conversationId) {
-        io.in(targetUserRoom).socketsJoin(
-          conversationRoom(conversationId),
-        );
-      }
-    }
-
-    res.status(201).json(member);
-  } catch (error) {
-    if (
-      error instanceof TeamNotFoundError ||
-      error instanceof UserNotFoundError
-    ) {
-      res.status(404).json({ message: error.message });
-      return;
-    }
-
-    if (
-      error instanceof TeamAccessDeniedError ||
-      error instanceof TeamManagerRequiredError
-    ) {
-      res.status(403).json({ message: error.message });
-      return;
-    }
-
-    if (error instanceof TeamMemberAlreadyExistsError) {
-      res.status(409).json({ message: error.message });
-      return;
-    }
-
-    next(error);
-  }
-}
-
 export async function getTeamMembers(
   req: Request,
   res: Response,
@@ -602,6 +517,26 @@ export async function getTeams(
 
   try {
     const teams = await getUserTeamsService(userId);
+    res.status(200).json({ teams });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getTeamDirectory(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const userId = req.auth?.userId;
+
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
+  try {
+    const teams = await getTeamDirectoryService(userId);
     res.status(200).json({ teams });
   } catch (error) {
     next(error);
