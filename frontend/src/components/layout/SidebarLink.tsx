@@ -7,6 +7,7 @@ type Props = {
   label: string;
   end?: boolean;
   nested?: boolean;
+  compact?: boolean;
   badge?: number;
 };
 
@@ -16,17 +17,20 @@ export default function SidebarLink({
   label,
   end = false,
   nested = false,
+  compact = false,
   badge,
 }: Props) {
   return (
     <NavLink
       to={to}
       end={end}
+      title={compact ? label : undefined}
       aria-label={label}
       className={({ isActive }) =>
         `relative flex h-9 w-full items-center justify-center gap-3 rounded-lg text-sm transition-colors sm:justify-start sm:pr-3
         hover:bg-gray-100 hover:text-gray-800
-        ${nested ? "sm:pl-11" : "sm:pl-3"}
+        ${nested ? "pl-11" : "pl-3"}
+        ${compact ? "lg:justify-center lg:gap-0 lg:px-0" : ""}
         ${isActive ? "bg-gray-100 font-bold text-[#19192f]" : "text-[#55556e]"}`
       }
     >
@@ -37,9 +41,14 @@ export default function SidebarLink({
           )}
 
           <Icon size={15} strokeWidth={1.8} />
-          <span className="hidden min-w-0 flex-1 truncate sm:block">{label}</span>
+          <span className={`min-w-0 flex-1 truncate ${compact ? "lg:sr-only" : ""}`}>
+            {label}
+          </span>
           {badge !== undefined && badge > 0 && (
-            <span className="absolute right-0 top-0 flex min-w-4 items-center justify-center rounded-full bg-[#fff2ed] px-1 py-0.5 text-[9px] font-bold text-[#c54c25] sm:static sm:min-w-5 sm:px-1.5 sm:text-[10px]">
+            <span
+              className={`flex min-w-5 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[10px] font-bold text-[#c54c25] ${compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}`}
+              aria-label={`${badge} pending invitations`}
+            >
               {badge > 99 ? "99+" : badge}
             </span>
           )}

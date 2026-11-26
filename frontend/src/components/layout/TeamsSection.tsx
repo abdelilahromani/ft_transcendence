@@ -8,12 +8,16 @@ type Props = {
   teams: Team[];
   isLoading?: boolean;
   hasError?: boolean;
+  compact?: boolean;
+  onNavigate?: () => void;
 };
 
 export default function TeamsSection({
   teams,
   isLoading = false,
   hasError = false,
+  compact = false,
+  onNavigate,
 }: Props) {
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(true);
@@ -23,7 +27,7 @@ export default function TeamsSection({
     : null;
 
   return (
-    <section className="mt-6">
+    <section className={`mt-6 ${compact ? "lg:hidden" : ""}`}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -59,6 +63,7 @@ export default function TeamsSection({
               key={team.id}
               team={team}
               expanded={expandedTeamId === team.id}
+              onNavigate={onNavigate}
             />
           ))}
         </div>

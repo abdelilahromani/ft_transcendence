@@ -5,7 +5,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import { getCurrentUser, logoutUser } from "../../utils/authApi";
 
-export default function AccountMenu() {
+export default function AccountMenu({
+  compact = false,
+  onNavigate,
+}: {
+  compact?: boolean;
+  onNavigate?: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -58,7 +64,7 @@ export default function AccountMenu() {
           <div
             role="menu"
             aria-label="Account"
-            className="fixed bottom-14 left-2 z-30 w-52 rounded-lg border border-gray-200 bg-white p-1 shadow-xl sm:absolute sm:bottom-full sm:left-2 sm:right-2 sm:mb-1 sm:w-auto"
+            className={`absolute bottom-full left-2 right-2 z-30 mb-1 rounded-lg border border-gray-200 bg-white p-1 shadow-xl ${compact ? "lg:bottom-2 lg:left-full lg:right-auto lg:ml-2 lg:w-44" : ""}`}
           >
             <button
               type="button"
@@ -66,6 +72,7 @@ export default function AccountMenu() {
               onClick={() => {
                 setMenuOpen(false);
                 navigate("/app/profile");
+                onNavigate?.();
               }}
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[#1a1a2e] hover:bg-gray-100"
             >
@@ -93,7 +100,9 @@ export default function AccountMenu() {
         onClick={() => setMenuOpen((open) => !open)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="flex w-full items-center justify-center gap-2.5 rounded-md p-1.5 text-left hover:bg-gray-100 sm:justify-start"
+        aria-label="Account menu"
+        title={compact ? "Account menu" : undefined}
+        className={`flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-gray-100 ${compact ? "lg:justify-center" : ""}`}
       >
         <div className="flex size-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
           {user?.avatarUrl ? (
@@ -107,7 +116,7 @@ export default function AccountMenu() {
           )}
         </div>
 
-        <div className="hidden min-w-0 flex-1 sm:block">
+        <div className={`min-w-0 flex-1 ${compact ? "lg:hidden" : ""}`}>
           <span className="block truncate text-[13px] font-bold text-[#1a1a2e]">
             {user?.username ?? "Account"}
           </span>
@@ -117,7 +126,7 @@ export default function AccountMenu() {
         </div>
 
         <ChevronsUpDown
-          className="hidden size-3.5 text-gray-400 sm:block"
+          className={`size-3.5 text-gray-400 ${compact ? "lg:hidden" : ""}`}
           aria-hidden="true"
         />
       </button>

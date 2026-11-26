@@ -6,6 +6,11 @@ type RoomAcknowledgement =
   | { ok: true }
   | { ok: false; message: string };
 
+type TaskEvent = {
+  id: string;
+  teamId: string;
+};
+
 type ServerToClientEvents = {
   "message:created": (message: Message) => void;
   "conversation:created": (conversation: Conversation) => void;
@@ -18,6 +23,10 @@ type ServerToClientEvents = {
     userId: string;
     status: "online" | "offline";
   }) => void;
+  "task:created": (task: TaskEvent) => void;
+  "task:updated": (task: TaskEvent) => void;
+  "task:deleted": (task: TaskEvent) => void;
+  "team:deleted": (data: { teamId: string }) => void;
 };
 
 type ClientToServerEvents = {

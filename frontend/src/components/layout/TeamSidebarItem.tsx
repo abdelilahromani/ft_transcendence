@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpen,
   CheckSquare,
@@ -13,17 +13,21 @@ import { useCreateTeamConversation } from "../../hooks/useConversations";
 type Props = {
   team: Team;
   expanded: boolean;
+  onNavigate?: () => void;
 };
 
-export default function TeamSidebarItem({ team, expanded }: Props) {
+export default function TeamSidebarItem({ team, expanded, onNavigate }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const createTeamConversation = useCreateTeamConversation();
   const basePath = `/app/teams/${team.id}`;
+  const teamChatActive = location.pathname === `${basePath}/chat`;
   const color = getTeamColor(team.id);
 
   function handleClick() {
     if (!expanded) {
       navigate(basePath);
+      onNavigate?.();
     }
   }
 
@@ -33,8 +37,9 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
         teamId: team.id,
       },
       {
-        onSuccess: (conversation) => {
-          navigate(`/app/messages/${conversation.id}`);
+        onSuccess: () => {
+          navigate(`${basePath}/chat`);
+          onNavigate?.();
         },
       },
     );
@@ -82,8 +87,16 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
             type="button"
             onClick={handleTeamChatClick}
             disabled={createTeamConversation.isPending}
-            className="relative flex h-9 w-full items-center gap-3 rounded-lg pr-3 pl-11 text-sm text-[#55556e] transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-current={teamChatActive ? "page" : undefined}
+            className={`relative flex h-9 w-full items-center gap-3 rounded-lg pr-3 pl-11 text-sm transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${
+              teamChatActive
+                ? "bg-gray-100 font-bold text-[#19192f]"
+                : "text-[#55556e]"
+            }`}
           >
+            {teamChatActive && (
+              <span className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#ff6836]" />
+            )}
             <MessagesSquare
               size={15}
               strokeWidth={1.8}

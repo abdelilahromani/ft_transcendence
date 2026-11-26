@@ -1,7 +1,10 @@
+import { useLayoutEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import type { Conversation } from "../../types/conversation";
 import { useMessageHistory } from "../../hooks/useMessages";
-import { useRealtime } from "../../realtime/RealtimeProvider";
+import { useRealtime } from "../../realtime/useRealtime";
 import { getFriends } from "../../utils/friendsApi";
 import MessageList from "./MessageList";
 import MessageComposer from "./MessageComposer";
@@ -9,6 +12,8 @@ import MessageComposer from "./MessageComposer";
 type ConversationPanelProps = {
   conversation: Conversation;
   currentUserId: string;
+  backTo: string;
+  backLabel: string;
 };
 
 function getConversationTitle(
@@ -37,6 +42,8 @@ function getConversationTitle(
 export default function ConversationPanel({
   conversation,
   currentUserId,
+  backTo,
+  backLabel,
 }: ConversationPanelProps) {
   const {
     data,
@@ -47,9 +54,45 @@ export default function ConversationPanel({
     fetchNextPage,
   } = useMessageHistory(conversation.id);
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
+  const previousConversationRef = useRef<string | null>(null);
+  const olderPageRef = useRef<{
+    height: number;
+    top: number;
+  } | null>(null);
+
   const messages = [...(data?.pages ?? [])]
     .reverse()
     .flatMap((page) => page.messages);
+  const pageCount = data?.pages.length ?? 0;
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+
+    if (!element || isPending || isError) {
+      return;
+    }
+
+    if (previousConversationRef.current !== conversation.id) {
+      previousConversationRef.current = conversation.id;
+      olderPageRef.current = null;
+      nearBottomRef.current = true;
+      element.scrollTop = element.scrollHeight;
+      return;
+    }
+
+    if (olderPageRef.current) {
+      const { height, top } = olderPageRef.current;
+      element.scrollTop = top + element.scrollHeight - height;
+      olderPageRef.current = null;
+      return;
+    }
+
+    if (nearBottomRef.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [conversation.id, isPending, isError, messages.length, pageCount]);
 
   const title = getConversationTitle(
     conversation,
@@ -90,9 +133,17 @@ export default function ConversationPanel({
     otherUserId !== undefined && isOnline(otherUserId);
 
   return (
-    <section className="flex h-screen min-w-0 flex-col bg-white">
-      <header className="border-b border-gray-200 px-6 py-4">
+    <section className="flex h-full min-w-0 flex-col bg-white">
+      <header className="border-b border-gray-200 px-3 py-4 sm:px-6">
         <div className="flex items-center gap-3">
+          <Link
+            to={backTo}
+            aria-label={backLabel}
+            className="shrink-0 rounded-md p-1 text-gray-600 hover:bg-gray-100 lg:hidden"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </Link>
+
           {conversation.type === "TEAM" && (
             <span
               className="text-xl text-gray-500"
@@ -111,6 +162,13 @@ export default function ConversationPanel({
               {conversation.type === "TEAM"
                 ? "Team channel"
                 : "Direct message"}
+            </p>
+            <p role="status" className="mt-1 text-xs text-gray-500">
+              {connectionStatus === "connected"
+                ? "Live updates connected"
+                : connectionStatus === "connecting"
+                  ? "Connecting to live updates..."
+                  : "Live updates paused; chat will refresh on reconnect"}
             </p>
             {showPresence && (
               <p
@@ -132,7 +190,18 @@ export default function ConversationPanel({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
+      <div
+        ref={scrollRef}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          nearBottomRef.current =
+            element.scrollHeight -
+              element.scrollTop -
+              element.clientHeight <
+            80;
+        }}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-5 sm:px-6"
+      >
         {isPending && (
           <p
             role="status"
@@ -158,13 +227,26 @@ export default function ConversationPanel({
             hasOlderMessages={Boolean(hasNextPage)}
             isLoadingOlder={isFetchingNextPage}
             onLoadOlder={() => {
-              void fetchNextPage();
+              const element = scrollRef.current;
+
+              if (element) {
+                olderPageRef.current = {
+                  height: element.scrollHeight,
+                  top: element.scrollTop,
+                };
+              }
+
+              void fetchNextPage().then((result) => {
+                if (result.isError) {
+                  olderPageRef.current = null;
+                }
+              });
             }}
           />
         )}
       </div>
 
-      <footer className="border-t border-gray-200 px-6 py-4">
+      <footer className="border-t border-gray-200 px-3 py-4 sm:px-6">
         <MessageComposer
           conversationId={conversation.id}
           recipientName={title}
