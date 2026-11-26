@@ -2,7 +2,7 @@ import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import AppLayout from "./layouts/AppLayout";
 import Dashboard from "./pages/app/Dashboard";
-import Tasks from "./pages/app/Tasks";
+import MyTasks from "./pages/app/MyTasks";
 import Developer from "./pages/app/Developer";
 import Teams from "./pages/app/Teams";
 import TeamOverview from "./pages/app/team/Overview";
@@ -34,7 +34,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="tasks" element={<Tasks />} />
+          <Route path="tasks" element={<MyTasks />} />
           <Route path="profile" element={<Profile />} />
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
