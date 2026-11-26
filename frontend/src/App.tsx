@@ -18,6 +18,7 @@ import CheckEmail from "./pages/CheckEmail";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import Invitations from "./pages/app/Invitations";
 
 export default function App() {
   return (
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
+          <Route path="invitations" element={<Invitations />} />
           <Route path="developer" element={<Developer />} />
 
           <Route path="messages">
