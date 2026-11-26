@@ -128,7 +128,6 @@ export default function Teams() {
           submitLabel="Create team"
           pendingLabel="Creating..."
           isSubmitting={createTeam.isPending}
-          error={createTeam.error instanceof Error ? createTeam.error.message : undefined}
           onClose={closeCreateModal}
           onSubmit={handleCreateTeam}
         />

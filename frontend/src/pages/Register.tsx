@@ -4,6 +4,13 @@ import { registerUser } from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
+import {
+  getApiFieldErrors,
+  getApiFormError,
+} from "../utils/apiClient";
+
+type RegisterField = "username" | "email" | "password";
+type RegisterFieldErrors = Partial<Record<RegisterField, string>>;
 
 export default function Register() {
   const navigate = useNavigate();
@@ -12,14 +19,21 @@ export default function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [loading, setLoading] = useState(false);
 
-    async function handleSubmit(
+  function clearFieldError(field: RegisterField) {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    setError("");
+  }
+
+  async function handleSubmit(
     event: React.SubmitEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
     setError("");
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -28,12 +42,16 @@ export default function Register() {
       navigate("/check-email", {
         state: { email },
       });
-    } catch (error) {
-      if (error instanceof Error) {
-        setError(error.message);
-      } else {
-        setError("Registration failed");
-      }
+    } catch (requestError) {
+      const backendFieldErrors = getApiFieldErrors(requestError);
+      setFieldErrors({
+        username: backendFieldErrors.username,
+        email: backendFieldErrors.email,
+        password: backendFieldErrors.password,
+      });
+      setError(
+        getApiFormError(requestError, "Registration failed") ?? "",
+      );
     } finally {
       setLoading(false);
     }
@@ -48,7 +66,11 @@ export default function Register() {
           id="username"
           label="Username"
           value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          error={fieldErrors.username}
+          onChange={(event) => {
+            setUsername(event.target.value);
+            clearFieldError("username");
+          }}
           autoComplete="username"
           minLength={3}
           maxLength={30}
@@ -60,7 +82,11 @@ export default function Register() {
           label="Email"
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          error={fieldErrors.email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearFieldError("email");
+          }}
           autoComplete="email"
           required
         />
@@ -70,7 +96,11 @@ export default function Register() {
           label="Password"
           type="password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          error={fieldErrors.password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            clearFieldError("password");
+          }}
           autoComplete="new-password"
           minLength={8}
           required

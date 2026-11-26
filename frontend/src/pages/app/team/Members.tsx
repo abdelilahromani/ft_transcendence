@@ -21,6 +21,10 @@ import type {
   TeamRole,
 } from "../../../types/team";
 import type { SendTeamInvitationInput } from "../../../types/teamInvitation";
+import {
+  getApiErrorMessage,
+  getApiFieldError,
+} from "../../../utils/apiClient";
 
 export default function TeamMembers() {
   const { teamId = "" } = useParams();
@@ -156,14 +160,6 @@ export default function TeamMembers() {
           Team members
         </h2>
 
-        {updateRole.isError && (
-          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {updateRole.error instanceof Error
-              ? updateRole.error.message
-              : "Could not update this member's role."}
-          </p>
-        )}
-
         {members.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white py-14 text-center">
             <UsersRound className="mx-auto text-gray-400" size={28} />
@@ -183,6 +179,16 @@ export default function TeamMembers() {
                 }
                 isRemoving={
                   removeMember.isPending && memberToRemove?.userId === member.userId
+                }
+                roleError={
+                  updateRole.isError &&
+                  updateRole.variables?.userId === member.userId
+                    ? getApiFieldError(updateRole.error, "role") ??
+                      getApiErrorMessage(
+                        updateRole.error,
+                        "Could not update this member's role.",
+                      )
+                    : undefined
                 }
                 onRoleChange={(role) => void handleRoleChange(member, role)}
                 onRemove={() => openRemoveModal(member)}
@@ -208,11 +214,6 @@ export default function TeamMembers() {
         <InviteMemberModal
           excludedUserIds={unavailableUserIds}
           isSubmitting={sendInvitation.isPending}
-          error={
-            sendInvitation.error instanceof Error
-              ? sendInvitation.error.message
-              : undefined
-          }
           onClose={closeInviteModal}
           onSubmit={handleSendInvitation}
         />

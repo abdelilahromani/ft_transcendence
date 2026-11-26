@@ -3,18 +3,127 @@ const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 type ApiErrorBody = {
   message?: string;
   errors?: unknown;
+  details?: unknown;
 };
+
+export type ApiFieldErrors = Record<string, string[]>;
 
 export class ApiError extends Error {
   status: number;
   errors?: unknown;
+  details?: unknown;
+  fieldErrors: ApiFieldErrors;
+  formErrors: string[];
 
   constructor(status: number, body: ApiErrorBody) {
     super(body.message ?? "Something went wrong");
     this.name = "ApiError";
     this.status = status;
     this.errors = body.errors;
+    this.details = body.details;
+    this.fieldErrors = collectFieldErrors(body);
+    this.formErrors = collectFormErrors(body);
   }
+}
+
+export function getApiFieldErrors(error: unknown) {
+  if (!(error instanceof ApiError)) {
+    return {} as Record<string, string>;
+  }
+
+  return Object.fromEntries(
+    Object.entries(error.fieldErrors).map(([field, messages]) => [
+      field,
+      messages.join(" "),
+    ]),
+  );
+}
+
+export function getApiFieldError(error: unknown, field: string) {
+  return getApiFieldErrors(error)[field];
+}
+
+export function getApiErrorMessage(
+  error: unknown,
+  fallback = "Something went wrong",
+) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+export function getApiFormError(
+  error: unknown,
+  fallback = "Something went wrong",
+) {
+  if (error instanceof ApiError) {
+    if (error.formErrors.length > 0) {
+      return error.formErrors.join(" ");
+    }
+
+    if (Object.keys(error.fieldErrors).length > 0) {
+      return undefined;
+    }
+  }
+
+  return getApiErrorMessage(error, fallback);
+}
+
+function collectFieldErrors(body: ApiErrorBody) {
+  return [body.errors, body.details].reduce<ApiFieldErrors>(
+    (fieldErrors, source) => ({
+      ...fieldErrors,
+      ...extractFieldErrors(source),
+    }),
+    {},
+  );
+}
+
+function collectFormErrors(body: ApiErrorBody) {
+  return [body.errors, body.details].flatMap((source) => {
+    const record = asRecord(source);
+    return record ? stringArray(record.formErrors) : [];
+  });
+}
+
+function extractFieldErrors(source: unknown) {
+  const record = asRecord(source);
+
+  if (!record) {
+    return {};
+  }
+
+  const nestedFieldErrors = asRecord(record.fieldErrors);
+  return normalizeFieldErrors(nestedFieldErrors ?? record);
+}
+
+function normalizeFieldErrors(record: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(record).flatMap(([field, messages]) => {
+      if (field === "fieldErrors" || field === "formErrors") {
+        return [];
+      }
+
+      const normalizedMessages = stringArray(messages);
+      return normalizedMessages.length > 0 ? [[field, normalizedMessages]] : [];
+    }),
+  );
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+
+  return value as Record<string, unknown>;
+}
+
+function stringArray(value: unknown) {
+  if (typeof value === "string") {
+    return [value];
+  }
+
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}) {

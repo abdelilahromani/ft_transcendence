@@ -7,6 +7,10 @@ import {
 } from "react";
 import { Search, UserRound, X } from "lucide-react";
 import { usePlatformUsers } from "../../hooks/usePlatformUsers";
+import {
+  getApiErrorMessage,
+  getApiFieldError,
+} from "../../utils/apiClient";
 import type { PublicUser } from "../../utils/usersApi";
 
 type Props = {
@@ -14,6 +18,7 @@ type Props = {
   onChange: (user: PublicUser | null) => void;
   excludedUserIds?: readonly string[];
   disabled?: boolean;
+  error?: string;
 };
 
 export default function PlatformUserSelector({
@@ -21,6 +26,7 @@ export default function PlatformUserSelector({
   onChange,
   excludedUserIds = [],
   disabled = false,
+  error,
 }: Props) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -29,7 +35,12 @@ export default function PlatformUserSelector({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const listboxId = `${inputId}-options`;
+  const errorId = `${inputId}-error`;
   const usersQuery = usePlatformUsers(debouncedSearch, isOpen);
+  const searchError = isOpen
+    ? getApiFieldError(usersQuery.error, "search")
+    : undefined;
+  const inputError = error || searchError;
   const excludedIds = useMemo(
     () => new Set(excludedUserIds),
     [excludedUserIds],
@@ -98,6 +109,8 @@ export default function PlatformUserSelector({
           aria-expanded={isOpen}
           aria-controls={listboxId}
           aria-autocomplete="list"
+          aria-invalid={Boolean(inputError)}
+          aria-describedby={inputError ? errorId : undefined}
           aria-activedescendant={
             isOpen && activeUser
               ? `${listboxId}-${activeUser.id}`
@@ -106,6 +119,7 @@ export default function PlatformUserSelector({
           type="text"
           value={value ? value.username : search}
           disabled={disabled}
+          maxLength={50}
           autoComplete="off"
           placeholder="Search by username"
           onFocus={() => setIsOpen(true)}
@@ -142,14 +156,16 @@ export default function PlatformUserSelector({
             }
           }}
           onChange={(event) => {
-            if (value) {
-              onChange(null);
-            }
+            onChange(null);
             setSearch(event.target.value);
             setIsOpen(true);
             setActiveIndex(-1);
           }}
-          className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm text-[#19192f] outline-none focus:border-[#ff6836] focus:ring-2 focus:ring-[#ff6836]/15 disabled:cursor-not-allowed disabled:bg-gray-50"
+          className={`w-full rounded-lg border bg-white py-2.5 pl-10 pr-10 text-sm text-[#19192f] outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-50 ${
+            inputError
+              ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
+              : "border-gray-300 focus:border-[#ff6836] focus:ring-[#ff6836]/15"
+          }`}
         />
 
         {value && !disabled && (
@@ -164,6 +180,12 @@ export default function PlatformUserSelector({
         )}
       </div>
 
+      {inputError && (
+        <p id={errorId} role="alert" className="mt-2 text-sm text-red-600">
+          {inputError}
+        </p>
+      )}
+
       {isOpen && !disabled && (
         <div
           id={listboxId}
@@ -174,10 +196,13 @@ export default function PlatformUserSelector({
             <p role="status" className="px-3 py-4 text-sm text-[#55556e]">
               Loading users...
             </p>
-          ) : usersQuery.isError ? (
+          ) : usersQuery.isError && !searchError ? (
             <div className="px-3 py-4">
               <p role="alert" className="text-sm text-red-700">
-                Could not load platform users.
+                {getApiErrorMessage(
+                  usersQuery.error,
+                  "Could not load platform users.",
+                )}
               </p>
               <button
                 type="button"
@@ -187,6 +212,10 @@ export default function PlatformUserSelector({
                 Try again
               </button>
             </div>
+          ) : searchError ? (
+            <p className="px-3 py-4 text-sm text-[#55556e]">
+              Update the search above to continue.
+            </p>
           ) : availableUsers.length === 0 ? (
             <p className="px-3 py-4 text-sm text-[#55556e]">
               No available users found.

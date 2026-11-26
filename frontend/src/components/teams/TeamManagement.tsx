@@ -9,6 +9,11 @@ import {
 } from "../../hooks/useTeams";
 import type { TeamRole } from "../../types/team";
 import {
+  getApiErrorMessage,
+  getApiFieldError,
+  getApiFormError,
+} from "../../utils/apiClient";
+import {
   getTeamColor,
   getTeamInitials,
 } from "../../utils/teamDisplay";
@@ -37,6 +42,10 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
   );
   const newOwner = ownershipCandidates.find(
     (member) => member.userId === newOwnerId,
+  );
+  const ownershipError = getApiFieldError(
+    transferOwnership.error,
+    "userId",
   );
   const ownershipOptions: TeamSelectOption<string>[] =
     ownershipCandidates.map((member) => ({
@@ -93,7 +102,11 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
           ? leaveTeam.error
           : deleteTeam.error;
 
-    return error instanceof Error ? error.message : undefined;
+    if (!error) {
+      return undefined;
+    }
+
+    return getApiFormError(error, "Could not complete this team action.");
   }
 
   async function confirmAction() {
@@ -115,7 +128,13 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
         await deleteTeam.mutateAsync();
         navigate("/app/teams");
       }
-    } catch {
+    } catch (requestError) {
+      if (
+        activeAction === "transfer" &&
+        getApiFieldError(requestError, "userId")
+      ) {
+        setActiveAction(null);
+      }
       return;
     }
   }
@@ -155,8 +174,12 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
               }
               ariaLabel="Select a new team owner"
               disabled={membersQuery.isPending || ownershipCandidates.length === 0}
+              error={ownershipError}
               className="min-w-0"
-              onChange={setNewOwnerId}
+              onChange={(userId) => {
+                transferOwnership.reset();
+                setNewOwnerId(userId);
+              }}
             />
             <button
               type="button"
@@ -169,9 +192,21 @@ export default function TeamManagement({ teamId, teamName, role }: Props) {
           </div>
 
           {membersQuery.isError && (
-            <p className="mt-3 text-sm text-red-600">
-              Could not load members for ownership transfer.
-            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-red-600">
+              <p role="alert">
+                {getApiErrorMessage(
+                  membersQuery.error,
+                  "Could not load members for ownership transfer.",
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => void membersQuery.refetch()}
+                className="cursor-pointer font-bold underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </div>
           )}
           {!membersQuery.isPending &&
             !membersQuery.isError &&
