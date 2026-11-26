@@ -1,14 +1,22 @@
 import type { TeamRole } from "../types/team";
 
 const teamColors = ["#ff6836", "#55556e", "#2563eb", "#15847b", "#9333ea"];
+const avatarColors = [
+  "#a94350",
+  "#2f7895",
+  "#7857ad",
+  "#2f7d4b",
+  "#9a6500",
+  "#2563eb",
+  "#9333ea",
+];
 
 export function getTeamColor(teamId: string) {
-  const value = [...teamId].reduce(
-    (total, char) => total + char.charCodeAt(0),
-    0,
-  );
+  return teamColors[getStablePaletteIndex(teamId, teamColors.length)];
+}
 
-  return teamColors[value % teamColors.length];
+export function getAvatarColor(value: string) {
+  return avatarColors[getStablePaletteIndex(value, avatarColors.length)];
 }
 
 export function getTeamInitials(name: string) {
@@ -39,4 +47,14 @@ export function formatTeamDate(value: string) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
+}
+
+function getStablePaletteIndex(value: string, paletteLength: number) {
+  let hash = 0;
+
+  for (const character of value) {
+    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  }
+
+  return hash % paletteLength;
 }

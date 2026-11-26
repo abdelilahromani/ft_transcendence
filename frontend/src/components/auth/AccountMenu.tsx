@@ -45,7 +45,7 @@ export default function AccountMenu() {
   }
 
   return (
-    <div className="relative mt-auto border-t border-gray-200 px-2.5 py-2">
+    <div className="relative mt-auto border-t border-gray-200 px-1.5 py-2 sm:px-2.5">
       {menuOpen && (
         <>
           <button
@@ -58,8 +58,20 @@ export default function AccountMenu() {
           <div
             role="menu"
             aria-label="Account"
-            className="absolute bottom-full left-2 right-2 z-30 mb-1 rounded-lg border border-gray-200 bg-white p-1 shadow-xl"
+            className="fixed bottom-14 left-2 z-30 w-52 rounded-lg border border-gray-200 bg-white p-1 shadow-xl sm:absolute sm:bottom-full sm:left-2 sm:right-2 sm:mb-1 sm:w-auto"
           >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                navigate("/app/profile");
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[#1a1a2e] hover:bg-gray-100"
+            >
+              <UserRound className="size-4" aria-hidden="true" />
+              Your profile
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -81,7 +93,7 @@ export default function AccountMenu() {
         onClick={() => setMenuOpen((open) => !open)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-gray-100"
+        className="flex w-full items-center justify-center gap-2.5 rounded-md p-1.5 text-left hover:bg-gray-100 sm:justify-start"
       >
         <div className="flex size-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
           {user?.avatarUrl ? (
@@ -95,7 +107,7 @@ export default function AccountMenu() {
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
+        <div className="hidden min-w-0 flex-1 sm:block">
           <span className="block truncate text-[13px] font-bold text-[#1a1a2e]">
             {user?.username ?? "Account"}
           </span>
@@ -105,7 +117,7 @@ export default function AccountMenu() {
         </div>
 
         <ChevronsUpDown
-          className="size-3.5 text-gray-400"
+          className="hidden size-3.5 text-gray-400 sm:block"
           aria-hidden="true"
         />
       </button>

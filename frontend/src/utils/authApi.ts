@@ -1,3 +1,5 @@
+import { broadcastLogout } from "./authEvents";
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -8,6 +10,11 @@ export type RegisterInput = {
   email: string;
   password: string;
 };
+
+export type UpdatedProfile = Pick<
+  AuthUser,
+  "id" | "username" | "email" | "avatarUrl"
+>;
 
 export type AuthUser = {
   id: string;
@@ -104,11 +111,12 @@ export async function logoutUser(): Promise<void> {
   if (!response.ok) {
     throw new Error("Failed to logout");
   }
+  broadcastLogout();
 }
 
 export async function updateProfile(
   data: UpdateProfileInput
-) {
+): Promise<UpdatedProfile> {
   const response = await fetch("/api/users/me", {
     method: "PATCH",
     credentials: "include",
@@ -126,5 +134,31 @@ export async function updateProfile(
         : "Update profile failed"
     );
   }
-  return (await response.json()) as AuthUser;
+  return (await response.json()) as UpdatedProfile;
+}
+
+export async function uploadAvatar(
+  file: File
+): Promise<UpdatedProfile> {
+  const formData = new FormData();
+
+  formData.append("avatar", file);
+
+  const response = await fetch("/api/users/me/avatar", {
+    method: "POST",
+    credentials: "include",
+    body: formData
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null);
+
+    throw new Error(
+      typeof errorData?.message === "string"
+        ? errorData.message
+        : "Avatar upload failed"
+    );
+  }
+
+  return (await response.json()) as UpdatedProfile;
 }

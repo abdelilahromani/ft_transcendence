@@ -76,6 +76,14 @@ export default function Login() {
           autoComplete="current-password"
           required
         />
+        <div className="text-right">
+        <Link
+          to="/forgot-password"
+          className="text-[13px] font-medium text-[#E85A2A] hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </div>
 
         {error && (
           <p role="alert" className="text-[13px] text-red-600">

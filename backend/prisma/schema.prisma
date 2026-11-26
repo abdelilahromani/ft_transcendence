@@ -38,6 +38,12 @@ enum TeamRole {
   MEMBER
 }
 
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  REFUSED
+}
+
 model User {
   id            String     @id @default(uuid()) @db.Uuid
   username      String     @unique
@@ -48,6 +54,10 @@ model User {
   globalRole    GlobalRole @default(USER) @map("global_role")
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  emailVerifiedAt          DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  emailVerificationRequired Boolean   @default(false) @map("email_verification_required")
+  emailVerificationToken EmailVerificationToken?
+  passwordResetToken PasswordResetToken?
 
   //friendship
   sentFriends     Friendship[] @relation("RequestedBy")
@@ -59,6 +69,10 @@ model User {
   // Teams this user belongs to, including their role in each team
   memberships   TeamMember[]
 
+  // Team invitations sent and received by this user
+  sentTeamInvitations     TeamInvitation[] @relation("SentTeamInvitations")
+  receivedTeamInvitations TeamInvitation[] @relation("ReceivedTeamInvitations")
+
   // Tasks assigned to or originally created by this user
   assignedTasks Task[] @relation("TaskAssignee")
   createdTasks  Task[] @relation("TaskCreator")
@@ -68,6 +82,28 @@ model User {
   messages      Message[]
 
   @@map("users")
+}
+
+model EmailVerificationToken {
+  tokenHash String   @id @map("token_hash") @db.VarChar(64)
+  userId    String   @unique @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  tokenHash String   @id @map("token_hash") @db.VarChar(64)
+  userId    String   @unique @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
 }
 
 model Friendship {
@@ -101,6 +137,9 @@ model Team {
   // Members of this team and their team roles
   members TeamMember[]
 
+  // Invitations to join this team
+  invitations TeamInvitation[]
+
   // Tasks that belong to this team
   tasks Task[]
   conversation Conversation?
@@ -126,6 +165,27 @@ model TeamMember {
   // Helps find all teams a user belongs to
   @@index([userId])
   @@map("team_members")
+}
+
+model TeamInvitation {
+  id          String               @id @default(uuid()) @db.Uuid
+  status      TeamInvitationStatus @default(PENDING)
+  teamId      String               @map("team_id") @db.Uuid
+  inviterId   String               @map("inviter_id") @db.Uuid
+  inviteeId   String               @map("invitee_id") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  respondedAt DateTime?            @map("responded_at") @db.Timestamptz(6)
+
+  team    Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviter User @relation("SentTeamInvitations", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee User @relation("ReceivedTeamInvitations", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  // Keep one invitation record per user and team. Resending can reuse that record.
+  @@unique([teamId, inviteeId])
+  @@index([inviteeId, status])
+  @@index([teamId, status])
+  @@map("team_invitations")
 }
 
 model Task {

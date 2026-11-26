@@ -1,98 +1,244 @@
-# Docker and Nginx
+# Docker and Nginx in TeamRoom
 
-## Images, containers, and Compose
+This chapter explains the current container and Nginx implementation in TeamRoom. It focuses on how one browser-facing server delivers the React application, forwards API and avatar requests, upgrades Socket.IO connections, and provides local HTTPS.
 
-An **image** is a packaged filesystem and startup command. A **container** is a running instance of an image. Docker Compose describes several related containers, networks them by service name, and manages volumes.
+The repository files are the source of truth:
 
-TeamRoom defines three services in [`docker-compose.yml`](../docker-compose.yml):
+- [`docker-compose.yml`](../docker-compose.yml) defines the running services, ports, private network, and persistent volumes.
+- [`frontend/Dockerfile`](../frontend/Dockerfile) builds React and creates the Nginx image.
+- [`backend/Dockerfile`](../backend/Dockerfile) builds and starts Express and Socket.IO.
+- [`nginx/nginx.conf`](../nginx/nginx.conf) decides how each browser request is handled.
+- [`nginx/generate-certificate.sh`](../nginx/generate-certificate.sh) creates the local TLS certificate.
+- [`Makefile`](../Makefile) provides short commands for building and running the stack.
 
-| Service | Image/build | Internal role | Host port |
-|---|---|---|---|
-| `postgres` | `postgres:16-alpine` | Durable relational database | `5432` |
-| `backend` | [`backend/Dockerfile`](../backend/Dockerfile) | Node/Express/Socket.IO | `3000` |
-| `nginx` | [`frontend/Dockerfile`](../frontend/Dockerfile) | Static React + reverse proxy | `8080` → container `80` |
-
-Compose creates a private network. The backend connects to hostname `postgres`; Nginx connects to hostname `backend`. `localhost` inside a container means that same container, so service DNS names are required.
-
-## Complete topology
+## The complete architecture
 
 ```mermaid
 flowchart LR
-    Browser[Browser localhost:8080] --> N[Nginx container :80]
-    N -->|/ static assets| Files[React dist]
-    N -->|/api, /uploads, /health| B[Backend container :3000]
-    N -->|/socket.io + upgrade| B
-    B -->|postgres:5432| P[(PostgreSQL container)]
-    B --> AV[(avatar_data volume)]
-    P --> PV[(postgres_data volume)]
+    B[Browser]
+    H[Host ports]
+    N[Nginx container]
+    R[React files<br/>/usr/share/nginx/html]
+    E[Express and Socket.IO<br/>backend:3000]
+    P[(PostgreSQL<br/>postgres:5432)]
+    AV[(avatar_data)]
+    TV[(tls_data)]
+    PV[(postgres_data)]
 
-    Dev[Optional direct host access] -->|localhost:3000| B
-    Dev -->|localhost:5432| P
+    B -->|HTTP localhost:8080| H
+    H -->|container port 80| N
+    N -->|308 redirect| B
+    B -->|HTTPS and WSS localhost:8443| H
+    H -->|container port 443| N
+    N -->|/, /assets| R
+    N -->|/api, /uploads, /health| E
+    N -->|/socket.io| E
+    E --> P
+    E --> AV
+    N --> TV
+    P --> PV
 ```
 
-Port 5173 belongs to the Vite development server, not the Docker production-like path. Port 8080 is Nginx serving the built frontend and proxying backend traffic from one origin.
+Nginx is the only public application entry point in the integrated Docker setup. The browser does not need to know that React, Express, Socket.IO, and PostgreSQL are separate parts. It uses `https://localhost:8443` for all application traffic.
 
-## Image builds
+## Images, containers, and Compose
 
-### Backend image
+A **Docker image** is a packaged filesystem and startup definition. A **container** is a running instance of an image. Docker Compose creates the related containers together and places them on a private network.
 
-The backend Dockerfile:
+TeamRoom currently defines three services:
 
-1. starts from Node 22 Alpine;
-2. sets `/app` as working directory;
-3. copies package manifests and runs reproducible `npm ci`;
-4. copies source;
-5. generates Prisma Client using a dummy build-time URL;
-6. bundles the backend;
-7. exposes port 3000;
-8. starts with migrations, seed, then `node dist/server.js`.
+| Service | Purpose | Container port | Host access |
+|---|---|---:|---|
+| `postgres` | Stores relational data | `5432` | `localhost:5432` |
+| `backend` | Runs Express and Socket.IO | `3000` | Private to Compose |
+| `nginx` | Serves React, terminates TLS, and proxies backend traffic | `80`, `443` | `localhost:8080`, `localhost:8443` |
 
-Generation needs schema metadata but not a live database, hence the dummy URL. Runtime migrations use the Compose-provided real `DATABASE_URL`.
+Compose gives services DNS names matching their service names. Nginx reaches the backend with `http://backend:3000`, and the backend reaches PostgreSQL through `postgres:5432`. Inside a container, `localhost` means that same container, so it cannot be used to address another service.
 
-### Frontend/Nginx image
+The backend uses `expose: 3000` instead of a host `ports` mapping. This makes port 3000 available to Nginx on the Compose network without exposing it directly to the browser. Browser traffic therefore passes through the HTTPS entry point.
 
-The frontend Dockerfile is multi-stage:
+## How the frontend becomes files served by Nginx
 
-1. Node installs dependencies and runs the Vite production build.
-2. A clean Nginx image copies `dist/` to `/usr/share/nginx/html`.
-3. It copies [`nginx/nginx.conf`](../nginx/nginx.conf).
+[`frontend/Dockerfile`](../frontend/Dockerfile) uses two build stages.
 
-The final image does not need Node to serve the UI, reducing runtime size and surface area.
+### Stage 1: build React
 
-## Nginx reverse proxy
+```dockerfile
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ .
+RUN npm run build
+```
 
-A reverse proxy accepts the public connection and forwards selected paths to an internal service. It gives the browser one origin for frontend, REST, avatars, and Socket.IO.
+This stage installs the exact versions from `package-lock.json` and runs the Vite production build. Vite converts the TypeScript, React components, CSS, and imported assets into browser-ready HTML, JavaScript, and CSS under `/app/dist`.
 
-### Server and static root
+### Stage 2: serve the result
+
+```dockerfile
+FROM nginx:1.27-alpine
+RUN apk add --no-cache openssl
+COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx/generate-certificate.sh /docker-entrypoint.d/10-generate-teamroom-cert.sh
+COPY --from=build /app/dist /usr/share/nginx/html
+```
+
+The final image contains Nginx and the compiled files. It does not need Node.js to serve React. The important copy is:
+
+```text
+/app/dist  ->  /usr/share/nginx/html
+```
+
+Nginx uses `/usr/share/nginx/html` as its document root. A request such as `/assets/index-abc.js` maps to a real file there. A request for `/` returns `index.html`.
+
+## How Nginx chooses what serves a request
+
+The second `server` block in [`nginx/nginx.conf`](../nginx/nginx.conf) contains several `location` rules. Nginx selects the best matching rule for the request path.
+
+| Browser path | Nginx action | Final handler |
+|---|---|---|
+| `/` or `/assets/...` | Read a built file | Nginx filesystem serving |
+| `/app`, `/teams/123` | Fall back to `index.html` | React Router in the browser |
+| `/api/...` | Reverse proxy | Express routes |
+| `/uploads/...` | Reverse proxy | Express static upload serving |
+| `/socket.io/...` | Proxy and allow protocol upgrade | Socket.IO server |
+| `/health` | Reverse proxy exact path | Express health handler |
+
+This separation prevents an API request or avatar request from accidentally receiving the React `index.html` page.
+
+## HTTP-to-HTTPS redirect
+
+The first server block accepts unencrypted HTTP inside the Nginx container:
 
 ```nginx
-listen 80;
-root /usr/share/nginx/html;
-index index.html;
+server {
+    listen 80;
+    server_name _;
+    return 308 https://$host:8443$request_uri;
+}
+```
+
+- `listen 80` accepts traffic mapped from host port 8080.
+- `server_name _` acts as a catch-all for local host names.
+- `return 308` sends a permanent redirect response.
+- `$host` keeps the requested host, normally `localhost`.
+- `$request_uri` keeps the path and query string.
+- `:8443` selects the host port mapped to Nginx's TLS port.
+
+For example:
+
+```text
+http://localhost:8080/api/auth/me
+        |
+        | 308 Location header
+        v
+https://localhost:8443/api/auth/me
+```
+
+Status `308` is useful because clients should preserve the original HTTP method and request body when following it. This matters more for `POST`, `PATCH`, and `DELETE` requests than for an ordinary page load.
+
+## The HTTPS server
+
+```nginx
+listen 443 ssl;
+ssl_certificate /etc/nginx/tls/teamroom.crt;
+ssl_certificate_key /etc/nginx/tls/teamroom.key;
+ssl_protocols TLSv1.2 TLSv1.3;
+```
+
+Nginx listens on container port 443, which Compose publishes as host port 8443. It uses the certificate and private key from the `tls_data` volume. Only TLS 1.2 and 1.3 are enabled.
+
+Nginx performs **TLS termination**: the encrypted browser connection ends at Nginx. Nginx then communicates with the backend over the private Compose network. The project therefore has HTTPS/WSS at its public edge while keeping the internal architecture simple.
+
+```nginx
 client_max_body_size 3m;
 ```
 
-Nginx accepts HTTP in the container, serves the built React files, and rejects requests larger than 3 MiB before they reach Express. Multer's file limit is lower (2 MiB), leaving room for multipart overhead.
+This limits the complete incoming request to 3 MiB. Avatar upload middleware applies its own lower file limit, while the Nginx allowance leaves space for multipart form metadata. A request above the Nginx limit is rejected before Express handles it.
 
-### API and avatars
-
-`location /api/` and `location /uploads/` use:
+## Serving React and supporting React Router
 
 ```nginx
-proxy_pass http://backend:3000;
-proxy_set_header Host $host;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $scheme;
+root /usr/share/nginx/html;
+index index.html;
+
+location / {
+    try_files $uri $uri/ /index.html;
+}
 ```
 
-`proxy_pass` uses Compose DNS. `Host` preserves the requested host. `X-Real-IP` records the immediate client address seen by Nginx. `X-Forwarded-For` appends the address to a proxy chain. `X-Forwarded-Proto` preserves whether the public request was HTTP/HTTPS.
+`root` tells Nginx where the built frontend lives. `index index.html` selects the default file for `/`.
 
-Express must explicitly trust a known proxy before treating forwarded values as authoritative. The current app has no `trust proxy` configuration.
+`try_files` checks three possibilities in order:
 
-The uploads block is required because avatar URLs stored in PostgreSQL are `/uploads/avatars/...`. Without it, Nginx's React fallback could return `index.html` instead of the image.
+1. `$uri`: a file matching the request, such as `/assets/app.js`.
+2. `$uri/`: a matching directory.
+3. `/index.html`: the single-page application fallback.
 
-### Socket.IO upgrade
+The fallback is necessary for client-side routing. If a user refreshes `/app/messages`, no physical `app/messages` file exists. Nginx returns `index.html`, React starts, and React Router interprets `/app/messages` in the browser.
+
+## Proxying the Express API
+
+```nginx
+location /api/ {
+    proxy_pass http://backend:3000;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+`proxy_pass` forwards the request to Express through Compose DNS. Because no trailing slash is added to `proxy_pass`, the complete path is preserved. `/api/teams` reaches Express as `/api/teams`.
+
+The forwarded headers preserve information that would otherwise appear to come only from Nginx:
+
+- `Host $host` preserves the host requested by the browser.
+- `X-Real-IP $remote_addr` records the client address seen by Nginx.
+- `X-Forwarded-For $proxy_add_x_forwarded_for` appends that address to the proxy chain.
+- `X-Forwarded-Proto $scheme` reports that the public request used HTTPS.
+
+Forwarded headers should only be trusted when they come from a known proxy. They do not replace authentication or authorization; JWT verification and permission checks still happen in the backend.
+
+```mermaid
+sequenceDiagram
+    participant Browser
+    participant Nginx
+    participant Express
+    participant Prisma
+    participant PostgreSQL
+
+    Browser->>Nginx: HTTPS GET /api/teams + cookie
+    Nginx->>Express: HTTP GET /api/teams + forwarded headers
+    Express->>Express: middleware, route, controller, service
+    Express->>Prisma: query permitted teams
+    Prisma->>PostgreSQL: SQL query
+    PostgreSQL-->>Prisma: rows
+    Prisma-->>Express: typed records
+    Express-->>Nginx: JSON response
+    Nginx-->>Browser: encrypted HTTPS response
+```
+
+## Serving uploaded avatars
+
+Avatar URLs are stored in the form `/uploads/avatars/<generated-name>.webp`. These are runtime files in the backend's `avatar_data` volume, not part of the Vite build.
+
+```nginx
+location /uploads/ {
+    proxy_pass http://backend:3000;
+    # forwarded headers...
+}
+```
+
+This rule sends avatar requests to Express, which serves the upload directory. Without it, the general React fallback could return `index.html` for an avatar URL. The browser would receive HTML instead of image data.
+
+The `avatar_data:/app/uploads` volume keeps uploaded files when the backend container is recreated.
+
+## Proxying Socket.IO and WebSocket traffic
+
+Socket.IO begins with an HTTP handshake and can upgrade the connection to WebSocket. The `/socket.io/` block supports both stages:
 
 ```nginx
 location /socket.io/ {
@@ -105,68 +251,161 @@ location /socket.io/ {
 }
 ```
 
-The handshake starts as HTTP. `Upgrade` and `Connection` allow switching to WebSocket. HTTP/1.1 is required for that upgrade behavior. Read/send timeouts allow an idle long-lived connection longer than ordinary short HTTP work. Socket.IO heartbeats also help keep it active.
+- `proxy_http_version 1.1` enables the HTTP upgrade mechanism.
+- `Upgrade $http_upgrade` forwards the browser's requested upgraded protocol.
+- `Connection "upgrade"` tells the upstream server that the connection may change protocols.
+- the timeouts allow a long-lived connection instead of treating it like a short API request.
 
-### Health route
+With HTTPS at the browser edge, WebSocket traffic uses **WSS**. The flow is:
 
-The exact-match `location = /health` proxies to Express's `{ status: "ok" }` endpoint. Exact matching prevents React fallback from returning a successful HTML page that only looks healthy.
+```mermaid
+sequenceDiagram
+    participant Client as Socket.IO client
+    participant Nginx
+    participant Server as Socket.IO server
 
-This health handler proves that Nginx can reach the Node process and Express can respond. It does not query PostgreSQL, so it is a liveness/basic-routing check, not a complete database readiness check.
+    Client->>Nginx: HTTPS /socket.io handshake + auth cookie
+    Nginx->>Server: HTTP handshake
+    Server-->>Nginx: session and supported upgrades
+    Nginx-->>Client: encrypted response
+    Client->>Nginx: WSS upgrade request
+    Nginx->>Server: WebSocket upgrade headers
+    Server-->>Client: persistent Socket.IO connection through Nginx
+```
 
-### React Router fallback
+Nginx transports the connection. The backend still authenticates the socket, checks room access, tracks presence, and emits events.
+
+## The health location
 
 ```nginx
-location / {
-    try_files $uri $uri/ /index.html;
+location = /health {
+    proxy_pass http://backend:3000;
 }
 ```
 
-A browser refresh at `/app/teams` asks Nginx for that path. There is no physical file, so Nginx returns `index.html`, allowing React Router to interpret the URL. Specific `/api`, `/uploads`, `/socket.io`, and `/health` locations must appear as more specific matches so they do not become frontend HTML.
+The `=` makes this an exact match. `/health` reaches the backend health route, while `/health/anything` does not automatically use this rule.
 
-## Startup with Make
+This endpoint proves that:
 
-The root [`Makefile`](../Makefile) makes `make` equivalent to `make up`:
+1. the browser or test client can reach Nginx over HTTPS;
+2. Nginx can resolve and contact `backend:3000`;
+3. Express is running and can answer.
 
-1. verify Docker, Compose, curl, `ss`, `.env`, and Compose syntax;
-2. detect host port conflicts;
-3. run `docker compose up -d --build --remove-orphans`;
-4. poll `http://localhost:8080/health` for up to 60 seconds;
-5. report the application URL.
+It is a basic liveness and routing signal. It does not query PostgreSQL, so it does not prove that every dependency or application feature is ready. The application can run without an external health monitor, but the exact location is useful for testing the proxy path and container state.
 
-Other targets start/stop, show logs/status, run backend tests, and execute the real Nginx stack test. `make reset` deletes database and avatar volumes and is intentionally destructive.
+## How the local certificate is generated
 
-`depends_on` controls startup order but does not guarantee PostgreSQL is ready to accept connections. There is no Compose database healthcheck. The backend immediately runs migrations, so a slow database startup can cause a first-start failure; adding a health condition or retry policy would make startup more robust.
+The Nginx image installs OpenSSL and copies [`nginx/generate-certificate.sh`](../nginx/generate-certificate.sh) into `/docker-entrypoint.d/` inside the image. The official Nginx entrypoint runs executable scripts in that container directory before starting Nginx.
 
-## Volumes and persistence
+The repository script remains in the `nginx/` folder. Its destination under `/docker-entrypoint.d/` exists only inside the built image.
 
-- `postgres_data` preserves database files across container recreation.
-- `avatar_data` preserves `/app/uploads` across backend recreation.
+The script:
 
-`docker compose down` keeps named volumes. `down --volumes` removes them. Source code is built into images rather than bind-mounted, so changes require rebuilds.
+1. creates `/etc/nginx/tls` if necessary;
+2. checks whether both certificate files already exist and are non-empty;
+3. creates a 2048-bit RSA private key and a self-signed SHA-256 certificate;
+4. gives the certificate a one-year lifetime;
+5. includes `localhost` and `127.0.0.1` as Subject Alternative Names;
+6. restricts the private key to mode `600` and makes the public certificate mode `644`.
 
-## Environment configuration
+The certificate is self-signed, so it encrypts traffic but is not trusted automatically by browsers. Seeing **Not secure** or a certificate warning during local development is expected until the certificate is manually trusted. A public deployment needs a certificate signed by a trusted certificate authority for its real domain.
 
-Compose reads [`backend/.env`](../backend/.env.example) for backend variables and overrides `DATABASE_URL` with the internal `postgres` hostname. The example documents `DATABASE_URL`, `JWT_SECRET`, and `PORT` without containing real secrets.
+The container can write these files without host `sudo`: the process has permissions inside its own container filesystem and volume. This does not grant root privileges on the 42 host machine.
 
-Environment variables separate deployment values from source. They are still visible to the process and container operators; production orchestration should use a secret-management mechanism.
+## Certificate persistence
 
-## HTTPS status
+Compose mounts:
 
-The current Nginx server listens only on HTTP and has no certificates. For production, either configure TLS in Nginx or place a trusted TLS-terminating proxy/load balancer in front. Secure cookies and encrypted WebSocket traffic depend on HTTPS/WSS at the browser-facing edge.
+```yaml
+tls_data:/etc/nginx/tls
+```
 
-## Development versus integrated mode
+The first container start generates the key and certificate. Later container recreations reuse the same named volume, so the script finds the files and does not replace them.
 
-| Mode | Frontend | Backend | Public URL |
-|---|---|---|---|
-| Vite development | Vite dev server, hot reload | `tsx watch` separately | normally `localhost:5173`, API proxied |
-| Docker integrated | Static Vite build in Nginx | Built Node bundle | `localhost:8080` |
+- `docker compose down` keeps the certificate volume.
+- `docker compose down --volumes` deletes it along with the database and avatar volumes.
+- after deletion, the next start generates a new self-signed certificate.
 
-The integrated path best exercises Nginx, cookies, upload routing, and WebSocket upgrade. Vite currently proxies only `/api`; Socket.IO and uploads need additional dev handling when the frontend begins using them.
+The script only checks whether the files exist. It does not renew an expired certificate automatically. If the one-year local certificate expires, recreate only the TLS volume or replace it with an appropriate certificate.
 
-## Infrastructure tests
+## Secure authentication cookies and OAuth URLs
 
-[`backend/tests/nginx-stack.test.ts`](../backend/tests/nginx-stack.test.ts) is designed to run against the real Compose Nginx endpoint when `NGINX_E2E=1`. It exercises authentication, sockets, presence, conversations, messages/history, reconnection, tasks, outsider isolation, and logout. Its presence in the repository is test coverage evidence; this handbook does not claim it was executed during documentation generation.
+Compose sets `NODE_ENV=production` for the backend. The authentication controllers use that value when configuring the session cookie, so the cookie receives the `Secure` attribute in the integrated HTTPS stack. A secure cookie is sent over HTTPS and not over plain HTTP.
+
+Compose also sets the frontend and 42 OAuth callback URLs to `https://localhost:8443`. This keeps redirects on the same browser-facing origin. Environment variable names can be documented, but secret values such as the JWT signing secret must never be committed or copied into documentation.
+
+## Persistent data volumes
+
+| Volume | Mounted at | Data preserved |
+|---|---|---|
+| `postgres_data` | PostgreSQL data directory | users, teams, tasks, conversations, messages, and other database rows |
+| `avatar_data` | `/app/uploads` in backend | uploaded avatar files |
+| `tls_data` | `/etc/nginx/tls` in Nginx | local certificate and private key |
+
+Named volumes survive ordinary container replacement. They are independent from the image, which means rebuilding application code does not erase application data.
+
+## Backend startup in the container
+
+The backend image starts with:
+
+```text
+npx prisma migrate deploy && npm run start
+```
+
+Migrations must succeed before the compiled server starts. The startup command does not seed the database automatically. This avoids deleting or replacing user-created data every time a container restarts; seeding is an explicit development action.
+
+Compose `depends_on` controls container start order, but it is not a full database-readiness guarantee. If PostgreSQL is unusually slow on a first start, the migration command can fail and the backend may need to be started again.
+
+## Running the stack with Make
+
+The root [`Makefile`](../Makefile) is intentionally small:
+
+| Command | Action |
+|---|---|
+| `make` or `make up` | Build images and start all services |
+| `make start` | Start from existing images |
+| `make stop` | Stop containers without removing them |
+| `make down` | Stop and remove containers; named volumes remain |
+| `make restart` | Recreate and rebuild the stack |
+| `make build` | Build images only |
+| `make rebuild` | Build without cache, then start |
+| `make logs` | Follow logs from all services |
+
+After startup, use:
+
+```text
+https://localhost:8443
+```
+
+`http://localhost:8080` exists only as the redirect entry point. Port 5173 belongs to the Vite development server and is not used by the integrated Nginx container.
+
+## What was verified for this implementation
+
+The HTTPS infrastructure was checked through the actual Docker stack:
+
+- the frontend and backend images built successfully;
+- `nginx -t` accepted the configuration;
+- the entrypoint generated the certificate on an empty TLS volume;
+- the certificate contains `localhost` and `127.0.0.1` identities;
+- TLS 1.2 and TLS 1.3 connections succeeded;
+- HTTP on port 8080 returned a `308` redirect to HTTPS;
+- HTTPS on port 8443 served the React application;
+- `/health` returned the backend health response through Nginx;
+- an unauthenticated API request reached Express and returned its expected authentication error;
+- the Socket.IO polling handshake reached the backend and advertised WebSocket upgrade support;
+- backend port 3000 remained private to the Compose network.
+
+These checks validate infrastructure routing. Individual application features still need their own HTTP, Socket.IO, and browser tests.
+
+## Current limitations and deployment considerations
+
+- The generated certificate is self-signed and intended for local evaluation. Browsers do not trust it automatically.
+- Its identities cover only `localhost` and `127.0.0.1`; another host name or IP address will cause a name mismatch.
+- Certificate renewal is manual after its one-year lifetime.
+- TLS ends at Nginx. Traffic between Nginx and the backend uses HTTP on the isolated Compose network.
+- PostgreSQL is still published on host port 5432 for local development. A production deployment would normally keep it private.
+- `depends_on` does not wait for database readiness; a health condition or retry strategy would make first startup more resilient.
 
 ## Summary
 
-Compose runs PostgreSQL, the backend, and Nginx on one private network. Nginx serves React and forwards API, upload, health, and Socket.IO traffic from one browser origin. Named volumes retain data, while HTTPS and stronger database readiness handling remain deployment work.
+Nginx gives TeamRoom one HTTPS origin. It serves the compiled React files itself, falls back to `index.html` for React Router, forwards REST and avatar traffic to Express, and carries Socket.IO connections to the same backend. Docker Compose supplies private service discovery and persistent volumes. The entrypoint creates a reusable local certificate without requiring host root permissions, while the Makefile keeps the build and startup commands short.

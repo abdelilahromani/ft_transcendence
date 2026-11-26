@@ -3,6 +3,7 @@ import SidebarLink from "./SidebarLink";
 import {
   CodeXml,
   Home,
+  Inbox,
   ListTodo,
   MessageSquare,
   Plus,
@@ -12,13 +13,18 @@ import {
 import TeamsSection from "./TeamsSection";
 import { useTeams } from "../../hooks/useTeams";
 import AccountMenu from "../auth/AccountMenu";
+import { useMyTeamInvitations } from "../../hooks/useTeamInvitations";
 
 export default function AppSidebar() {
   const { data: teams = [], isPending, isError } = useTeams();
+  const { data: invitations = [] } = useMyTeamInvitations();
+  const pendingInvitationCount = invitations.filter(
+    (invitation) => invitation.status === "PENDING",
+  ).length;
 
   return (
-    <aside className="flex min-h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white">
-      <div className=" py-2.5 px-4 border-gray-200 border-b flex gap-4 justify-between items-center">
+    <aside className="flex min-h-screen w-16 shrink-0 flex-col border-r border-gray-200 bg-white sm:w-60">
+      <div className="flex items-center justify-center gap-4 border-b border-gray-200 px-2 py-2.5 sm:justify-between sm:px-4">
         <Link to="/" className="flex items-center gap-3">
           <div className="relative h-7 w-7 shrink-0">
             <svg
@@ -42,29 +48,37 @@ export default function AppSidebar() {
             </svg>
           </div>
 
-          <span className="text-lg font-bold tracking-tight">TeamRoom</span>
+          <span className="hidden text-lg font-bold tracking-tight sm:inline">TeamRoom</span>
         </Link>
 
         <Link
           to="/app/teams?create=true"
           aria-label="Create team"
-          className="cursor-pointer rounded-lg p-2 hover:bg-gray-200"
+          className="hidden cursor-pointer rounded-lg p-2 hover:bg-gray-200 sm:block"
         >
           <Plus size={16} />
         </Link>
       </div>
 
-      <nav className="flex flex-col gap-y-1 p-2.5 text-gray-600">
+      <nav className="flex flex-col items-center gap-y-1 p-2.5 text-gray-600 sm:items-stretch">
         <SidebarLink to="/app" icon={Home} label="Home" end />
         <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" />
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end />
+        <SidebarLink
+          to="/app/invitations"
+          icon={Inbox}
+          label="Invitations"
+          badge={pendingInvitationCount}
+        />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" />
         <SidebarLink to="/app/people" icon={UsersRound} label="People" />
-        <TeamsSection
-          teams={teams}
-          isLoading={isPending}
-          hasError={isError}
-        />
+        <div className="hidden sm:block">
+          <TeamsSection
+            teams={teams}
+            isLoading={isPending}
+            hasError={isError}
+          />
+        </div>
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" />
       </nav>
       <AccountMenu />

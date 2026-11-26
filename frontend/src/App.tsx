@@ -10,6 +10,15 @@ import TeamMembers from "./pages/app/team/Members";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Profile from "./pages/app/Profile";
+import People from "./pages/app/People";
+import PersonProfile from "./pages/app/PersonProfile";
+import Messages from "./pages/app/Messages";
+import CheckEmail from "./pages/CheckEmail";
+import VerifyEmail from "./pages/VerifyEmail";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import Invitations from "./pages/app/Invitations";
 
 export default function App() {
   return (
@@ -17,12 +26,25 @@ export default function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/check-email" element={<CheckEmail />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<MyTasks />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="people" element={<People />} />
+          <Route path="people/:userId" element={<PersonProfile />} />
+          <Route path="invitations" element={<Invitations />} />
           <Route path="developer" element={<Developer />} />
+
+          <Route path="messages">
+            <Route index element={<Messages />} />
+            <Route path=":conversationId" element={<Messages />} />
+          </Route>
 
           <Route path="teams">
             <Route index element={<Teams />} />

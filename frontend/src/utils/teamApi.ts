@@ -1,8 +1,8 @@
 import type {
-  AddTeamMemberInput,
   CreatedTeam,
   CreateTeamInput,
   Team,
+  TeamDirectoryItem,
   TeamMember,
   TeamRecord,
   TransferTeamOwnershipInput,
@@ -11,49 +11,17 @@ import type {
   UpdateTeamMemberRoleInput,
 } from "../types/team";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "/api";
-
-type ApiErrorBody = {
-  message?: string;
-  errors?: unknown;
-};
-
-export class ApiError extends Error {
-  status: number;
-  errors?: unknown;
-
-  constructor(status: number, body: ApiErrorBody) {
-    super(body.message ?? "Something went wrong");
-    this.name = "ApiError";
-    this.status = status;
-    this.errors = body.errors;
-  }
-}
-
-async function apiRequest<T>(path: string, options: RequestInit = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as ApiErrorBody;
-    throw new ApiError(response.status, body);
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json() as Promise<T>;
-}
+import { apiRequest } from "./apiClient";
 
 export async function getTeams() {
   const result = await apiRequest<{ teams: Team[] }>("/teams");
+  return result.teams;
+}
+
+export async function getTeamDirectory() {
+  const result = await apiRequest<{ teams: TeamDirectoryItem[] }>(
+    "/teams/directory",
+  );
   return result.teams;
 }
 
@@ -85,13 +53,6 @@ export function updateTeam(teamId: string, data: UpdateTeamInput) {
 export function deleteTeam(teamId: string) {
   return apiRequest<void>(`/teams/${teamId}`, {
     method: "DELETE",
-  });
-}
-
-export function addTeamMember(teamId: string, data: AddTeamMemberInput) {
-  return apiRequest<TeamMember>(`/teams/${teamId}/members`, {
-    method: "POST",
-    body: JSON.stringify(data),
   });
 }
 
