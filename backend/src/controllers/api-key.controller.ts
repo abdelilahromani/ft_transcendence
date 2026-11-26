@@ -1,9 +1,31 @@
+
 import type { Request, Response, NextFunction } from "express";
+import { prisma } from "../utils/prisma";
 import {
   createApiKeyService,
   regenerateApiKeyService,
   revokeApiKeyService,
 } from "../services/api-key.service";
+
+export async function getApiKey(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+    const key = await prisma.apiKey.findFirst({
+      where: { userId },
+      select: { id: true },
+    });
+
+    return res.json({ hasKey: !!key });
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function createApiKey(
   req: Request,
@@ -11,12 +33,12 @@ export async function createApiKey(
   next: NextFunction,
 ) {
   try {
-    const userId = "user123";
-    const rawKey = await createApiKeyService(userId);
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
-    return res.status(201).json({
-      apiKey: rawKey,
-    });
+    const apiKey = await createApiKeyService(userId);
+
+    return res.status(201).json({ apiKey });
   } catch (error) {
     next(error);
   }
@@ -28,12 +50,12 @@ export async function regenerateApiKey(
   next: NextFunction,
 ) {
   try {
-    const userId = "user123";
-    const rawKey = await regenerateApiKeyService(userId);
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
-    return res.status(200).json({
-      apiKey: rawKey,
-    });
+    const apiKey = await regenerateApiKeyService(userId);
+
+    return res.json({ apiKey });
   } catch (error) {
     next(error);
   }
@@ -45,7 +67,9 @@ export async function revokeApiKey(
   next: NextFunction,
 ) {
   try {
-    const userId = "user123";
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
     await revokeApiKeyService(userId);
 
     return res.status(204).send();
