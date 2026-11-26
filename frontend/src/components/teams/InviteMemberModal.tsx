@@ -1,25 +1,26 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { X } from "lucide-react";
-import type { AddTeamMemberInput } from "../../types/team";
-
-type InviteMethod = "email" | "username";
+import type { SendTeamInvitationInput } from "../../types/teamInvitation";
+import type { PublicUser } from "../../utils/usersApi";
+import PlatformUserSelector from "./PlatformUserSelector";
 
 type Props = {
+  excludedUserIds: readonly string[];
   isSubmitting: boolean;
   error?: string;
   onClose: () => void;
-  onSubmit: (data: AddTeamMemberInput) => Promise<void>;
+  onSubmit: (data: SendTeamInvitationInput) => Promise<void>;
 };
 
 export default function InviteMemberModal({
+  excludedUserIds,
   isSubmitting,
   error,
   onClose,
   onSubmit,
 }: Props) {
-  const [method, setMethod] = useState<InviteMethod>("email");
-  const [value, setValue] = useState("");
+  const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
   const [fieldError, setFieldError] = useState("");
 
   useEffect(() => {
@@ -35,26 +36,16 @@ export default function InviteMemberModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cleanValue = value.trim();
 
-    if (!cleanValue) {
-      setFieldError(`Enter a${method === "email" ? "n" : ""} ${method}.`);
-      return;
-    }
-
-    if (method === "email" && !cleanValue.includes("@")) {
-      setFieldError("Enter a valid email address.");
+    if (!selectedUser) {
+      setFieldError("Select a TeamRoom user to invite.");
       return;
     }
 
     setFieldError("");
 
     try {
-      await onSubmit(
-        method === "email"
-          ? { email: cleanValue }
-          : { username: cleanValue },
-      );
+      await onSubmit({ inviteeId: selectedUser.id });
     } catch {
       // The request error is shown inside the modal.
     }
@@ -78,13 +69,20 @@ export default function InviteMemberModal({
         aria-labelledby="invite-member-title"
         className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
+        <div className="flex items-start justify-between gap-5 border-b border-gray-200 px-6 py-5">
           <div>
-            <h2 id="invite-member-title" className="text-xl font-bold text-[#19192f]">
-              Add a team member
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#c54c25]">
+              Invitation
+            </p>
+            <h2
+              id="invite-member-title"
+              className="mt-1 text-xl font-bold text-[#19192f]"
+            >
+              Invite a team member
             </h2>
-            <p className="mt-1 text-sm text-[#55556e]">
-              The user must already have a TeamRoom account.
+            <p className="mt-1.5 text-sm leading-6 text-[#55556e]">
+              Choose an existing TeamRoom user. They join only after
+              accepting.
             </p>
           </div>
           <button
@@ -99,48 +97,27 @@ export default function InviteMemberModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
-          <div>
-            <label htmlFor="invite-method" className="text-sm font-bold text-[#19192f]">
-              Find user by
-            </label>
-            <select
-              id="invite-method"
-              value={method}
-              onChange={(event) => {
-                setMethod(event.target.value as InviteMethod);
-                setValue("");
-                setFieldError("");
-              }}
-              className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#19192f] outline-none focus:border-[#ff6836] focus:ring-2 focus:ring-[#ff6836]/15"
-            >
-              <option value="email">Email</option>
-              <option value="username">Username</option>
-            </select>
-          </div>
+          <PlatformUserSelector
+            value={selectedUser}
+            excludedUserIds={excludedUserIds}
+            disabled={isSubmitting}
+            onChange={(user) => {
+              setSelectedUser(user);
+              setFieldError("");
+            }}
+          />
 
-          <div>
-            <label htmlFor="invite-value" className="text-sm font-bold text-[#19192f]">
-              {method === "email" ? "Email address" : "Username"}
-            </label>
-            <input
-              id="invite-value"
-              type={method === "email" ? "email" : "text"}
-              value={value}
-              onChange={(event) => {
-                setValue(event.target.value);
-                setFieldError("");
-              }}
-              autoFocus
-              className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-[#19192f] outline-none focus:border-[#ff6836] focus:ring-2 focus:ring-[#ff6836]/15"
-              placeholder={method === "email" ? "name@example.com" : "username"}
-            />
-            {fieldError && (
-              <p className="mt-2 text-sm text-red-600">{fieldError}</p>
-            )}
-          </div>
+          {fieldError && (
+            <p role="alert" className="text-sm text-red-600">
+              {fieldError}
+            </p>
+          )}
 
           {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
               {error}
             </p>
           )}
@@ -159,7 +136,7 @@ export default function InviteMemberModal({
               disabled={isSubmitting}
               className="cursor-pointer rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Adding..." : "Add member"}
+              {isSubmitting ? "Sending..." : "Send invitation"}
             </button>
           </div>
         </form>
