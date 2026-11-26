@@ -23,6 +23,7 @@ type Props<T extends string> = {
   disabled?: boolean;
   className?: string;
   variant?: "default" | "compact";
+  error?: string;
   onChange: (value: T) => void;
 };
 
@@ -34,9 +35,11 @@ export default function TeamSelect<T extends string>({
   disabled = false,
   className = "",
   variant = "default",
+  error,
   onChange,
 }: Props<T>) {
   const listboxId = useId();
+  const errorId = `${listboxId}-error`;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -114,6 +117,8 @@ export default function TeamSelect<T extends string>({
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
         aria-expanded={isOpen}
         aria-controls={listboxId}
         aria-activedescendant={
@@ -122,7 +127,7 @@ export default function TeamSelect<T extends string>({
         disabled={disabled}
         onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
-        className={`group flex w-full cursor-pointer items-center justify-between text-left outline-none transition disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-[#9999a8] disabled:shadow-none ${
+        className={`group flex w-full cursor-pointer items-center justify-between text-left outline-none transition aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus-visible:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/15 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-[#9999a8] disabled:shadow-none ${
           isCompact
             ? "min-h-9 gap-2 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 hover:border-gray-400 hover:bg-gray-50 focus-visible:border-[#ff8a62] focus-visible:ring-2 focus-visible:ring-[#ff6836]/15"
             : "min-h-12 gap-3 rounded-xl border border-[#d8dbe3] bg-[#fafafd] px-3.5 py-2.5 shadow-[0_1px_2px_rgba(25,25,47,0.04)] hover:border-[#ff9a78] hover:bg-white focus-visible:border-[#ff6836] focus-visible:ring-3 focus-visible:ring-[#ff6836]/15"
@@ -213,6 +218,12 @@ export default function TeamSelect<T extends string>({
             );
           })}
         </ul>
+      )}
+
+      {error && (
+        <p id={errorId} role="alert" className="mt-2 text-xs text-red-600">
+          {error}
+        </p>
       )}
     </div>
   );

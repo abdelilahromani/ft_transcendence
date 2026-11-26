@@ -32,6 +32,7 @@ type Props = {
   canRemove: boolean;
   isChangingRole: boolean;
   isRemoving: boolean;
+  roleError?: string;
   onRoleChange: (role: EditableTeamRole) => void;
   onRemove: () => void;
 };
@@ -42,6 +43,7 @@ export default function MemberRow({
   canRemove,
   isChangingRole,
   isRemoving,
+  roleError,
   onRoleChange,
   onRemove,
 }: Props) {
@@ -81,6 +83,7 @@ export default function MemberRow({
             placeholder="Choose role"
             ariaLabel={`Role for ${member.username}`}
             disabled={isChangingRole || isRemoving}
+            error={roleError}
             className="w-36"
             variant="compact"
             onChange={onRoleChange}

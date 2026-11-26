@@ -16,6 +16,7 @@ import {
   getTeamColor,
   getTeamInitials,
 } from "../../utils/teamDisplay";
+import { getApiErrorMessage } from "../../utils/apiClient";
 
 export default function Invitations() {
   const invitationsQuery = useMyTeamInvitations();
@@ -28,7 +29,6 @@ export default function Invitations() {
   const invitationHistory = invitations.filter(
     (invitation) => invitation.status !== "PENDING",
   );
-  const actionError = acceptInvitation.error ?? refuseInvitation.error;
   const isActing = acceptInvitation.isPending || refuseInvitation.isPending;
 
   async function handleAccept(invitationId: string) {
@@ -76,17 +76,6 @@ export default function Invitations() {
           )}
         </div>
       </header>
-
-      {actionError && (
-        <p
-          role="alert"
-          className="mt-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {actionError instanceof Error
-            ? actionError.message
-            : "Could not update this invitation."}
-        </p>
-      )}
 
       {invitationsQuery.isPending ? (
         <InvitationPageLoading />
@@ -159,6 +148,21 @@ export default function Invitations() {
                       refuseInvitation.isPending &&
                       refuseInvitation.variables === invitation.id
                     }
+                    error={
+                      acceptInvitation.isError &&
+                      acceptInvitation.variables === invitation.id
+                        ? getApiErrorMessage(
+                            acceptInvitation.error,
+                            "Could not accept this invitation.",
+                          )
+                        : refuseInvitation.isError &&
+                            refuseInvitation.variables === invitation.id
+                          ? getApiErrorMessage(
+                              refuseInvitation.error,
+                              "Could not refuse this invitation.",
+                            )
+                          : undefined
+                    }
                     disabled={isActing}
                     onAccept={() => void handleAccept(invitation.id)}
                     onRefuse={() => void handleRefuse(invitation.id)}
@@ -201,6 +205,7 @@ type PendingCardProps = {
   isAccepting: boolean;
   isRefusing: boolean;
   disabled: boolean;
+  error?: string;
   onAccept: () => void;
   onRefuse: () => void;
 };
@@ -210,6 +215,7 @@ function PendingInvitationCard({
   isAccepting,
   isRefusing,
   disabled,
+  error,
   onAccept,
   onRefuse,
 }: PendingCardProps) {
@@ -265,6 +271,14 @@ function PendingInvitationCard({
           </button>
         </div>
       </div>
+      {error && (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
     </article>
   );
 }

@@ -15,5 +15,6 @@ export function usePlatformUsers(
     queryKey: platformUserKeys.search(search),
     queryFn: () => getPlatformUsers(search),
     enabled,
+    retry: false,
   });
 }

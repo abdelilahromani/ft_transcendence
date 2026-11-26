@@ -3,12 +3,15 @@ import type { FormEvent, MouseEvent } from "react";
 import { X } from "lucide-react";
 import type { SendTeamInvitationInput } from "../../types/teamInvitation";
 import type { PublicUser } from "../../utils/usersApi";
+import {
+  getApiFieldError,
+  getApiFormError,
+} from "../../utils/apiClient";
 import PlatformUserSelector from "./PlatformUserSelector";
 
 type Props = {
   excludedUserIds: readonly string[];
   isSubmitting: boolean;
-  error?: string;
   onClose: () => void;
   onSubmit: (data: SendTeamInvitationInput) => Promise<void>;
 };
@@ -16,12 +19,12 @@ type Props = {
 export default function InviteMemberModal({
   excludedUserIds,
   isSubmitting,
-  error,
   onClose,
   onSubmit,
 }: Props) {
   const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
   const [fieldError, setFieldError] = useState("");
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -39,15 +42,20 @@ export default function InviteMemberModal({
 
     if (!selectedUser) {
       setFieldError("Select a TeamRoom user to invite.");
+      setFormError("");
       return;
     }
 
     setFieldError("");
+    setFormError("");
 
     try {
       await onSubmit({ inviteeId: selectedUser.id });
-    } catch {
-      // The request error is shown inside the modal.
+    } catch (requestError) {
+      setFieldError(getApiFieldError(requestError, "inviteeId") ?? "");
+      setFormError(
+        getApiFormError(requestError, "Could not send this invitation.") ?? "",
+      );
     }
   }
 
@@ -101,24 +109,20 @@ export default function InviteMemberModal({
             value={selectedUser}
             excludedUserIds={excludedUserIds}
             disabled={isSubmitting}
+            error={fieldError}
             onChange={(user) => {
               setSelectedUser(user);
               setFieldError("");
+              setFormError("");
             }}
           />
 
-          {fieldError && (
-            <p role="alert" className="text-sm text-red-600">
-              {fieldError}
-            </p>
-          )}
-
-          {error && (
+          {formError && (
             <p
               role="alert"
               className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
             >
-              {error}
+              {formError}
             </p>
           )}
 

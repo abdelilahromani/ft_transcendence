@@ -80,7 +80,7 @@ export default function TeamInvitationDashboard({
   const cancelInvitation = useCancelTeamInvitation(teamId);
   const [invitationToDelete, setInvitationToDelete] =
     useState<TeamInvitation | null>(null);
-  const actionError = resendInvitation.error ?? cancelInvitation.error;
+  const actionError = resendInvitation.error;
 
   async function handleResend(invitationId: string) {
     cancelInvitation.reset();

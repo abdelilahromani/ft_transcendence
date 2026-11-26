@@ -1,4 +1,5 @@
 import { broadcastLogout } from "./authEvents";
+import { apiRequest } from "./apiClient";
 
 export type LoginInput = {
   email: string;
@@ -63,26 +64,10 @@ export async function loginUser(
 export async function registerUser(
   data: RegisterInput
 ): Promise<AuthUser> {
-  const response = await fetch("/api/auth/register", {
+  return apiRequest<AuthUser>("/auth/register", {
     method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
   });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-
-    throw new Error(
-      typeof errorData?.message === "string"
-        ? errorData.message
-        : "Registration failed"
-    );
-  }
-
-  return (await response.json()) as AuthUser;
 }
 
 export async function getCurrentUser(): Promise<AuthUser> {
