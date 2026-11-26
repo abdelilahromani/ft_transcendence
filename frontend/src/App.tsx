@@ -19,6 +19,7 @@ import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Invitations from "./pages/app/Invitations";
+import TeamTasks from "./pages/app/team/TeamTasks";
 
 export default function App() {
   return (
@@ -51,6 +52,7 @@ export default function App() {
             <Route path=":teamId">
               <Route index element={<TeamOverview />} />
               <Route path="members" element={<TeamMembers />} />
+              <Route path="tasks" element={<TeamTasks />} />
             </Route>
           </Route>
         </Route>
