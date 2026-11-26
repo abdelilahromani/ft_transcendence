@@ -1,99 +1,464 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from "lucide-react";
+import ConfirmModal from "../../components/ConfirmModal";
 import EndpointCard from "../../components/EndpointCard";
+import { useState } from "react";
+
+const API_KEY_URL = "/api/api-key";
+
+const BASE_URL = window.location.origin;
+
+const endpoints = [
+  {
+    method: "GET",
+    path: "/api/public/tasks",
+    description: "List, search, filter and paginate tasks.",
+    inputs: [
+      "search: string",
+      "teamId: UUID",
+      "assigneeId: UUID",
+      "status: TODO | IN_PROGRESS | DONE",
+      "deadlineFrom: ISO date",
+      "deadlineTo: ISO date",
+      "sort: deadline | createdAt | updatedAt | title",
+      "order: asc | desc",
+      "page: number",
+      "limit: number (max 100)",
+    ],
+    curl: `curl "${BASE_URL}/api/public/tasks?page=1&limit=10" \\
+  -H "Authorization: Bearer YOUR_API_KEY"`,
+    response: `{
+  "tasks": [
+    {
+      "id": "TASK_UUID",
+      "title": "Fix login page",
+      "status": "TODO",
+      "teamId": "TEAM_UUID",
+      "assigneeId": "USER_UUID"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 1,
+    "totalPages": 1
+  },
+  "filters": {
+    "teams": [
+      {
+        "id": "TEAM_UUID",
+        "name": "Development",
+        "role": "OWNER"
+      }
+    ],
+    "assignees": [
+      {
+        "id": "USER_UUID",
+        "username": "alex",
+        "avatarUrl": null,
+        "memberships": [
+          { "teamId": "TEAM_UUID" }
+        ]
+      }
+    ]
+  }
+}`,
+  },
+  {
+    method: "GET",
+    path: "/api/public/tasks/:id",
+    description: "Get a task by ID.",
+    inputs: ["id: UUID (required)"],
+    curl: `curl "${BASE_URL}/api/public/tasks/TASK_UUID" \\
+  -H "Authorization: Bearer YOUR_API_KEY"`,
+    response: `{
+  "task": {
+    "id": "TASK_UUID",
+    "title": "Fix login page",
+    "description": "Fix login validation",
+    "status": "TODO",
+    "deadline": null,
+    "teamId": "TEAM_UUID",
+    "assigneeId": "USER_UUID",
+    "team": {
+      "id": "TEAM_UUID",
+      "name": "Development"
+    },
+    "assignee": {
+      "id": "USER_UUID",
+      "username": "alex",
+      "avatarUrl": null
+    }
+  }
+}`,
+  },
+  {
+    method: "POST",
+    path: "/api/public/tasks",
+    description: "Create a task.",
+    inputs: [
+      "title: string (required)",
+      "teamId: UUID (required)",
+      "description: string",
+      "status: TODO | IN_PROGRESS | DONE",
+      "assigneeId: UUID | null",
+      "deadline: ISO date | null",
+    ],
+    curl: `curl -X POST "${BASE_URL}/api/public/tasks" \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Fix login page","teamId":"TEAM_UUID"}'`,
+    response: `{
+  "task": {
+    "id": "TASK_UUID",
+    "title": "Fix login page",
+    "status": "TODO",
+    "teamId": "TEAM_UUID",
+    "assigneeId": null,
+    "deadline": null
+  }
+}`,
+  },
+  {
+    method: "PUT",
+    path: "/api/public/tasks/:id",
+    description: "Update an existing task.",
+    inputs: [
+      "id: UUID (required)",
+      "title: string",
+      "description: string",
+      "status: TODO | IN_PROGRESS | DONE",
+      "assigneeId: UUID | null",
+      "deadline: ISO date | null",
+    ],
+    curl: `curl -X PUT "${BASE_URL}/api/public/tasks/TASK_UUID" \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"status":"IN_PROGRESS"}'`,
+    response: `{
+  "task": {
+    "id": "TASK_UUID",
+    "title": "Fix login page",
+    "status": "IN_PROGRESS",
+    "teamId": "TEAM_UUID"
+  }
+}`,
+  },
+  {
+    method: "DELETE",
+    path: "/api/public/tasks/:id",
+    description: "Delete a task.",
+    inputs: ["id: UUID (required)"],
+    curl: `curl -X DELETE "${BASE_URL}/api/public/tasks/TASK_UUID" \\
+  -H "Authorization: Bearer YOUR_API_KEY"`,
+    response: `{
+  "message": "Task deleted successfully"
+}`,
+  },
+];
 
 export default function Developer() {
+  const queryClient = useQueryClient();
+
+  const [newKey, setNewKey] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [confirm, setConfirm] = useState<"regenerate" | "revoke" | null>(null);
+
+  const { data, isPending, isError } = useQuery<{ hasKey: boolean }>({
+    queryKey: ["api-key"],
+    queryFn: async () => {
+      const res = await fetch(API_KEY_URL, {
+        credentials: "include",
+      });
+
+      if (!res.ok) throw new Error("Failed to load API key");
+      return res.json();
+    },
+  });
+
+  const saveKey = useMutation({
+    mutationFn: async (method: "POST" | "PUT") => {
+      const res = await fetch(API_KEY_URL, {
+        method,
+        credentials: "include",
+      });
+
+      const result = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(result?.error || "Failed to save API key");
+      }
+
+      return result as { apiKey: string };
+    },
+    onSuccess: (result) => {
+      setNewKey(result.apiKey);
+      setCopied(false);
+      setConfirm(null);
+      queryClient.invalidateQueries({ queryKey: ["api-key"] });
+    },
+  });
+
+  const revokeKey = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(API_KEY_URL, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const result = await res.json().catch(() => null);
+        throw new Error(result?.error || "Failed to revoke API key");
+      }
+    },
+    onSuccess: () => {
+      setNewKey("");
+      setCopied(false);
+      setConfirm(null);
+      queryClient.invalidateQueries({ queryKey: ["api-key"] });
+    },
+  });
+
+  const busy = saveKey.isPending || revokeKey.isPending;
+
+  function confirmAction() {
+    if (confirm === "regenerate") {
+      saveKey.mutate("PUT");
+    } else if (confirm === "revoke") {
+      revokeKey.mutate();
+    }
+  }
+
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(newKey);
+      setCopied(true);
+
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function openConfirmation(action: "regenerate" | "revoke") {
+    saveKey.reset();
+    revokeKey.reset();
+    setConfirm(action);
+  }
+
   return (
-    <div className="min-h-screen">
-      <section className="mx-auto max-w-[1000px] px-5 py-10">
-        <p className="font-mono text-xs tracking-[0.2em]">
-          DEVELOPERS · PUBLIC API
-        </p>
+    <div className="mx-auto max-w-5xl px-5 py-8">
+      <p className="font-mono text-xs tracking-widest text-gray-500">MANAGE</p>
 
-        <h1 className="mt-5 text-2xl font-bold tracking-tight">Developer</h1>
+      <h1 className="mt-2 text-2xl font-bold text-[#19192f]">Developer</h1>
 
-        <p className="mt-2 max-w-xl text-sm text-gray-600">
-          Use our REST API to search, create, update and manage tasks from your
-          own applications.
-        </p>
-      </section>
+      <p className="mt-2 text-sm text-gray-600">
+        Connect your applications to TeamRoom using the public API.
+      </p>
 
-      <main className="mx-auto max-w-5xl space-y-10 px-6 pb-10">
-        <section>
-          <h2 className="mb-3 text-2xl font-bold">Authentication</h2>
+      <div className="my-6 border-t border-gray-200" />
 
-          <p className="mb-4 text-sm text-slate-600">
-            All requests require a valid API key.
-          </p>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-lg border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h2 className="font-bold">API keys</h2>
+          </div>
 
-          <pre className="overflow-x-auto rounded-xl bg-[#19192f] p-5 text-sm text-white">
-            Authorization: Bearer YOUR_API_KEY
-          </pre>
-        </section>
+          <div className="space-y-4 p-5">
+            {isPending ? (
+              <p className="text-sm text-gray-500">Loading...</p>
+            ) : isError ? (
+              <p className="text-sm text-red-600">
+                Failed to load API key information.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <KeyRound size={20} className="text-gray-500" />
 
-        <section>
-          <h2 className="mb-5 text-2xl font-bold">Task endpoints</h2>
+                  <div>
+                    <p className="text-sm font-semibold">
+                      {data?.hasKey ? "Active API key" : "No API key"}
+                    </p>
 
-          <div className="space-y-3">
-            <EndpointCard
-              method="GET"
-              path="/api/public/tasks"
-              description="List, search and filter tasks."
-              inputs={[
-                "search: string",
-                "status: TODO | IN_PROGRESS | DONE",
-                "teamId: UUID",
-                "assigneeId: UUID",
-                "deadlineFrom: ISO date",
-                "sort: string",
-                "order: asc | desc",
-                "page: number",
-                "limit: number (max 100)",
-              ]}
-            />
+                    {data?.hasKey ? (
+                      <p className="mt-1 font-mono text-xs text-gray-500">
+                        tr_XXXXXXXXXXXXXXX
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Create a key to access the public API.
+                      </p>
+                    )}
+                  </div>
+                </div>
 
-            <EndpointCard
-              method="GET"
-              path="/api/public/tasks/:id"
-              description="Get a task by ID."
-              inputs={["id: UUID (required)"]}
-            />
+                {!data?.hasKey ? (
+                  <button
+                    onClick={() => saveKey.mutate("POST")}
+                    disabled={busy}
+                    className="flex cursor-pointer items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    <Plus size={15} />
+                    {saveKey.isPending ? "Creating..." : "Create API key"}
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => openConfirmation("regenerate")}
+                      disabled={busy}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      <RefreshCw size={15} />
+                      Regenerate
+                    </button>
 
-            <EndpointCard
-              method="POST"
-              path="/api/public/tasks"
-              description="Create a task."
-              inputs={[
-                "title: string (required)",
-                "teamId: UUID (required)",
-                "description: string",
-                "status: TODO | IN_PROGRESS | DONE",
-                "assigneeId: UUID",
-                "deadline: ISO date",
-              ]}
-            />
+                    <button
+                      onClick={() => openConfirmation("revoke")}
+                      disabled={busy}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 size={15} />
+                      Revoke
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
-            <EndpointCard
-              method="PUT"
-              path="/api/public/tasks/:id"
-              description="Update a task."
-              inputs={[
-                "id: UUID (required)",
-                "title: string",
-                "description: string",
-                "status: TODO | IN_PROGRESS | DONE",
-                "assigneeId: UUID",
-                "deadline: ISO date",
-              ]}
-            />
+            {newKey && (
+              <div className="rounded-md border border-orange-200 bg-orange-50 p-3">
+                <p className="text-sm font-semibold">Copy your API key</p>
 
-            <EndpointCard
-              method="DELETE"
-              path="/api/public/tasks/:id"
-              description="Delete a task."
-              inputs={["id: UUID (required)"]}
-            />
+                <p className="mt-1 text-xs text-gray-600">
+                  This is the only time the full key will be displayed.
+                </p>
+
+                <div className="mt-3 flex gap-2">
+                  <input
+                    readOnly
+                    value={newKey}
+                    className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 font-mono text-xs"
+                  />
+
+                  <button
+                    onClick={copyKey}
+                    className="flex cursor-pointer items-center gap-2 rounded-md bg-[#19192f] px-3 py-2 text-sm text-white"
+                  >
+                    <Copy size={15} />
+                    {copied ? "Copied!" : "Copy"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(saveKey.isError || revokeKey.isError) && !confirm && (
+              <p className="text-sm text-red-600">
+                {saveKey.error?.message || revokeKey.error?.message}
+              </p>
+            )}
           </div>
         </section>
-      </main>
+
+        <section className="rounded-lg border border-gray-200 bg-white">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h2 className="font-bold">Rate limits</h2>
+          </div>
+
+          <div className="grid grid-cols-2">
+            <div className="border-r border-b border-gray-200 p-5">
+              <p className="text-xs text-gray-500">REQUEST LIMIT</p>
+              <p className="mt-2 text-xl font-bold">60</p>
+              <p className="mt-1 text-xs text-gray-500">Requests per minute</p>
+            </div>
+
+            <div className="border-b border-gray-200 p-5">
+              <p className="text-xs text-gray-500">TIME WINDOW</p>
+              <p className="mt-2 text-xl font-bold">60s</p>
+              <p className="mt-1 text-xs text-gray-500">
+                Per rate-limit window
+              </p>
+            </div>
+
+            <div className="border-r border-gray-200 p-5">
+              <p className="text-xs text-gray-500">LIMIT EXCEEDED</p>
+              <p className="mt-2 text-xl font-bold">429</p>
+              <p className="mt-1 text-xs text-gray-500">Too Many Requests</p>
+            </div>
+
+            <div className="p-5">
+              <p className="text-xs text-gray-500">RESPONSE HEADERS</p>
+              <p className="mt-2 font-mono text-xs font-semibold">RateLimit</p>
+              <p className="mt-1 font-mono text-xs text-gray-500">
+                RateLimit-Policy
+              </p>
+            </div>
+          </div>
+
+          <p className="border-t border-gray-200 p-4 text-xs text-gray-500">
+            Based on the public API rate-limit headers. Limits may change with
+            backend configuration.
+          </p>
+        </section>
+      </div>
+
+      <section className="mt-5 rounded-lg border border-gray-200 bg-white">
+        <div className="border-b border-gray-200 px-5 py-4">
+          <h2 className="font-bold">Authentication</h2>
+        </div>
+
+        <div className="space-y-3 p-5">
+          <p className="text-sm text-gray-600">
+            Include your API key in the Authorization header.
+          </p>
+
+          <pre className="overflow-x-auto rounded-md bg-[#19192f] p-4 text-sm text-white">
+            Authorization: Bearer YOUR_API_KEY
+          </pre>
+
+          <p className="text-xs text-gray-500">
+            Keep your key private. Don't put it in frontend code or public
+            repositories.
+          </p>
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-2 text-xl font-bold">Endpoint examples</h2>
+
+        <p className="mb-4 text-sm text-gray-500">
+          Click an endpoint to see its parameters, cURL request and JSON
+          response. Replace placeholder IDs with real UUIDs.
+        </p>
+
+        <div className="space-y-2">
+          {endpoints.map((endpoint) => (
+            <EndpointCard
+              key={`${endpoint.method}-${endpoint.path}`}
+              {...endpoint}
+            />
+          ))}
+        </div>
+      </section>
+
+      {confirm && (
+        <ConfirmModal
+          title={
+            confirm === "regenerate" ? "Regenerate API key?" : "Revoke API key?"
+          }
+          message={
+            confirm === "regenerate"
+              ? "Your old API key will stop working. Applications using it will need the new key."
+              : "Applications using this API key will lose access."
+          }
+          confirmText={confirm === "regenerate" ? "Regenerate" : "Revoke"}
+          danger={confirm === "revoke"}
+          loading={busy}
+          error={saveKey.error?.message || revokeKey.error?.message}
+          onConfirm={confirmAction}
+          onClose={() => setConfirm(null)}
+        />
+      )}
     </div>
   );
 }
