@@ -26,6 +26,12 @@ export default function Home() {
           Dashboard
         </button>
       </Link>
+
+      <Link to="/login">
+        <button className="mt-6 mx-2 rounded-lg bg-orange-500 px-5 py-3 text-white hover:bg-orange-600">
+          Login
+        </button>
+      </Link>
     </div>
   );
 }

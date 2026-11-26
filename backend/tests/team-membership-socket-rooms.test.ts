@@ -197,6 +197,7 @@ test("team membership changes synchronize active socket rooms", async () => {
         members: {
           create: [
             { userId: owner.id, role: TeamRole.OWNER },
+            { userId: addedMember.id, role: TeamRole.MEMBER },
             { userId: leavingMember.id, role: TeamRole.MEMBER },
           ],
         },
@@ -229,6 +230,22 @@ test("team membership changes synchronize active socket rooms", async () => {
     );
 
     assert.deepEqual(
+      await joinRoom(addedSocket, "team:join", { teamId: team.id }),
+      { ok: true },
+    );
+    assert.deepEqual(
+      await joinRoom(addedSocket, "conversation:join", {
+        conversationId: conversation.id,
+      }),
+      { ok: true },
+    );
+    assert.equal(socketHasRoom(io, addedSocket, teamRoom(team.id)), true);
+    assert.equal(
+      socketHasRoom(io, addedSocket, conversationRoom(conversation.id)),
+      true,
+    );
+
+    assert.deepEqual(
       await joinRoom(leavingSocket, "team:join", { teamId: team.id }),
       { ok: true },
     );
@@ -240,21 +257,6 @@ test("team membership changes synchronize active socket rooms", async () => {
     );
 
     const membersPath = `/api/teams/${team.id}/members`;
-    const addResponse = await request(
-      baseUrl,
-      "POST",
-      membersPath,
-      owner.id,
-      { username: addedMember.username },
-    );
-
-    assert.equal(addResponse.status, 201);
-    assert.equal(socketHasRoom(io, addedSocket, teamRoom(team.id)), true);
-    assert.equal(
-      socketHasRoom(io, addedSocket, conversationRoom(conversation.id)),
-      true,
-    );
-
     const removeResponse = await request(
       baseUrl,
       "DELETE",

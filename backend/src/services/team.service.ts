@@ -1,6 +1,9 @@
-import { GlobalRole, TeamRole } from "../generated/prisma/enums";
+import {
+  GlobalRole,
+  TaskStatus,
+  TeamRole,
+} from "../generated/prisma/enums";
 import type {
-  AddTeamMemberInput,
   CreateTeamInput,
   TransferTeamOwnershipInput,
   UpdateTeamMemberRoleInput,
@@ -33,20 +36,6 @@ export class TeamOwnerRequiredError extends Error {
   constructor() {
     super("Only the team owner can perform this action");
     this.name = "TeamOwnerRequiredError";
-  }
-}
-
-export class TeamManagerRequiredError extends Error {
-  constructor() {
-    super("Only team owners and managers can add members");
-    this.name = "TeamManagerRequiredError";
-  }
-}
-
-export class TeamMemberAlreadyExistsError extends Error {
-  constructor() {
-    super("User is already a member of this team");
-    this.name = "TeamMemberAlreadyExistsError";
   }
 }
 
@@ -388,90 +377,6 @@ export async function updateTeamMemberRoleService(
   };
 }
 
-export async function addTeamMemberService(
-  teamId: string,
-  currentUserId: string,
-  data: AddTeamMemberInput,
-) {
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: {
-      id: true,
-      members: {
-        where: { userId: currentUserId },
-        select: { role: true },
-        take: 1,
-      },
-    },
-  });
-
-  if (!team) {
-    throw new TeamNotFoundError();
-  }
-
-  const currentMembership = team.members[0];
-
-  if (!currentMembership) {
-    throw new TeamAccessDeniedError();
-  }
-
-  if (
-    currentMembership.role !== TeamRole.OWNER &&
-    currentMembership.role !== TeamRole.MANAGER
-  ) {
-    throw new TeamManagerRequiredError();
-  }
-
-  const user = await prisma.user.findUnique({
-    where:
-      "username" in data ? { username: data.username } : { email: data.email },
-    select: {
-      id: true,
-      username: true,
-      email: true,
-      avatarUrl: true,
-    },
-  });
-
-  if (!user) {
-    throw new UserNotFoundError();
-  }
-
-  const existingMembership = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: user.id,
-      },
-    },
-    select: { userId: true },
-  });
-
-  if (existingMembership) {
-    throw new TeamMemberAlreadyExistsError();
-  }
-
-  const membership = await prisma.teamMember.create({
-    data: {
-      teamId,
-      userId: user.id,
-      role: TeamRole.MEMBER,
-    },
-    select: {
-      userId: true,
-      role: true,
-      joinedAt: true,
-    },
-  });
-
-  return {
-    ...membership,
-    username: user.username,
-    email: user.email,
-    avatarUrl: user.avatarUrl,
-  };
-}
-
 export async function getTeamMembersService(teamId: string, userId: string) {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
@@ -687,6 +592,72 @@ export async function getUserTeamsService(userId: string) {
       role,
       joinedAt,
       memberCount: _count.members,
+    };
+  });
+}
+
+export async function getTeamDirectoryService(userId: string) {
+  const [teams, memberships] = await prisma.$transaction([
+    prisma.team.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        createdById: true,
+        createdAt: true,
+        updatedAt: true,
+        members: {
+          orderBy: { joinedAt: "asc" },
+          take: 4,
+          select: {
+            userId: true,
+            user: {
+              select: {
+                username: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            members: true,
+            tasks: {
+              where: { status: { not: TaskStatus.DONE } },
+            },
+          },
+        },
+      },
+    }),
+    prisma.teamMember.findMany({
+      where: { userId },
+      select: {
+        teamId: true,
+        role: true,
+        joinedAt: true,
+      },
+    }),
+  ]);
+
+  const membershipByTeamId = new Map(
+    memberships.map((membership) => [membership.teamId, membership]),
+  );
+
+  return teams.map(({ members, _count, ...team }) => {
+    const membership = membershipByTeamId.get(team.id);
+
+    return {
+      ...team,
+      role: membership?.role ?? null,
+      joinedAt: membership?.joinedAt ?? null,
+      memberCount: _count.members,
+      openTaskCount: _count.tasks,
+      memberPreview: members.map(({ userId: memberUserId, user }) => ({
+        userId: memberUserId,
+        username: user.username,
+        avatarUrl: user.avatarUrl,
+      })),
     };
   });
 }

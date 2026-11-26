@@ -138,7 +138,7 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       : undefined,
   };
 
-  const [tasks, total] = await Promise.all([
+  const [tasks, total, memberships] = await Promise.all([
     prisma.task.findMany({
       where,
       orderBy: query.sort
@@ -146,7 +146,6 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
         : { createdAt: "desc" },
       skip,
       take: limit,
-
       include: {
         team: {
           select: {
@@ -164,7 +163,53 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       },
     }),
     prisma.task.count({ where }),
+    prisma.teamMember.findMany({
+      where: { userId },
+      select: {
+        role: true,
+        team: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    }),
   ]);
+
+  const teams = memberships.map((member) => ({
+    id: member.team.id,
+    name: member.team.name,
+    role: member.role,
+  }));
+
+  const assignees = await prisma.user.findMany({
+    where: {
+      memberships: {
+        some: {
+          teamId: {
+            in: teams.map((team) => team.id),
+          },
+        },
+      },
+    },
+    select: {
+      id: true,
+      username: true,
+      avatarUrl: true,
+      memberships: {
+        where: {
+          teamId: { in: teams.map((team) => team.id) },
+        },
+        select: {
+          teamId: true,
+        },
+      },
+    },
+    orderBy: {
+      username: "asc",
+    },
+  });
 
   return {
     tasks,
@@ -173,6 +218,10 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       limit,
       total,
       totalPages: Math.ceil(total / limit),
+    },
+    filters: {
+      teams,
+      assignees,
     },
   };
 }
@@ -221,7 +270,8 @@ export async function updateTaskService(
     };
   }
 
-  const targetAssigneeId = data.assigneeId ?? existingTask.assigneeId;
+  const targetAssigneeId =
+    data.assigneeId === undefined ? existingTask.assigneeId : data.assigneeId;
 
   if (targetAssigneeId) {
     const assigneeIsMember = await isTeamMember(
@@ -238,14 +288,17 @@ export async function updateTaskService(
   }
 
   const task = await prisma.task.update({
-    where: {
-      id,
-    },
+    where: { id },
     data: {
       title: data.title,
       description: data.description,
       status: data.status,
-      deadline: data.deadline ? new Date(data.deadline) : undefined,
+      deadline:
+        data.deadline === undefined
+          ? undefined
+          : data.deadline === null
+            ? null
+            : new Date(data.deadline),
       assigneeId: data.assigneeId,
     },
   });

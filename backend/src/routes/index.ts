@@ -7,13 +7,14 @@ import teamRoutes from "./team.routes";
 import conversationRoutes from "./conversation.routes";
 import authRoutes from "./auth.routes";
 import userRoutes from "./user.routes";
-import friendRoutes from "./friend.routes"
+import friendRoutes from "./friend.routes";
 import { requireAuth } from "../middleware/require-auth";
 import adminRoutes from "./admin.routes";
+import teamInvitationRoutes from "./team-invitation.routes";
 
 const router = Router();
 
-router.use("/api-key", apiKeyRoutes);
+router.use("/api-key", requireAuth, apiKeyRoutes);
 router.use("/public/tasks", apiKeyAuth, publicApiRateLimit, taskRoutes);
 router.use("/tasks", requireAuth, taskRoutes);
 router.use("/teams", teamRoutes);
@@ -22,5 +23,6 @@ router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
 router.use("/friends", friendRoutes);
 router.use("/admin", adminRoutes);
+router.use("/team-invitations", teamInvitationRoutes);
 
 export default router;

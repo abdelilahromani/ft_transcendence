@@ -3,6 +3,7 @@ import SidebarLink from "./SidebarLink";
 import {
   CodeXml,
   Home,
+  Inbox,
   ListTodo,
   MessageSquare,
   PanelLeftClose,
@@ -15,6 +16,7 @@ import {
 import TeamsSection from "./TeamsSection";
 import { useTeams } from "../../hooks/useTeams";
 import AccountMenu from "../auth/AccountMenu";
+import { useMyTeamInvitations } from "../../hooks/useTeamInvitations";
 
 type AppSidebarProps = {
   mobileOpen: boolean;
@@ -30,6 +32,10 @@ export default function AppSidebar({
   onToggleDesktop,
 }: AppSidebarProps) {
   const { data: teams = [], isPending, isError } = useTeams();
+  const { data: invitations = [] } = useMyTeamInvitations();
+  const pendingInvitationCount = invitations.filter(
+    (invitation) => invitation.status === "PENDING",
+  ).length;
 
   return (
     <aside
@@ -117,6 +123,13 @@ export default function AppSidebar({
         <SidebarLink to="/app" icon={Home} label="Home" end compact={desktopCollapsed} />
         <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" compact={desktopCollapsed} />
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end compact={desktopCollapsed} />
+        <SidebarLink
+          to="/app/invitations"
+          icon={Inbox}
+          label="Invitations"
+          badge={pendingInvitationCount}
+          compact={desktopCollapsed}
+        />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
         <SidebarLink to="/app/people" icon={UsersRound} label="People" compact={desktopCollapsed} />
         <TeamsSection

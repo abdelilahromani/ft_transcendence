@@ -1,51 +1,66 @@
 import { useState } from "react";
-import { ArrowLeft, UserPlus, UsersRound } from "lucide-react";
+import { ArrowLeft, UsersRound } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import ConfirmModal from "../../../components/teams/ConfirmModal";
 import InviteMemberModal from "../../../components/teams/InviteMemberModal";
 import MemberRow from "../../../components/teams/MemberRow";
+import TeamInvitationDashboard from "../../../components/teams/TeamInvitationDashboard";
+import TeamPageHeader from "../../../components/teams/TeamPageHeader";
 import {
-  useAddTeamMember,
   useRemoveTeamMember,
   useTeam,
   useTeamMembers,
   useUpdateTeamMemberRole,
 } from "../../../hooks/useTeams";
+import {
+  useSendTeamInvitation,
+  useTeamInvitations,
+} from "../../../hooks/useTeamInvitations";
 import type {
-  AddTeamMemberInput,
   TeamMember,
   TeamRole,
 } from "../../../types/team";
+import type { SendTeamInvitationInput } from "../../../types/teamInvitation";
 
 export default function TeamMembers() {
   const { teamId = "" } = useParams();
   const teamQuery = useTeam(teamId);
   const membersQuery = useTeamMembers(teamId);
-  const addMember = useAddTeamMember(teamId);
+  const team = teamQuery.data;
+  const canManageInvitations =
+    team?.role === "OWNER" || team?.role === "MANAGER";
+  const invitationsQuery = useTeamInvitations(
+    teamId,
+    canManageInvitations,
+  );
+  const sendInvitation = useSendTeamInvitation(teamId);
   const updateRole = useUpdateTeamMemberRole(teamId);
   const removeMember = useRemoveTeamMember(teamId);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(null);
 
-  const team = teamQuery.data;
   const members = membersQuery.data ?? [];
-  const canAddMembers = team?.role === "OWNER" || team?.role === "MANAGER";
+  const invitations = invitationsQuery.data ?? [];
+  const unavailableUserIds = [
+    ...members.map((member) => member.userId),
+    ...invitations.map((invitation) => invitation.inviteeId),
+  ];
   const isPending = teamQuery.isPending || membersQuery.isPending;
   const isError = teamQuery.isError || membersQuery.isError;
   const error = teamQuery.error ?? membersQuery.error;
 
   function openInviteModal() {
-    addMember.reset();
+    sendInvitation.reset();
     setIsInviteOpen(true);
   }
 
   function closeInviteModal() {
-    addMember.reset();
+    sendInvitation.reset();
     setIsInviteOpen(false);
   }
 
-  async function handleAddMember(data: AddTeamMemberInput) {
-    await addMember.mutateAsync(data);
+  async function handleSendInvitation(data: SendTeamInvitationInput) {
+    await sendInvitation.mutateAsync(data);
     closeInviteModal();
   }
 
@@ -124,36 +139,23 @@ export default function TeamMembers() {
 
   return (
     <div className="mx-auto max-w-6xl px-8 py-10">
-      <header className="flex flex-col gap-6 border-b border-gray-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <Link
-            to={`/app/teams/${team.id}`}
-            className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.16em] text-[#55556e] hover:text-[#19192f]"
-          >
-            <ArrowLeft size={14} />
-            {team.name.toUpperCase()}
-          </Link>
-          <h1 className="mt-4 text-4xl font-bold tracking-tight text-[#19192f]">
-            Members
-          </h1>
-          <p className="mt-3 text-lg text-[#55556e]">
-            {members.length} {members.length === 1 ? "person belongs" : "people belong"} to this team.
-          </p>
-        </div>
+      <TeamPageHeader
+        team={team}
+        sectionLabel="Team members"
+        title="Members"
+        description={`${members.length} ${
+          members.length === 1 ? "person belongs" : "people belong"
+        } to this team.`}
+      />
 
-        {canAddMembers && (
-          <button
-            type="button"
-            onClick={openInviteModal}
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-5 py-3 text-sm font-bold text-[#19192f] hover:bg-[#f45a27]"
-          >
-            <UserPlus size={18} />
-            Add member
-          </button>
-        )}
-      </header>
+      <section aria-labelledby="team-members-title" className="mt-8">
+        <h2
+          id="team-members-title"
+          className="mb-4 text-lg font-bold text-[#19192f]"
+        >
+          Team members
+        </h2>
 
-      <section aria-label="Team members" className="mt-8">
         {updateRole.isError && (
           <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {updateRole.error instanceof Error
@@ -168,7 +170,7 @@ export default function TeamMembers() {
             <h2 className="mt-4 font-bold text-[#19192f]">No members found</h2>
           </div>
         ) : (
-          <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
             {members.map((member) => (
               <MemberRow
                 key={member.userId}
@@ -190,12 +192,29 @@ export default function TeamMembers() {
         )}
       </section>
 
+      {canManageInvitations && (
+        <TeamInvitationDashboard
+          teamId={teamId}
+          invitations={invitations}
+          isPending={invitationsQuery.isPending}
+          isError={invitationsQuery.isError}
+          error={invitationsQuery.error}
+          onRetry={() => void invitationsQuery.refetch()}
+          onInvite={openInviteModal}
+        />
+      )}
+
       {isInviteOpen && (
         <InviteMemberModal
-          isSubmitting={addMember.isPending}
-          error={addMember.error instanceof Error ? addMember.error.message : undefined}
+          excludedUserIds={unavailableUserIds}
+          isSubmitting={sendInvitation.isPending}
+          error={
+            sendInvitation.error instanceof Error
+              ? sendInvitation.error.message
+              : undefined
+          }
           onClose={closeInviteModal}
-          onSubmit={handleAddMember}
+          onSubmit={handleSendInvitation}
         />
       )}
 

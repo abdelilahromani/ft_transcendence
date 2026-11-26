@@ -51,7 +51,7 @@ export default function AccountMenu({
   }
 
   return (
-    <div className="relative mt-auto border-t border-gray-200 px-2.5 py-2">
+    <div className="relative mt-auto border-t border-gray-200 px-1.5 py-2 sm:px-2.5">
       {menuOpen && (
         <>
           <button

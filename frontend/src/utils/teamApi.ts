@@ -1,8 +1,8 @@
 import type {
-  AddTeamMemberInput,
   CreatedTeam,
   CreateTeamInput,
   Team,
+  TeamDirectoryItem,
   TeamMember,
   TeamRecord,
   TransferTeamOwnershipInput,
@@ -15,6 +15,13 @@ import { apiRequest } from "./apiClient";
 
 export async function getTeams() {
   const result = await apiRequest<{ teams: Team[] }>("/teams");
+  return result.teams;
+}
+
+export async function getTeamDirectory() {
+  const result = await apiRequest<{ teams: TeamDirectoryItem[] }>(
+    "/teams/directory",
+  );
   return result.teams;
 }
 
@@ -46,13 +53,6 @@ export function updateTeam(teamId: string, data: UpdateTeamInput) {
 export function deleteTeam(teamId: string) {
   return apiRequest<void>(`/teams/${teamId}`, {
     method: "DELETE",
-  });
-}
-
-export function addTeamMember(teamId: string, data: AddTeamMemberInput) {
-  return apiRequest<TeamMember>(`/teams/${teamId}/members`, {
-    method: "POST",
-    body: JSON.stringify(data),
   });
 }
 

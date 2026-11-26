@@ -15,6 +15,20 @@ export type Team = TeamRecord & {
   memberCount: number;
 };
 
+export type TeamDirectoryMember = {
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+};
+
+export type TeamDirectoryItem = TeamRecord & {
+  role: TeamRole | null;
+  joinedAt: string | null;
+  memberCount: number;
+  openTaskCount: number;
+  memberPreview: TeamDirectoryMember[];
+};
+
 export type CreatedTeam = TeamRecord & {
   role: "OWNER";
 };
@@ -37,10 +51,6 @@ export type UpdateTeamInput = {
   name?: string;
   description?: string | null;
 };
-
-export type AddTeamMemberInput =
-  | { username: string }
-  | { email: string };
 
 export type UpdateTeamMemberRoleInput = {
   role: Exclude<TeamRole, "OWNER">;

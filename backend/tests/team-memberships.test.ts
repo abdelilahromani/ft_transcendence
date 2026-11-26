@@ -4,7 +4,11 @@ import { createServer } from "node:http";
 import test from "node:test";
 import jwt from "jsonwebtoken";
 import app from "../src/app";
-import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
+import {
+  GlobalRole,
+  TaskStatus,
+  TeamRole,
+} from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
 
 const testJwtSecret = "team-membership-test-secret";
@@ -69,9 +73,19 @@ test("team membership API respects team roles", async () => {
     });
 
     const text = await response.text();
+    let responseBody: unknown;
+
+    if (text) {
+      try {
+        responseBody = JSON.parse(text);
+      } catch {
+        responseBody = text;
+      }
+    }
+
     return {
       status: response.status,
-      body: text ? JSON.parse(text) : undefined,
+      body: responseBody as any,
     };
   }
 
@@ -122,6 +136,67 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(deletedUserResponse.status, 401);
 
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { avatarUrl: "/uploads/avatars/directory-owner.png" },
+    });
+    await prisma.task.createMany({
+      data: [
+        {
+          title: `Open directory task ${suffix}`,
+          status: TaskStatus.TODO,
+          teamId,
+          createdById: owner.id,
+        },
+        {
+          title: `Finished directory task ${suffix}`,
+          status: TaskStatus.DONE,
+          teamId,
+          createdById: owner.id,
+        },
+      ],
+    });
+
+    const unauthenticatedDirectory = await request(
+      "GET",
+      "/api/teams/directory",
+    );
+    assert.equal(unauthenticatedDirectory.status, 401);
+
+    const outsiderDirectory = await request(
+      "GET",
+      "/api/teams/directory",
+      outsider.id,
+    );
+    assert.equal(outsiderDirectory.status, 200);
+    const outsiderTeam = outsiderDirectory.body.teams.find(
+      (directoryTeam: { id: string }) => directoryTeam.id === teamId,
+    );
+    assert.ok(outsiderTeam);
+    assert.equal(outsiderTeam.role, null);
+    assert.equal(outsiderTeam.joinedAt, null);
+    assert.equal(outsiderTeam.memberCount, 4);
+    assert.equal(outsiderTeam.openTaskCount, 1);
+    assert.equal(outsiderTeam.memberPreview.length, 4);
+    assert.ok(
+      outsiderTeam.memberPreview.some(
+        (preview: { userId: string; avatarUrl: string | null }) =>
+          preview.userId === owner.id &&
+          preview.avatarUrl === "/uploads/avatars/directory-owner.png",
+      ),
+    );
+
+    const memberDirectory = await request(
+      "GET",
+      "/api/teams/directory",
+      member.id,
+    );
+    const memberTeam = memberDirectory.body.teams.find(
+      (directoryTeam: { id: string }) => directoryTeam.id === teamId,
+    );
+    assert.equal(memberTeam.role, TeamRole.MEMBER);
+    assert.ok(memberTeam.joinedAt);
+
     const list = await request("GET", membersPath, member.id);
     assert.equal(list.status, 200);
     assert.equal(list.body.members.length, 4);
@@ -144,32 +219,46 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(invalidTeamId.status, 400);
 
-    const invalidMemberData = await request("POST", membersPath, owner.id, {
-      username: newMember.username,
-      email: newMember.email,
-    });
-    assert.equal(invalidMemberData.status, 400);
-
-    const missingUser = await request("POST", membersPath, owner.id, {
-      username: `missing_${suffix}`,
-    });
-    assert.equal(missingUser.status, 404);
-
-    const added = await request("POST", membersPath, manager.id, {
+    const removedDirectAdd = await request("POST", membersPath, owner.id, {
       username: newMember.username,
     });
-    assert.equal(added.status, 201);
-    assert.equal(added.body.role, TeamRole.MEMBER);
+    assert.equal(removedDirectAdd.status, 404);
 
-    const duplicate = await request("POST", membersPath, owner.id, {
-      email: newMember.email,
+    const membershipBeforeInvitation = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: newMember.id,
+        },
+      },
     });
-    assert.equal(duplicate.status, 409);
+    assert.equal(membershipBeforeInvitation, null);
 
-    const memberAdd = await request("POST", membersPath, member.id, {
-      username: outsider.username,
+    const sentInvitation = await request(
+      "POST",
+      `/api/teams/${teamId}/invitations`,
+      manager.id,
+      { inviteeId: newMember.id },
+    );
+    assert.equal(sentInvitation.status, 201);
+
+    const membershipBeforeAcceptance = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: newMember.id,
+        },
+      },
     });
-    assert.equal(memberAdd.status, 403);
+    assert.equal(membershipBeforeAcceptance, null);
+
+    const acceptedInvitation = await request(
+      "PATCH",
+      `/api/team-invitations/${sentInvitation.body.id}/accept`,
+      newMember.id,
+    );
+    assert.equal(acceptedInvitation.status, 200);
+    assert.equal(acceptedInvitation.body.status, "ACCEPTED");
 
     const memberPath = `${membersPath}/${newMember.id}`;
     const promoted = await request("PATCH", memberPath, owner.id, {

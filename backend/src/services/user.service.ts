@@ -1,6 +1,7 @@
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
 import type {
+  PlatformUsersQuery,
   UpdateProfileInput,
 } from "../validators/user.validator";
 
@@ -101,4 +102,30 @@ export async function getUserProfileService(userId: string) {
   }
 
   return user;
+}
+
+export function getPlatformUsersService(
+  currentUserId: string,
+  query: PlatformUsersQuery,
+) {
+  return prisma.user.findMany({
+    where: {
+      id: { not: currentUserId },
+      ...(query.search
+        ? {
+            username: {
+              contains: query.search,
+              mode: "insensitive" as const,
+            },
+          }
+        : {}),
+    },
+    orderBy: { username: "asc" },
+    take: query.limit,
+    select: {
+      id: true,
+      username: true,
+      avatarUrl: true,
+    },
+  });
 }

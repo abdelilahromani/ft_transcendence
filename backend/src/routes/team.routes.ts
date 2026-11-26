@@ -1,9 +1,9 @@
 import { Router } from "express";
 import {
-  addTeamMember,
   createTeam,
   deleteTeam,
   getTeam,
+  getTeamDirectory,
   getTeamMembers,
   getTeams,
   leaveTeam,
@@ -16,6 +16,10 @@ import { GlobalRole } from "../generated/prisma/enums";
 import { loadCurrentUser } from "../middleware/load-current-user";
 import { requireAuth } from "../middleware/require-auth";
 import { requireGlobalRole } from "../middleware/require-global-role";
+import {
+  getTeamInvitations,
+  sendTeamInvitation,
+} from "../controllers/team-invitation.controller";
 
 const router = Router();
 const canWrite = requireGlobalRole(
@@ -27,8 +31,10 @@ const canWrite = requireGlobalRole(
 router.use(requireAuth, loadCurrentUser);
 
 router.get("/", getTeams);
+router.get("/directory", getTeamDirectory);
+router.get("/:teamId/invitations", getTeamInvitations);
+router.post("/:teamId/invitations", canWrite, sendTeamInvitation);
 router.get("/:teamId/members", getTeamMembers);
-router.post("/:teamId/members", canWrite, addTeamMember);
 router.patch("/:teamId/members/:userId", canWrite, updateTeamMemberRole);
 router.patch("/:teamId/owner", canWrite, transferTeamOwnership);
 router.delete("/:teamId/members/me", leaveTeam);

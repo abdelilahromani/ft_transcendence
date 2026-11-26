@@ -7,6 +7,24 @@ import {
   getTeamInitials,
   getTeamRoleStyle,
 } from "../../utils/teamDisplay";
+import TeamSelect, { type TeamSelectOption } from "./TeamSelect";
+
+type EditableTeamRole = Exclude<TeamRole, "OWNER">;
+
+const roleOptions: TeamSelectOption<EditableTeamRole>[] = [
+  {
+    value: "MEMBER",
+    label: "Member",
+    description: "Standard team access",
+    leading: <span className="size-2.5 shrink-0 rounded-full bg-[#77778c]" />,
+  },
+  {
+    value: "MANAGER",
+    label: "Manager",
+    description: "Manage members and invitations",
+    leading: <span className="size-2.5 shrink-0 rounded-full bg-[#2563eb]" />,
+  },
+];
 
 type Props = {
   member: TeamMember;
@@ -14,7 +32,7 @@ type Props = {
   canRemove: boolean;
   isChangingRole: boolean;
   isRemoving: boolean;
-  onRoleChange: (role: Exclude<TeamRole, "OWNER">) => void;
+  onRoleChange: (role: EditableTeamRole) => void;
   onRemove: () => void;
 };
 
@@ -28,7 +46,7 @@ export default function MemberRow({
   onRemove,
 }: Props) {
   return (
-    <div className="grid gap-4 px-5 py-4 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center">
+    <div className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center md:px-6">
       <div className="flex min-w-0 items-center gap-4">
         {member.avatarUrl ? (
           <img
@@ -51,44 +69,43 @@ export default function MemberRow({
         </div>
       </div>
 
-      <p className="text-sm text-[#55556e]">
+      <p className="text-sm text-[#55556e] md:text-right">
         Joined {formatTeamDate(member.joinedAt)}
       </p>
 
-      {canChangeRole ? (
-        <select
-          value={member.role}
-          onChange={(event) =>
-            onRoleChange(event.target.value as Exclude<TeamRole, "OWNER">)
-          }
-          disabled={isChangingRole || isRemoving}
-          aria-label={`Role for ${member.username}`}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-[#19192f] outline-none focus:border-[#ff6836] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="MEMBER">Member</option>
-          <option value="MANAGER">Manager</option>
-        </select>
-      ) : (
-        <span
-          className={`w-fit rounded-md border px-2.5 py-1 font-mono text-[11px] ${getTeamRoleStyle(member.role)}`}
-        >
-          {member.role}
-        </span>
-      )}
+      <div className="flex items-center gap-2 md:justify-end">
+        {canChangeRole ? (
+          <TeamSelect
+            value={member.role as EditableTeamRole}
+            options={roleOptions}
+            placeholder="Choose role"
+            ariaLabel={`Role for ${member.username}`}
+            disabled={isChangingRole || isRemoving}
+            className="w-36"
+            variant="compact"
+            onChange={onRoleChange}
+          />
+        ) : (
+          <span
+            className={`w-fit rounded-md border px-2.5 py-1 font-mono text-[11px] ${getTeamRoleStyle(member.role)}`}
+          >
+            {member.role}
+          </span>
+        )}
 
-      {canRemove ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={isChangingRole || isRemoving}
-          aria-label={`Remove ${member.username}`}
-          className="cursor-pointer rounded-lg p-2 text-[#55556e] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Trash2 size={17} />
-        </button>
-      ) : (
-        <span className="hidden w-8 sm:block" />
-      )}
+        {canRemove && (
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={isChangingRole || isRemoving}
+            aria-label={`Remove ${member.username}`}
+            title={`Remove ${member.username}`}
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-[#69697e] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

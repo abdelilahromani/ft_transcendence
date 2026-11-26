@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth";
 import {
+  getPlatformUsers,
   getUserProfile,
   updateProfile,
   uploadAvatar
@@ -11,6 +12,7 @@ const router = Router();
 
 router.patch("/me", requireAuth, updateProfile);
 router.post("/me/avatar", requireAuth, upload.single("avatar"), uploadAvatar)
+router.get("/", requireAuth, getPlatformUsers);
 router.get("/:userId", requireAuth, getUserProfile);
 
 export default router;

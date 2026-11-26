@@ -2,10 +2,11 @@ import { z } from "zod";
 import type {
   Request,
   Response,
-  NextFunction 
+  NextFunction
 } from "express";
 
 import {
+  platformUsersQueryValidator,
   updateProfileSchema
 } from "../validators/user.validator";
 
@@ -14,13 +15,47 @@ import {
   UserNotFoundError,
   updateProfileService,
   updateAvatarService,
-  getUserProfileService
+  getUserProfileService,
+  getPlatformUsersService,
 } from "../services/user.service";
 import { validateAvatar } from "../middleware/avatar-upload";
 import { processAvatar } from "../utils/process-avatar";
 import { saveAvatar } from "../utils/save-avatar";
 import { deleteAvatar } from "../utils/delete-avatar";
 import { getCurrentUserService } from "../services/auth.service";
+
+export async function getPlatformUsers(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const currentUserId = req.auth?.userId;
+
+  if (!currentUserId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
+  const result = platformUsersQueryValidator.safeParse(req.query);
+
+  if (!result.success) {
+    res.status(400).json({
+      message: "Invalid user search",
+      errors: z.flattenError(result.error),
+    });
+    return;
+  }
+
+  try {
+    const users = await getPlatformUsersService(
+      currentUserId,
+      result.data,
+    );
+    res.status(200).json({ users });
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function updateProfile(
   req: Request,
@@ -115,14 +150,14 @@ export async function uploadAvatar(
       }
       throw error;
     }
-    
+
   } catch (error) {
     if (error instanceof UserNotFoundError) {
       return res.status(404).json({
         message: error.message
       })
     }
-    next(error);    
+    next(error);
   }
 }
 
