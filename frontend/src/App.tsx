@@ -51,6 +51,7 @@ export default function App() {
             <Route index element={<Teams />} />
             <Route path=":teamId">
               <Route index element={<TeamOverview />} />
+              <Route path="chat" element={<Messages />} />
               <Route path="members" element={<TeamMembers />} />
               <Route path="tasks" element={<TeamTasks />} />
             </Route>

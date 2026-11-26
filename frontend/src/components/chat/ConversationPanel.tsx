@@ -12,6 +12,8 @@ import MessageComposer from "./MessageComposer";
 type ConversationPanelProps = {
   conversation: Conversation;
   currentUserId: string;
+  backTo: string;
+  backLabel: string;
 };
 
 function getConversationTitle(
@@ -40,6 +42,8 @@ function getConversationTitle(
 export default function ConversationPanel({
   conversation,
   currentUserId,
+  backTo,
+  backLabel,
 }: ConversationPanelProps) {
   const {
     data,
@@ -133,8 +137,8 @@ export default function ConversationPanel({
       <header className="border-b border-gray-200 px-3 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <Link
-            to="/app/messages"
-            aria-label="Back to conversations"
+            to={backTo}
+            aria-label={backLabel}
             className="shrink-0 rounded-md p-1 text-gray-600 hover:bg-gray-100 lg:hidden"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />

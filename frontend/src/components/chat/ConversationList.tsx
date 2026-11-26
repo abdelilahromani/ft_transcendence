@@ -80,7 +80,11 @@ export default function ConversationList({
         return (
           <NavLink
             key={conversation.id}
-            to={`/app/messages/${conversation.id}`}
+            to={
+              conversation.type === "TEAM" && conversation.teamId
+                ? `/app/teams/${conversation.teamId}/chat`
+                : `/app/messages/${conversation.id}`
+            }
             className={({ isActive }) =>
               [
                 "flex items-center gap-3 rounded-lg px-3 py-2",
