@@ -5,20 +5,52 @@ import {
   Home,
   ListTodo,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Users,
   UsersRound,
+  X,
 } from "lucide-react";
 import TeamsSection from "./TeamsSection";
 import { useTeams } from "../../hooks/useTeams";
 import AccountMenu from "../auth/AccountMenu";
 
-export default function AppSidebar() {
+type AppSidebarProps = {
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  desktopCollapsed: boolean;
+  onToggleDesktop: () => void;
+};
+
+export default function AppSidebar({
+  mobileOpen,
+  onCloseMobile,
+  desktopCollapsed,
+  onToggleDesktop,
+}: AppSidebarProps) {
   const { data: teams = [], isPending, isError } = useTeams();
 
   return (
-    <aside className="flex min-h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white">
-      <div className=" py-2.5 px-4 border-gray-200 border-b flex gap-4 justify-between items-center">
+    <aside
+      id="app-sidebar"
+      aria-label="App navigation"
+      className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-20 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
+        mobileOpen
+          ? "visible translate-x-0"
+          : "invisible -translate-x-full lg:visible"
+      } ${desktopCollapsed ? "lg:w-16" : "lg:w-60"}`}
+      onClickCapture={(event) => {
+        if (
+          mobileOpen &&
+          event.target instanceof Element &&
+          event.target.closest("a")
+        ) {
+          onCloseMobile();
+        }
+      }}
+    >
+      <div className={`flex items-center justify-between gap-1 border-b border-gray-200 px-3 py-2.5 ${desktopCollapsed ? "lg:flex-col lg:px-1 lg:py-2" : ""}`}>
         <Link to="/" className="flex items-center gap-3">
           <div className="relative h-7 w-7 shrink-0">
             <svg
@@ -42,32 +74,61 @@ export default function AppSidebar() {
             </svg>
           </div>
 
-          <span className="text-lg font-bold tracking-tight">TeamRoom</span>
+          <span className={`text-lg font-bold tracking-tight ${desktopCollapsed ? "lg:hidden" : ""}`}>
+            TeamRoom
+          </span>
         </Link>
 
-        <Link
-          to="/app/teams?create=true"
-          aria-label="Create team"
-          className="cursor-pointer rounded-lg p-2 hover:bg-gray-200"
-        >
-          <Plus size={16} />
-        </Link>
+        <div className="flex items-center">
+          <Link
+            to="/app/teams?create=true"
+            aria-label="Create team"
+            title="Create team"
+            className={`cursor-pointer rounded-lg p-2 hover:bg-gray-200 ${desktopCollapsed ? "lg:hidden" : ""}`}
+          >
+            <Plus size={16} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            aria-label="Close navigation"
+            onClick={onCloseMobile}
+            className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!desktopCollapsed}
+            onClick={onToggleDesktop}
+            title={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
+          >
+            {desktopCollapsed ? (
+              <PanelLeftOpen className="size-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
-      <nav className="flex flex-col gap-y-1 p-2.5 text-gray-600">
-        <SidebarLink to="/app" icon={Home} label="Home" end />
-        <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" />
-        <SidebarLink to="/app/teams" icon={Users} label="Teams" end />
-        <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" />
-        <SidebarLink to="/app/people" icon={UsersRound} label="People" />
+      <nav className="flex min-h-0 flex-1 flex-col gap-y-1 overflow-y-auto p-2.5 text-gray-600">
+        <SidebarLink to="/app" icon={Home} label="Home" end compact={desktopCollapsed} />
+        <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" compact={desktopCollapsed} />
+        <SidebarLink to="/app/teams" icon={Users} label="Teams" end compact={desktopCollapsed} />
+        <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
+        <SidebarLink to="/app/people" icon={UsersRound} label="People" compact={desktopCollapsed} />
         <TeamsSection
           teams={teams}
           isLoading={isPending}
           hasError={isError}
+          compact={desktopCollapsed}
+          onNavigate={onCloseMobile}
         />
-        <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" />
+        <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" compact={desktopCollapsed} />
       </nav>
-      <AccountMenu />
+      <AccountMenu compact={desktopCollapsed} onNavigate={onCloseMobile} />
     </aside>
   );
 }

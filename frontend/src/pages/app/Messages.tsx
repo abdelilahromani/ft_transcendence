@@ -36,9 +36,9 @@ export default function Messages() {
     conversationsError || currentUserError;
 
   return (
-    <section className="grid min-h-screen grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <section className="grid h-[calc(100dvh-3.5rem)] grid-cols-1 grid-rows-[minmax(0,1fr)] lg:h-dvh lg:grid-cols-[18rem_minmax(0,1fr)]">
       <aside
-        className={`border-r border-gray-200 bg-white p-4 ${
+        className={`min-h-0 overflow-y-auto border-r border-gray-200 bg-white p-4 ${
           conversationId ? "hidden lg:block" : "block"
         }`}
       >
@@ -67,12 +67,12 @@ export default function Messages() {
       </aside>
 
       <div
-        className={`min-w-0 ${
+        className={`min-h-0 min-w-0 ${
           conversationId ? "block" : "hidden lg:block"
         }`}
       >
         {!conversationId && (
-          <div className="flex h-screen items-center justify-center p-6">
+          <div className="flex h-full items-center justify-center p-6">
             <p className="text-sm text-gray-500">
               Select a conversation to start chatting.
             </p>
@@ -92,7 +92,7 @@ export default function Messages() {
           !conversationsPending &&
           !conversationsError &&
           !selectedConversation && (
-            <div className="flex h-screen items-center justify-center p-6">
+            <div className="flex h-full items-center justify-center p-6">
               <p role="alert" className="text-sm text-red-600">
                 Conversation not found.
               </p>

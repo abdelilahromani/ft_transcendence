@@ -13,9 +13,10 @@ import { useCreateTeamConversation } from "../../hooks/useConversations";
 type Props = {
   team: Team;
   expanded: boolean;
+  onNavigate?: () => void;
 };
 
-export default function TeamSidebarItem({ team, expanded }: Props) {
+export default function TeamSidebarItem({ team, expanded, onNavigate }: Props) {
   const navigate = useNavigate();
   const createTeamConversation = useCreateTeamConversation();
   const basePath = `/app/teams/${team.id}`;
@@ -24,6 +25,7 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
   function handleClick() {
     if (!expanded) {
       navigate(basePath);
+      onNavigate?.();
     }
   }
 
@@ -35,6 +37,7 @@ export default function TeamSidebarItem({ team, expanded }: Props) {
       {
         onSuccess: (conversation) => {
           navigate(`/app/messages/${conversation.id}`);
+          onNavigate?.();
         },
       },
     );

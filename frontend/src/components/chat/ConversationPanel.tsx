@@ -129,7 +129,7 @@ export default function ConversationPanel({
     otherUserId !== undefined && isOnline(otherUserId);
 
   return (
-    <section className="flex h-screen min-w-0 flex-col bg-white">
+    <section className="flex h-full min-w-0 flex-col bg-white">
       <header className="border-b border-gray-200 px-3 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <Link
