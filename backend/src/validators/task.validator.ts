@@ -7,9 +7,9 @@ export const createTaskSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
-  deadline: z.iso.datetime().optional(),
+  deadline: z.iso.datetime().nullable().optional(),
   teamId: z.string().min(1),
-  assigneeId: z.string().min(1).optional(),
+  assigneeId: z.uuid().nullable().optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
