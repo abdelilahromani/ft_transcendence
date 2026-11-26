@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { UserRound, UsersRound } from "lucide-react";
 import type { Conversation } from "../../types/conversation";
-import { useRealtime } from "../../realtime/RealtimeProvider";
+import { useRealtime } from "../../realtime/useRealtime";
 
 type ConversationListProps = {
   conversations: Conversation[];

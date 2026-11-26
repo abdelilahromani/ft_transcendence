@@ -1,6 +1,4 @@
 import {
-  createContext,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -14,22 +12,12 @@ import {
 } from "../hooks/useMessages";
 import { conversationKeys } from "../hooks/useConversations";
 import type { Message } from "../types/message";
+import {
+  RealtimeContext,
+  type ConnectionStatus,
+} from "./realtimeContext";
 import { socket } from "./socket";
-
-type ConnectionStatus =
-  | "connecting"
-  | "connected"
-  | "disconnected";
-
-type RealtimeContextValue = {
-  connectionStatus: ConnectionStatus;
-  onlineUserIds: ReadonlySet<string>;
-  isOnline: (userId: string) => boolean;
-  presenceReady: boolean;
-};
-
-const RealtimeContext =
-  createContext<RealtimeContextValue | null>(null);
+import { teamKeys } from "../hooks/useTeams";
 
 type RealtimeProviderProps = {
   children: ReactNode;
@@ -59,6 +47,9 @@ export function RealtimeProvider({
       });
       void queryClient.invalidateQueries({
         queryKey: messageKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tasks"],
       });
     }
 
@@ -91,6 +82,20 @@ export function RealtimeProvider({
       });
     }
 
+    function handleTeamDeleted(data: { teamId: string }) {
+      queryClient.removeQueries({
+        queryKey: teamKeys.detail(data.teamId),
+      });
+
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.all,
+      });
+
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.all,
+      });
+    }
+
     function handlePresenceSnapshot(data: {
       onlineUserIds: string[];
     }) {
@@ -120,6 +125,12 @@ export function RealtimeProvider({
       });
     }
 
+    function handleTaskChanged() {
+      void queryClient.invalidateQueries({
+        queryKey: ["tasks"],
+      });
+    }
+
     // Register listeners before connecting.
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
@@ -128,6 +139,10 @@ export function RealtimeProvider({
     socket.on("conversation:created", handleConversationCreated);
     socket.on("presence:snapshot", handlePresenceSnapshot);
     socket.on("presence:changed", handlePresenceChanged);
+    socket.on("task:created", handleTaskChanged);
+    socket.on("task:updated", handleTaskChanged);
+    socket.on("task:deleted", handleTaskChanged);
+    socket.on("team:deleted", handleTeamDeleted);
 
     socket.connect();
 
@@ -140,6 +155,10 @@ export function RealtimeProvider({
       socket.off("conversation:created", handleConversationCreated);
       socket.off("presence:snapshot", handlePresenceSnapshot);
       socket.off("presence:changed", handlePresenceChanged);
+      socket.off("task:created", handleTaskChanged);
+      socket.off("task:updated", handleTaskChanged);
+      socket.off("task:deleted", handleTaskChanged);
+      socket.off("team:deleted", handleTeamDeleted);
 
       socket.disconnect();
     };
@@ -160,16 +179,4 @@ export function RealtimeProvider({
       {children}
     </RealtimeContext.Provider>
   );
-}
-
-export function useRealtime() {
-  const context = useContext(RealtimeContext);
-
-  if (!context) {
-    throw new Error(
-      "useRealtime must be used inside RealtimeProvider",
-    );
-  }
-
-  return context;
 }

@@ -36,8 +36,12 @@ export default function Messages() {
     conversationsError || currentUserError;
 
   return (
-    <section className="grid min-h-screen grid-cols-[18rem_1fr]">
-      <aside className="border-r border-gray-200 bg-white p-4">
+    <section className="grid min-h-screen grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <aside
+        className={`border-r border-gray-200 bg-white p-4 ${
+          conversationId ? "hidden lg:block" : "block"
+        }`}
+      >
         <h1 className="text-xl font-bold text-[#1a1a2e]">
           Conversations
         </h1>
@@ -62,7 +66,11 @@ export default function Messages() {
         )}
       </aside>
 
-      <div className="min-w-0">
+      <div
+        className={`min-w-0 ${
+          conversationId ? "block" : "hidden lg:block"
+        }`}
+      >
         {!conversationId && (
           <div className="flex h-screen items-center justify-center p-6">
             <p className="text-sm text-gray-500">
