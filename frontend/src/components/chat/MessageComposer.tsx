@@ -5,6 +5,7 @@ import {
 } from "react";
 import { Send } from "lucide-react";
 import { useSendMessage } from "../../hooks/useMessages";
+import { getApiFieldError } from "../../utils/apiClient";
 
 type MessageComposerProps = {
   conversationId: string;
@@ -56,6 +57,9 @@ export default function MessageComposer({
       event.currentTarget.form?.requestSubmit();
     }
   }
+  const contentError = sendMessageMutation.isError
+    ? getApiFieldError(sendMessageMutation.error, "content")
+    : undefined;
 
   return (
     <form
@@ -104,7 +108,7 @@ export default function MessageComposer({
 
       {sendMessageMutation.isError && (
         <p role="alert" className="text-sm text-red-600">
-          {sendMessageMutation.error.message}
+          {contentError ?? sendMessageMutation.error.message}
         </p>
       )}
     </form>
