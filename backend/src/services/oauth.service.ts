@@ -2,6 +2,8 @@ import { user42ProfileSchema, tokenResponseSchema } from "../validators/auth.val
 import type { User42Profile } from "../validators/auth.validator";
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { importIntraAvatar } from "../utils/import-intra-avatar";
+import { deleteAvatar } from "../utils/delete-avatar";
 
 export class OAuthAccountConflictError extends Error {
   constructor(message: string) {
@@ -79,8 +81,12 @@ export async function get42UserProfile(accessToken: string) {
   return result.data;
 }
 
-export async function findOrCreate42User(profile: User42Profile) {
+export async function findOrCreate42User(profile: User42Profile, accessToken: string) {
   const intraId = String(profile.id);
+  const intraAvatarUrl =
+    profile.image?.link ??
+    profile.image_url ??
+    null;
 
   const existingUser = await prisma.user.findUnique({
     where: {
@@ -89,7 +95,48 @@ export async function findOrCreate42User(profile: User42Profile) {
   });
 
   if (existingUser) {
-    return existingUser;
+    const currentAvatar = existingUser.avatarUrl;
+
+    const needsAvatar =
+      currentAvatar === null ||
+      currentAvatar === "/avatars/default.svg" ||
+      currentAvatar.startsWith("https://cdn.intra.42.fr/");
+
+    if (!needsAvatar) {
+      return existingUser;
+    }
+
+    const importedAvatar = intraAvatarUrl
+      ? await importIntraAvatar(intraAvatarUrl, accessToken)
+      : null;
+
+    try {
+      const updated = await prisma.user.updateMany({
+        where: {
+          id: existingUser.id,
+          avatarUrl: currentAvatar,
+        },
+        data: {
+          avatarUrl: importedAvatar ?? "/avatars/default.svg",
+        },
+      });
+
+      if (updated.count === 0 && importedAvatar) {
+        await deleteAvatar(importedAvatar);
+      }
+    } catch (error) {
+      if (importedAvatar) {
+        await deleteAvatar(importedAvatar).catch(() => {});
+      }
+
+      throw error;
+    }
+
+    return await prisma.user.findUniqueOrThrow({
+      where: {
+        id: existingUser.id,
+      },
+    });
   }
 
   const existingEmail = await prisma.user.findUnique({
@@ -116,17 +163,25 @@ export async function findOrCreate42User(profile: User42Profile) {
     );
   }
 
+  const importedAvatar = intraAvatarUrl
+    ? await importIntraAvatar(intraAvatarUrl, accessToken)
+    :null;
+
   try {
     const user = await prisma.user.create({
       data: {
         username: profile.login,
         email: profile.email,
         intraId,
-        passwordHash: null
+        passwordHash: null,
+        avatarUrl: importedAvatar ?? "/avatars/default.svg",
       }
     });
     return user;
   } catch (error) {
+    if (importedAvatar) {
+      await deleteAvatar(importedAvatar).catch(() => {});
+    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
