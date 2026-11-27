@@ -79,7 +79,7 @@ export default function MessageList({
             </div>
 
             <div
-              className={`flex max-w-[75%] flex-col ${
+              className={`flex min-w-0 max-w-[75%] flex-col lg:max-w-2xl ${
                 isCurrentUser
                   ? "items-end"
                   : "items-start"
@@ -107,7 +107,7 @@ export default function MessageList({
               </div>
 
               <p
-                className={`mt-1 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-6 ${
+                className={`mt-1 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-sm leading-6 ${
                   isCurrentUser
                     ? "rounded-tr-sm bg-[#f97345] text-white"
                     : "rounded-tl-sm bg-gray-100 text-[#303044]"
