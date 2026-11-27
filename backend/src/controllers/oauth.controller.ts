@@ -81,7 +81,7 @@ export async function callback42OAuth(
 
     const profile = await get42UserProfile(accessToken);
 
-    const user = await findOrCreate42User(profile);
+    const user = await findOrCreate42User(profile, accessToken);;
 
     const token = jwt.sign(
       { userId: user.id },
