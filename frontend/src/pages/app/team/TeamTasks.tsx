@@ -11,6 +11,12 @@ import Divider from "../../../components/Divider";
 import { useParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  apiRequest,
+  getApiErrorMessage,
+  getApiFieldError,
+  getApiFormError,
+} from "../../../utils/apiClient";
 
 type CurrentUser = {
   id: string;
@@ -21,16 +27,9 @@ export default function TeamTasks() {
   const { teamId } = useParams<{ teamId: string }>();
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery<CurrentUser>({
+  const { data: user, error: userError } = useQuery<CurrentUser>({
     queryKey: ["auth", "me"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/me", {
-        credentials: "include",
-      });
-
-      if (!res.ok) throw new Error("Failed to get user");
-      return res.json();
-    },
+    queryFn: () => apiRequest<CurrentUser>("/auth/me"),
   });
 
   const [search, setSearch] = useState("");
@@ -63,7 +62,13 @@ export default function TeamTasks() {
     order: sort === "updatedAt" ? "desc" : "asc",
   };
 
-  const { data, isPending, isError, isFetching } = useTasks(filters);
+  const {
+    data,
+    isPending,
+    isError,
+    isFetching,
+    error: tasksError,
+  } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
   const currentTeam = data?.filters.teams.find((team) => team.id === teamId);
@@ -80,24 +85,11 @@ export default function TeamTasks() {
   );
 
   const updateTask = useMutation({
-    mutationFn: async ({
-      taskId,
-      status,
-    }: {
-      taskId: string;
-      status: TaskStatus;
-    }) => {
-      const res = await fetch(`/api/tasks/${taskId}`, {
+    mutationFn: ({ taskId, status }: { taskId: string; status: TaskStatus }) =>
+      apiRequest(`/tasks/${taskId}`, {
         method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
-      });
-
-      if (!res.ok) throw new Error("Failed to update task");
-
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     },
@@ -258,9 +250,16 @@ export default function TeamTasks() {
         </div>
       </div>
 
+      {userError && (
+        <p className="mb-3 text-sm text-red-600" role="alert">
+          {getApiErrorMessage(userError, "Failed to load user")}
+        </p>
+      )}
+
       {updateTask.isError && (
-        <p className="mb-3 text-sm text-red-600">
-          Failed to update task status.
+        <p className="mb-3 text-sm text-red-600" role="alert">
+          {getApiFieldError(updateTask.error, "status") ||
+            getApiFormError(updateTask.error, "Failed to update task status")}
         </p>
       )}
 
@@ -268,7 +267,9 @@ export default function TeamTasks() {
         {isPending ? (
           <p className="p-5 text-sm text-gray-500">Loading tasks...</p>
         ) : isError ? (
-          <p className="p-5 text-sm text-red-600">Failed to load tasks.</p>
+          <p className="p-5 text-sm text-red-600" role="alert">
+            {getApiErrorMessage(tasksError, "Failed to load tasks")}
+          </p>
         ) : (
           <div
             className={`transition-opacity duration-200 ${
@@ -280,9 +281,10 @@ export default function TeamTasks() {
               currentUserId={user?.id ?? ""}
               memberships={memberships}
               onTaskClick={setDetailsTask}
-              onStatusChange={(taskId, status) =>
-                updateTask.mutate({ taskId, status })
-              }
+              onStatusChange={(taskId, status) => {
+                updateTask.reset();
+                updateTask.mutate({ taskId, status });
+              }}
             />
 
             <Pagination

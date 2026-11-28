@@ -1,7 +1,8 @@
+import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, CalendarDays, Trash2 } from "lucide-react";
-import type { Task } from "../../types/task";
 import type { TeamRole } from "../../types/team";
+import type { Task } from "../../types/task";
 
 type Props = {
   task: Task;
@@ -24,19 +25,11 @@ export default function TaskDetails({
   const canEdit = canManage || task.assigneeId === currentUserId;
 
   const deleteTask = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/tasks/${task.id}`, {
+    mutationFn: () =>
+      apiRequest(`/tasks/${task.id}`, {
         method: "DELETE",
-        credentials: "include",
-      });
+      }),
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(
-          data?.message || data?.error || "Failed to delete task",
-        );
-      }
-    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       onClose();
@@ -137,7 +130,7 @@ export default function TaskDetails({
 
         {deleteTask.isError && (
           <p role="alert" className="mx-6 mb-4 text-sm text-red-600">
-            {deleteTask.error.message}
+            {getApiErrorMessage(deleteTask.error, "Failed to delete task")}
           </p>
         )}
 
