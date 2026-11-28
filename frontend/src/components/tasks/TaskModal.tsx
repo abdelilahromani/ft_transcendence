@@ -1,8 +1,12 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-
 import type { Task, TaskStatus, TasksResponse } from "../../types/task";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  getApiFieldError,
+  getApiFormError,
+  apiRequest,
+} from "../../utils/apiClient";
+import { X } from "lucide-react";
+import { useState } from "react";
 
 type Props = {
   task?: Task | null;
@@ -52,7 +56,7 @@ export default function TaskModal({
     "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 disabled:bg-gray-50 disabled:text-gray-500";
 
   const saveTask = useMutation({
-    mutationFn: async () => {
+    mutationFn: () => {
       const body =
         isEdit && !canManage
           ? { status }
@@ -67,32 +71,10 @@ export default function TaskModal({
               ...(!isEdit ? { teamId } : {}),
             };
 
-      const res = await fetch(isEdit ? `/api/tasks/${task.id}` : "/api/tasks", {
+      return apiRequest(isEdit ? `/tasks/${task!.id}` : "/tasks", {
         method: isEdit ? "PUT" : "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        const issues = data?.issues ?? data?.errors;
-
-        const message =
-          Array.isArray(issues) && issues.length
-            ? issues
-                .map((issue: { message: string }) => issue.message)
-                .join(", ")
-            : typeof data?.error === "string"
-              ? data.error
-              : typeof data?.message === "string"
-                ? data.message
-                : "Failed to save task";
-
-        throw new Error(message);
-      }
-
-      return res.json();
     },
 
     onSuccess: () => {
@@ -100,6 +82,8 @@ export default function TaskModal({
       onClose();
     },
   });
+
+  const formError = getApiFormError(saveTask.error);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -123,20 +107,31 @@ export default function TaskModal({
           className="max-h-[75vh] space-y-4 overflow-y-auto p-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!isEdit || canEditStatus) saveTask.mutate();
+            if (!isEdit || canEditStatus) {
+              saveTask.reset();
+              saveTask.mutate();
+            }
           }}
         >
           <div>
             <label className="mb-1 block text-sm font-medium">Title</label>
             <input
               required
-              maxLength={200}
               disabled={isEdit && !canManage}
               className={inputClass}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                saveTask.reset();
+              }}
               placeholder="Task title"
             />
+
+            {getApiFieldError(saveTask.error, "title") && (
+              <p className="mt-1 text-xs text-red-600">
+                {getApiFieldError(saveTask.error, "title")}
+              </p>
+            )}
           </div>
 
           <div>
@@ -148,9 +143,18 @@ export default function TaskModal({
               disabled={isEdit && !canManage}
               className={inputClass}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                saveTask.reset();
+              }}
               placeholder="Task description"
             />
+
+            {getApiFieldError(saveTask.error, "description") && (
+              <p className="mt-1 text-xs text-red-600">
+                {getApiFieldError(saveTask.error, "description")}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -164,6 +168,7 @@ export default function TaskModal({
                 onChange={(e) => {
                   setTeamId(e.target.value);
                   setAssigneeId("");
+                  saveTask.reset();
                 }}
               >
                 {isEdit ? (
@@ -176,6 +181,12 @@ export default function TaskModal({
                   ))
                 )}
               </select>
+
+              {getApiFieldError(saveTask.error, "teamId") && (
+                <p className="mt-1 text-xs text-red-600">
+                  {getApiFieldError(saveTask.error, "teamId")}
+                </p>
+              )}
             </div>
 
             <div>
@@ -184,12 +195,21 @@ export default function TaskModal({
                 disabled={isEdit && !canEditStatus}
                 className={inputClass}
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                onChange={(e) => {
+                  setStatus(e.target.value as TaskStatus);
+                  saveTask.reset();
+                }}
               >
                 <option value="TODO">To do</option>
                 <option value="IN_PROGRESS">In progress</option>
                 <option value="DONE">Done</option>
               </select>
+
+              {getApiFieldError(saveTask.error, "status") && (
+                <p className="mt-1 text-xs text-red-600">
+                  {getApiFieldError(saveTask.error, "status")}
+                </p>
+              )}
             </div>
 
             <div>
@@ -198,7 +218,10 @@ export default function TaskModal({
                 disabled={isEdit && !canManage}
                 className={inputClass}
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
+                onChange={(e) => {
+                  setAssigneeId(e.target.value);
+                  saveTask.reset();
+                }}
               >
                 <option value="">Unassigned</option>
                 {teamAssignees.map((user) => (
@@ -207,6 +230,12 @@ export default function TaskModal({
                   </option>
                 ))}
               </select>
+
+              {getApiFieldError(saveTask.error, "assigneeId") && (
+                <p className="mt-1 text-xs text-red-600">
+                  {getApiFieldError(saveTask.error, "assigneeId")}
+                </p>
+              )}
             </div>
 
             <div>
@@ -217,17 +246,26 @@ export default function TaskModal({
                 disabled={isEdit && !canManage}
                 className={inputClass}
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                onChange={(e) => {
+                  setDeadline(e.target.value);
+                  saveTask.reset();
+                }}
               />
+
+              {getApiFieldError(saveTask.error, "deadline") && (
+                <p className="mt-1 text-xs text-red-600">
+                  {getApiFieldError(saveTask.error, "deadline")}
+                </p>
+              )}
             </div>
           </div>
 
-          {saveTask.isError && (
+          {saveTask.isError && formError && (
             <p
               role="alert"
               className="rounded-md bg-red-50 p-3 text-sm text-red-600"
             >
-              {saveTask.error.message}
+              {formError}
             </p>
           )}
 
