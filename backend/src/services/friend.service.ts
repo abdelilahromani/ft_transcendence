@@ -57,6 +57,12 @@ export class FriendNotFoundError extends Error {
   }
 }
 
+export class NotRequestSenderError extends Error {
+  constructor() {
+    super("You are not the sender of this friend request");
+    this.name = "NotRequestSenderError";
+  }
+}
 
 export async function sendFriendRequestService(
   senderId: string,
@@ -297,4 +303,71 @@ export async function getPendingFriendRequestsService(userId: string) {
   });
 
   return requests;
+}
+
+export async function getOutgoingFriendRequestsService(
+  userId: string
+) {
+  const requests = await prisma.friendship.findMany({
+    where: {
+      requestorId: userId,
+      status: "WAITING",
+    },
+    include: {
+      receiver: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  return requests;
+}
+
+export async function cancelFriendRequestService(
+  senderId: string,
+  friendshipId: string
+) {
+  const friendship = await prisma.friendship.findUnique({
+    where: {
+      id: friendshipId,
+    },
+  });
+
+  if (!friendship) {
+    throw new FriendRequestNotFoundError();
+  }
+
+  if (friendship.requestorId !== senderId) {
+    throw new NotRequestSenderError();
+  }
+
+  if (friendship.status !== "WAITING") {
+    throw new FriendRequestNotPendingError();
+  }
+
+  try {
+    return await prisma.friendship.delete({
+      where: {
+        id: friendshipId,
+        requestorId: senderId,
+        status: "WAITING",
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      throw new FriendRequestNotPendingError();
+    }
+
+    throw error;
+  }
 }

@@ -9,6 +9,7 @@ type Props = {
   nested?: boolean;
   compact?: boolean;
   badge?: number;
+  badgeLabel?: string;
 };
 
 export default function SidebarLink({
@@ -19,6 +20,7 @@ export default function SidebarLink({
   nested = false,
   compact = false,
   badge,
+  badgeLabel = "pending invitations",
 }: Props) {
   return (
     <NavLink
@@ -45,9 +47,9 @@ export default function SidebarLink({
             {label}
           </span>
           {badge !== undefined && badge > 0 && (
-            <span
-              className={`flex min-w-5 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[10px] font-bold text-[#c54c25] ${compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}`}
-              aria-label={`${badge} pending invitations`}
+            <span 
+              className={`flex size-5 shrink-0 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[11px] font-bold text-[#c54c25] ${compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}`}
+              aria-label={`${badge} ${badgeLabel}`}
             >
               {badge > 99 ? "99+" : badge}
             </span>
