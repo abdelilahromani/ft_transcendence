@@ -216,9 +216,9 @@ If another service rejects or fails, its controller does not emit the correspond
 
 ## Current client and browser status
 
-The backend flows are implemented and covered by backend integration tests, including an Nginx-stack test. The current React source does not initialize Socket.IO or implement chat/presence listeners. Therefore a complete end-user chat flow is not yet present in the inspected frontend even though the backend supports it.
+The backend flows are implemented and covered by backend integration tests, including an Nginx-stack test. The React app connects through Socket.IO, updates chat history from message events, and shows friend presence from snapshot and change events.
 
-Socket.IO supports current Firefox and Edge. Real compatibility also depends on cookie policy, proxy upgrade handling, reconnection UI, and every frontend API used. The repository has Playwright as a frontend dev dependency, but no inspected cross-browser application tests proving all features in the unfinished UI.
+Firefox and Edge compatibility testing is deferred. It will require checking cookie policy, proxy upgrade handling, reconnection behavior, and the full UI in both browsers.
 
 ## Consistency and race considerations
 
