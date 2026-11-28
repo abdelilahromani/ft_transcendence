@@ -6,7 +6,9 @@ import {
   rejectFriendRequest,
   removeFriend,
   sendFriendRequest,
-  getPendingFriendRequests
+  getPendingFriendRequests,
+  getOutgoingFriendRequests,
+  cancelFriendRequest
 } from "../controllers/friend.controller"
 
 const router = Router();
@@ -17,5 +19,7 @@ router.delete("/requests/:friendshipId", requireAuth, rejectFriendRequest);
 router.get("/requests", requireAuth, getPendingFriendRequests);
 router.get("/", requireAuth, getFriends);
 router.delete("/:userId", requireAuth, removeFriend);
+router.get("/requests/outgoing", requireAuth, getOutgoingFriendRequests);
+router.delete("/requests/:friendshipId/cancel", requireAuth, cancelFriendRequest);
 
 export default router;

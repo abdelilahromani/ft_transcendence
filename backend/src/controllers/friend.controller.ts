@@ -20,7 +20,10 @@ import {
   rejectFriendRequestService, 
   removeFriendService, 
   sendFriendRequestService,
-  getPendingFriendRequestsService
+  getPendingFriendRequestsService,
+  getOutgoingFriendRequestsService,
+  cancelFriendRequestService,
+  NotRequestSenderError,
 } from "../services/friend.service";
 
 export async function sendFriendRequest(
@@ -298,6 +301,83 @@ export async function getPendingFriendRequests(
     });
 
   } catch (error) {
+    next(error);
+  }
+}
+
+export async function getOutgoingFriendRequests(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const requests = await getOutgoingFriendRequestsService(userId);
+
+    return res.status(200).json({
+      requests,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function cancelFriendRequest(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const senderId = req.auth?.userId;
+
+    if (!senderId) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const result = z.uuid().safeParse(req.params.friendshipId);
+
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid friendship ID",
+      });
+    }
+
+    await cancelFriendRequestService(
+      senderId,
+      result.data
+    );
+
+    return res.status(200).json({
+      message: "Friend request cancelled successfully",
+    });
+  } catch (error) {
+    if (error instanceof FriendRequestNotFoundError) {
+      return res.status(404).json({
+        message: error.message,
+      });
+    }
+
+    if (error instanceof NotRequestSenderError) {
+      return res.status(403).json({
+        message: error.message,
+      });
+    }
+
+    if (error instanceof FriendRequestNotPendingError) {
+      return res.status(409).json({
+        message: error.message,
+      });
+    }
+
     next(error);
   }
 }

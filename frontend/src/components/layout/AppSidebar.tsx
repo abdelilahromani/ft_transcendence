@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import SidebarLink from "./SidebarLink";
+import { useQuery } from "@tanstack/react-query";
+import { getPendingFriendRequests } from "../../utils/friendsApi";
 import {
   CodeXml,
   Home,
@@ -37,6 +39,13 @@ export default function AppSidebar({
     (invitation) => invitation.status === "PENDING",
   ).length;
 
+  const { data: friendRequests = [] } = useQuery({
+    queryKey: ["friendRequests"],
+    queryFn: getPendingFriendRequests,
+    refetchInterval: 5000,
+  });
+
+  const pendingFriendRequestCount = friendRequests.length;
   return (
     <aside
       id="app-sidebar"
@@ -131,7 +140,14 @@ export default function AppSidebar({
           compact={desktopCollapsed}
         />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
-        <SidebarLink to="/app/people" icon={UsersRound} label="People" compact={desktopCollapsed} />
+        <SidebarLink
+          to="/app/people"
+          icon={UsersRound}
+          label="People"
+          badge={pendingFriendRequestCount}
+          badgeLabel="pending friend requests"
+          compact={desktopCollapsed}
+        />
         <TeamsSection
           teams={teams}
           isLoading={isPending}
