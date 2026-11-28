@@ -102,20 +102,18 @@ export default function AppSidebar({
           >
             <X className="size-5" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!desktopCollapsed}
-            onClick={onToggleDesktop}
-            title={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
-          >
-            {desktopCollapsed ? (
-              <PanelLeftOpen className="size-4" aria-hidden="true" />
-            ) : (
+          {!desktopCollapsed && (
+            <button
+              type="button"
+              aria-label="Collapse sidebar"
+              aria-expanded={true}
+              onClick={onToggleDesktop}
+              title="Collapse sidebar"
+              className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
+            >
               <PanelLeftClose className="size-4" aria-hidden="true" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </div>
 
@@ -141,6 +139,20 @@ export default function AppSidebar({
         />
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" compact={desktopCollapsed} />
       </nav>
+      {desktopCollapsed && (
+        <div className="hidden justify-center border-t border-gray-200 p-2 lg:flex">
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            aria-expanded={false}
+            onClick={onToggleDesktop}
+            title="Expand sidebar"
+            className="rounded-lg p-2 hover:bg-gray-100"
+          >
+            <PanelLeftOpen className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <AccountMenu compact={desktopCollapsed} onNavigate={onCloseMobile} />
     </aside>
   );
