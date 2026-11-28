@@ -46,11 +46,10 @@ function startBackend(port: number) {
 
   return new Promise<ChildProcess>((resolve, reject) => {
     let output = "";
-    // Cold starts can be slower when this workspace is mounted from Windows in WSL.
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error(`Timed out starting backend:\n${output}`));
-    }, 20_000);
+    }, 5_000);
 
     const handleOutput = (chunk: Buffer) => {
       output += chunk.toString();
