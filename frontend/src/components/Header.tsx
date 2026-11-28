@@ -46,7 +46,7 @@ export default function Header({ children }: HeaderProps) {
       />
 
       {/* navbar */}
-      <nav className="relative mx-auto flex h-[72px] max-w-[1000px] items-center justify-between px-5">
+      <nav className="relative mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5">
         <div className="flex items-center gap-10">
           <Link to="/" className="flex items-center gap-3">
             <div className="relative h-6 w-6 shrink-0">
@@ -75,36 +75,19 @@ export default function Header({ children }: HeaderProps) {
           </Link>
 
           <div className="hidden items-center gap-7 text-[13px] text-slate-300 md:flex">
-            <Link to="/#features" className="hover:text-white">
+            <a href="#features" className="hover:text-white">
               Features
-            </Link>
-
-            <Link to="/#roles" className="hover:text-white">
+            </a>
+            <a href="#roles" className="hover:text-white">
               Roles
-            </Link>
-
-            <Link to="/#about" className="hover:text-white">
-              About this prototype
-            </Link>
+            </a>
+            <a href="#about" className="hover:text-white">
+              About
+            </a>
           </div>
         </div>
 
         <div className="flex items-center gap-7">
-          <span className="text-slate-200" aria-hidden="true">
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M20.985 12.486A9 9 0 0 1 11.514 3.015a9 9 0 1 0 9.47 9.47Z" />
-            </svg>
-          </span>
-
           <Link
             className="text-[13px] font-semibold hover:text-orange-400"
             to="/login"
