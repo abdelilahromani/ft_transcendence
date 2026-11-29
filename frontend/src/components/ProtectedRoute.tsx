@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { LOGOUT_EVENT_KEY } from "../utils/authEvents";
+import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
-import {
-  getCurrentUser,
-  AuthenticationRequiredError
-} from "../utils/authApi";
+import { AuthenticationRequiredError } from "../utils/authApi";
 
 type AuthStatus =
   | "loading"
@@ -36,7 +34,7 @@ export default function ProtectedRoute() {
 
     async function checkAuth() {
       try {
-        await getCurrentUser();
+        await queryClient.ensureQueryData(currentUserQueryOptions);
 
         if (active) {
           setStatus("authenticated");

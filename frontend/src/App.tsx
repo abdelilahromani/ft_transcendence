@@ -20,6 +20,9 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Invitations from "./pages/app/Invitations";
 import TeamTasks from "./pages/app/team/TeamTasks";
+import TeamHistory from "./pages/app/TeamHistory";
+import AdminConsole from "./pages/app/AdminConsole";
+import AdminRoute from "./components/AdminRoute";
 
 export default function App() {
   return (
@@ -40,7 +43,12 @@ export default function App() {
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
           <Route path="invitations" element={<Invitations />} />
+          <Route path="team-history" element={<TeamHistory />} />
           <Route path="developer" element={<Developer />} />
+
+          <Route element={<AdminRoute />}>
+            <Route path="admin" element={<AdminConsole />} />
+          </Route>
 
           <Route path="messages">
             <Route index element={<Messages />} />

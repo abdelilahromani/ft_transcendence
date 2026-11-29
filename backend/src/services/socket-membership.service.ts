@@ -8,19 +8,20 @@ export type SocketMemberships = {
 export async function getSocketMembershipsService(
   userId: string,
 ): Promise<SocketMemberships> {
-  const [teamMemberships, conversationMemberships] =
+  const [teams, conversationMemberships] =
     await Promise.all([
-      prisma.teamMember.findMany({
-        where: { userId },
+      prisma.team.findMany({
+        where: {
+          OR: [
+            { adminId: userId },
+            { members: { some: { userId } } },
+          ],
+        },
         select: {
-          teamId: true,
-          team: {
+          id: true,
+          conversation: {
             select: {
-              conversation: {
-                select: {
-                  id: true,
-                },
-              },
+              id: true,
             },
           },
         },
@@ -34,18 +35,16 @@ export async function getSocketMembershipsService(
       }),
     ]);
 
-  const teamIds = teamMemberships.map(
-    (membership) => membership.teamId,
-  );
+  const teamIds = teams.map((team) => team.id);
 
   const directConversationIds = conversationMemberships.map(
     (membership) => membership.conversationId,
   );
 
-  const teamConversationIds = teamMemberships.flatMap(
-    (membership) =>
-      membership.team.conversation
-        ? [membership.team.conversation.id]
+  const teamConversationIds = teams.flatMap(
+    (team) =>
+      team.conversation
+        ? [team.conversation.id]
         : [],
   );
 

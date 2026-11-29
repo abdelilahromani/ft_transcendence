@@ -2,55 +2,58 @@ import type {
   CreatedTeam,
   CreateTeamInput,
   Team,
-  TeamDirectoryItem,
+  TeamDetail,
+  TeamHistoryEntry,
+  TeamHistoryResponse,
   TeamMember,
+  TeamMembersResponse,
   TeamRecord,
-  TransferTeamOwnershipInput,
-  TransferTeamOwnershipResult,
+  TeamsResponse,
   UpdateTeamInput,
   UpdateTeamMemberRoleInput,
 } from "../types/team";
 
 import { apiRequest } from "./apiClient";
 
-export async function getTeams() {
-  const result = await apiRequest<{ teams: Team[] }>("/teams");
+export async function getTeams(): Promise<Team[]> {
+  const result = await apiRequest<TeamsResponse>("/teams");
   return result.teams;
 }
 
-export async function getTeamDirectory() {
-  const result = await apiRequest<{ teams: TeamDirectoryItem[] }>(
-    "/teams/directory",
-  );
-  return result.teams;
+export async function getTeamHistory(): Promise<TeamHistoryEntry[]> {
+  const result = await apiRequest<TeamHistoryResponse>("/teams/history");
+  return result.history;
 }
 
-export function getTeam(teamId: string) {
-  return apiRequest<Team>(`/teams/${teamId}`);
+export function getTeam(teamId: string): Promise<TeamDetail> {
+  return apiRequest<TeamDetail>(`/teams/${teamId}`);
 }
 
-export async function getTeamMembers(teamId: string) {
-  const result = await apiRequest<{ members: TeamMember[] }>(
+export async function getTeamMembers(teamId: string): Promise<TeamMember[]> {
+  const result = await apiRequest<TeamMembersResponse>(
     `/teams/${teamId}/members`,
   );
   return result.members;
 }
 
-export function createTeam(data: CreateTeamInput) {
+export function createTeam(data: CreateTeamInput): Promise<CreatedTeam> {
   return apiRequest<CreatedTeam>("/teams", {
     method: "POST",
     body: JSON.stringify(data),
   });
 }
 
-export function updateTeam(teamId: string, data: UpdateTeamInput) {
+export function updateTeam(
+  teamId: string,
+  data: UpdateTeamInput,
+): Promise<TeamRecord> {
   return apiRequest<TeamRecord>(`/teams/${teamId}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
 }
 
-export function deleteTeam(teamId: string) {
+export function deleteTeam(teamId: string): Promise<void> {
   return apiRequest<void>(`/teams/${teamId}`, {
     method: "DELETE",
   });
@@ -60,31 +63,24 @@ export function updateTeamMemberRole(
   teamId: string,
   userId: string,
   data: UpdateTeamMemberRoleInput,
-) {
+): Promise<TeamMember> {
   return apiRequest<TeamMember>(`/teams/${teamId}/members/${userId}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
 }
 
-export function removeTeamMember(teamId: string, userId: string) {
+export function removeTeamMember(
+  teamId: string,
+  userId: string,
+): Promise<void> {
   return apiRequest<void>(`/teams/${teamId}/members/${userId}`, {
     method: "DELETE",
   });
 }
 
-export function leaveTeam(teamId: string) {
+export function leaveTeam(teamId: string): Promise<void> {
   return apiRequest<void>(`/teams/${teamId}/members/me`, {
     method: "DELETE",
-  });
-}
-
-export function transferTeamOwnership(
-  teamId: string,
-  data: TransferTeamOwnershipInput,
-) {
-  return apiRequest<TransferTeamOwnershipResult>(`/teams/${teamId}/owner`, {
-    method: "PATCH",
-    body: JSON.stringify(data),
   });
 }

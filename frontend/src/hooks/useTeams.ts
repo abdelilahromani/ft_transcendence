@@ -1,11 +1,11 @@
 import {
+  type QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type {
   CreateTeamInput,
-  TransferTeamOwnershipInput,
   UpdateTeamInput,
   UpdateTeamMemberRoleInput,
 } from "../types/team";
@@ -13,24 +13,20 @@ import {
   createTeam,
   deleteTeam,
   getTeam,
-  getTeamDirectory,
+  getTeamHistory,
   getTeamMembers,
   getTeams,
   leaveTeam,
   removeTeamMember,
-  transferTeamOwnership,
   updateTeam,
   updateTeamMemberRole,
 } from "../utils/teamApi";
+import {
+  teamInvitationKeys,
+  teamKeys,
+} from "../queryKeys/teamQueryKeys";
 
-export const teamKeys = {
-  all: ["teams"] as const,
-  list: () => [...teamKeys.all, "list"] as const,
-  directory: () => [...teamKeys.all, "directory"] as const,
-  detail: (teamId: string) => [...teamKeys.all, "detail", teamId] as const,
-  members: (teamId: string) =>
-    [...teamKeys.detail(teamId), "members"] as const,
-};
+export { teamKeys } from "../queryKeys/teamQueryKeys";
 
 export function useTeams() {
   return useQuery({
@@ -39,10 +35,10 @@ export function useTeams() {
   });
 }
 
-export function useTeamDirectory() {
+export function useTeamHistory() {
   return useQuery({
-    queryKey: teamKeys.directory(),
-    queryFn: getTeamDirectory,
+    queryKey: teamKeys.history(),
+    queryFn: getTeamHistory,
   });
 }
 
@@ -67,10 +63,7 @@ export function useCreateTeam() {
 
   return useMutation({
     mutationFn: (data: CreateTeamInput) => createTeam(data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
-    },
+    onSuccess: () => invalidateTeamCollections(queryClient),
   });
 }
 
@@ -79,11 +72,11 @@ export function useUpdateTeam(teamId: string) {
 
   return useMutation({
     mutationFn: (data: UpdateTeamInput) => updateTeam(teamId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
-    },
+    onSuccess: () =>
+      Promise.all([
+        invalidateTeamDetail(queryClient, teamId),
+        invalidateTeamCollections(queryClient),
+      ]),
   });
 }
 
@@ -93,9 +86,11 @@ export function useDeleteTeam(teamId: string) {
   return useMutation({
     mutationFn: () => deleteTeam(teamId),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
+      removeTeamQueries(queryClient, teamId);
+      return Promise.all([
+        invalidateTeamCollections(queryClient),
+        invalidateAllTeamInvitations(queryClient),
+      ]);
     },
   });
 }
@@ -108,7 +103,7 @@ export function useUpdateTeamMemberRole(teamId: string) {
       userId: string;
       data: UpdateTeamMemberRoleInput;
     }) => updateTeamMemberRole(teamId, userId, data),
-    onSuccess: () => refreshTeam(queryClient, teamId),
+    onSuccess: () => invalidateTeamQueries(queryClient, teamId),
   });
 }
 
@@ -117,7 +112,14 @@ export function useRemoveTeamMember(teamId: string) {
 
   return useMutation({
     mutationFn: (userId: string) => removeTeamMember(teamId, userId),
-    onSuccess: () => refreshTeam(queryClient, teamId),
+    onSuccess: () =>
+      Promise.all([
+        invalidateTeamQueries(queryClient, teamId),
+        queryClient.invalidateQueries({
+          queryKey: teamInvitationKeys.team(teamId),
+          exact: true,
+        }),
+      ]),
   });
 }
 
@@ -127,28 +129,67 @@ export function useLeaveTeam(teamId: string) {
   return useMutation({
     mutationFn: () => leaveTeam(teamId),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
+      removeTeamQueries(queryClient, teamId);
+      return Promise.all([
+        invalidateTeamCollections(queryClient),
+        invalidateTeamHistory(queryClient),
+        invalidateAllTeamInvitations(queryClient),
+      ]);
     },
   });
 }
 
-export function useTransferTeamOwnership(teamId: string) {
-  const queryClient = useQueryClient();
+export async function invalidateTeamQueries(
+  queryClient: QueryClient,
+  teamId: string,
+) {
+  await Promise.all([
+    invalidateTeamDetail(queryClient, teamId),
+    invalidateTeamMembers(queryClient, teamId),
+    invalidateTeamCollections(queryClient),
+  ]);
+}
 
-  return useMutation({
-    mutationFn: (data: TransferTeamOwnershipInput) =>
-      transferTeamOwnership(teamId, data),
-    onSuccess: () => refreshTeam(queryClient, teamId),
+async function invalidateTeamDetail(
+  queryClient: QueryClient,
+  teamId: string,
+) {
+  await queryClient.invalidateQueries({
+    queryKey: teamKeys.detail(teamId),
+    exact: true,
   });
 }
 
-function refreshTeam(
-  queryClient: ReturnType<typeof useQueryClient>,
+async function invalidateTeamMembers(
+  queryClient: QueryClient,
   teamId: string,
 ) {
-  void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
-  void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-  void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
+  await queryClient.invalidateQueries({
+    queryKey: teamKeys.members(teamId),
+    exact: true,
+  });
+}
+
+async function invalidateTeamCollections(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({
+    queryKey: teamKeys.list(),
+    exact: true,
+  });
+}
+
+async function invalidateTeamHistory(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({
+    queryKey: teamKeys.history(),
+    exact: true,
+  });
+}
+
+async function invalidateAllTeamInvitations(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({
+    queryKey: teamInvitationKeys.all,
+  });
+}
+
+function removeTeamQueries(queryClient: QueryClient, teamId: string) {
+  queryClient.removeQueries({ queryKey: teamKeys.detail(teamId) });
 }

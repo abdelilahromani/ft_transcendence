@@ -48,7 +48,8 @@ const endpoints = [
       {
         "id": "TEAM_UUID",
         "name": "Development",
-        "role": "OWNER"
+        "role": null,
+        "isTeamAdmin": true
       }
     ],
     "assignees": [

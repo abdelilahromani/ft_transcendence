@@ -1,20 +1,34 @@
 import {
-  GlobalRole,
-  TaskStatus,
-  TeamRole,
+  TeamMembershipEndReason,
 } from "../generated/prisma/enums";
 import type {
   CreateTeamInput,
-  TransferTeamOwnershipInput,
   UpdateTeamMemberRoleInput,
   UpdateTeamInput,
 } from "../validators/team.validator";
 import { prisma } from "../utils/prisma";
+import {
+  buildTeamAccessContext,
+  canRemoveMember,
+  getTeamAccessContext,
+} from "./team-permission.service";
+import {
+  recordEndedMembership,
+  type MembershipEndDetails,
+} from "./team-membership-history.service";
+import { canCreateTeams } from "./global-permission.service";
 
 export class UserNotFoundError extends Error {
   constructor() {
     super("User not found");
     this.name = "UserNotFoundError";
+  }
+}
+
+export class TeamAdminRequiredError extends Error {
+  constructor() {
+    super("Only Admin accounts can create teams");
+    this.name = "TeamAdminRequiredError";
   }
 }
 
@@ -32,10 +46,10 @@ export class TeamAccessDeniedError extends Error {
   }
 }
 
-export class TeamOwnerRequiredError extends Error {
+export class TeamManagementDeniedError extends Error {
   constructor() {
-    super("Only the team owner can perform this action");
-    this.name = "TeamOwnerRequiredError";
+    super("Only the controlling team Admin can manage this team");
+    this.name = "TeamManagementDeniedError";
   }
 }
 
@@ -46,17 +60,17 @@ export class TeamMemberNotFoundError extends Error {
   }
 }
 
-export class TeamOwnerRoleProtectedError extends Error {
+export class TeamRoleAssignmentDeniedError extends Error {
   constructor() {
-    super("The owner role cannot be changed from this endpoint");
-    this.name = "TeamOwnerRoleProtectedError";
+    super("Only the controlling team Admin can assign team roles");
+    this.name = "TeamRoleAssignmentDeniedError";
   }
 }
 
-export class TeamOwnerRemovalProtectedError extends Error {
+export class TeamAdminRemovalProtectedError extends Error {
   constructor() {
-    super("The team owner cannot be removed");
-    this.name = "TeamOwnerRemovalProtectedError";
+    super("The controlling team Admin cannot be removed from the team");
+    this.name = "TeamAdminRemovalProtectedError";
   }
 }
 
@@ -74,121 +88,65 @@ export class TeamMemberRemovalDeniedError extends Error {
   }
 }
 
-export class TeamOwnerLeaveError extends Error {
-  constructor() {
-    super("Transfer ownership or delete the team before leaving");
-    this.name = "TeamOwnerLeaveError";
-  }
-}
-
-export class TeamOwnershipAlreadyAssignedError extends Error {
-  constructor() {
-    super("This user is already the team owner");
-    this.name = "TeamOwnershipAlreadyAssignedError";
-  }
-}
-
-export class TeamGuestOwnershipError extends Error {
-  constructor() {
-    super("A guest cannot become a team owner");
-    this.name = "TeamGuestOwnershipError";
-  }
-}
-
-export async function transferTeamOwnershipService(
+async function endTeamMembership(
   teamId: string,
-  currentUserId: string,
-  data: TransferTeamOwnershipInput,
+  userId: string,
+  endDetails: MembershipEndDetails,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const team = await tx.team.findUnique({
-      where: { id: teamId },
-      select: {
-        id: true,
-        members: {
-          where: {
-            userId: { in: [currentUserId, data.userId] },
-          },
-          select: {
-            userId: true,
-            role: true,
-            user: {
-              select: { globalRole: true },
-            },
-          },
-        },
-      },
-    });
-
-    if (!team) {
-      throw new TeamNotFoundError();
-    }
-
-    const currentMembership = team.members.find(
-      (member) => member.userId === currentUserId,
-    );
-
-    if (!currentMembership) {
-      throw new TeamAccessDeniedError();
-    }
-
-    if (currentMembership.role !== TeamRole.OWNER) {
-      throw new TeamOwnerRequiredError();
-    }
-
-    if (data.userId === currentUserId) {
-      throw new TeamOwnershipAlreadyAssignedError();
-    }
-
-    const newOwnerMembership = team.members.find(
-      (member) => member.userId === data.userId,
-    );
-
-    if (!newOwnerMembership) {
-      throw new TeamMemberNotFoundError();
-    }
-
-    if (newOwnerMembership.role === TeamRole.OWNER) {
-      throw new TeamOwnershipAlreadyAssignedError();
-    }
-
-    if (newOwnerMembership.user.globalRole === GlobalRole.GUEST) {
-      throw new TeamGuestOwnershipError();
-    }
-
-    const previousOwner = await tx.teamMember.updateMany({
-      where: {
-        teamId,
-        userId: currentUserId,
-        role: TeamRole.OWNER,
-      },
-      data: { role: TeamRole.MANAGER },
-    });
-
-    if (previousOwner.count !== 1) {
-      throw new TeamOwnerRequiredError();
-    }
-
-    await tx.teamMember.update({
+  await prisma.$transaction(async (transaction) => {
+    const membership = await transaction.teamMember.findUnique({
       where: {
         teamId_userId: {
           teamId,
-          userId: data.userId,
+          userId,
         },
       },
-      data: { role: TeamRole.OWNER },
+      select: {
+        teamId: true,
+        userId: true,
+        role: true,
+        joinedAt: true,
+        team: {
+          select: {
+            name: true,
+            description: true,
+          },
+        },
+      },
     });
 
-    return {
-      previousOwner: {
-        userId: currentUserId,
-        role: TeamRole.MANAGER,
+    if (!membership) {
+      throw new TeamMemberNotFoundError();
+    }
+
+    await recordEndedMembership(
+      transaction,
+      {
+        teamId: membership.teamId,
+        teamName: membership.team.name,
+        teamDescription: membership.team.description,
+        userId: membership.userId,
+        role: membership.role,
+        joinedAt: membership.joinedAt,
       },
-      owner: {
-        userId: data.userId,
-        role: TeamRole.OWNER,
+      endDetails,
+    );
+
+    await transaction.teamMember.delete({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId,
+        },
       },
-    };
+    });
+
+    await transaction.teamInvitation.deleteMany({
+      where: {
+        teamId,
+        inviteeId: userId,
+      },
+    });
   });
 }
 
@@ -215,17 +173,8 @@ export async function leaveTeamService(teamId: string, userId: string) {
     throw new TeamAccessDeniedError();
   }
 
-  if (membership.role === TeamRole.OWNER) {
-    throw new TeamOwnerLeaveError();
-  }
-
-  await prisma.teamMember.delete({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId,
-      },
-    },
+  await endTeamMembership(teamId, userId, {
+    endedReason: TeamMembershipEndReason.LEFT,
   });
 }
 
@@ -237,9 +186,9 @@ export async function removeTeamMemberService(
   const team = await prisma.team.findUnique({
     where: { id: teamId },
     select: {
-      id: true,
+      adminId: true,
       members: {
-        where: { userId: currentUserId },
+        where: { userId: memberUserId },
         select: { role: true },
         take: 1,
       },
@@ -250,50 +199,27 @@ export async function removeTeamMemberService(
     throw new TeamNotFoundError();
   }
 
-  const currentMembership = team.members[0];
-
-  if (!currentMembership) {
-    throw new TeamAccessDeniedError();
+  if (memberUserId === currentUserId) {
+    throw new TeamSelfRemovalError();
   }
 
-  const member = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: memberUserId,
-      },
-    },
-    select: { role: true },
-  });
+  if (memberUserId === team.adminId) {
+    throw new TeamAdminRemovalProtectedError();
+  }
+
+  const member = team.members[0];
 
   if (!member) {
     throw new TeamMemberNotFoundError();
   }
 
-  if (memberUserId === currentUserId) {
-    throw new TeamSelfRemovalError();
-  }
-
-  if (member.role === TeamRole.OWNER) {
-    throw new TeamOwnerRemovalProtectedError();
-  }
-
-  const ownerCanRemoveMember = currentMembership.role === TeamRole.OWNER;
-  const managerCanRemoveMember =
-    currentMembership.role === TeamRole.MANAGER &&
-    member.role === TeamRole.MEMBER;
-
-  if (!ownerCanRemoveMember && !managerCanRemoveMember) {
+  if (!(await canRemoveMember(teamId, currentUserId, memberUserId))) {
     throw new TeamMemberRemovalDeniedError();
   }
 
-  await prisma.teamMember.delete({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: memberUserId,
-      },
-    },
+  await endTeamMembership(teamId, memberUserId, {
+    endedReason: TeamMembershipEndReason.REMOVED,
+    endedById: currentUserId,
   });
 }
 
@@ -303,30 +229,14 @@ export async function updateTeamMemberRoleService(
   currentUserId: string,
   data: UpdateTeamMemberRoleInput,
 ) {
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: {
-      id: true,
-      members: {
-        where: { userId: currentUserId },
-        select: { role: true },
-        take: 1,
-      },
-    },
-  });
+  const access = await getTeamAccessContext(teamId, currentUserId);
 
-  if (!team) {
+  if (!access) {
     throw new TeamNotFoundError();
   }
 
-  const currentMembership = team.members[0];
-
-  if (!currentMembership) {
-    throw new TeamAccessDeniedError();
-  }
-
-  if (currentMembership.role !== TeamRole.OWNER) {
-    throw new TeamOwnerRequiredError();
+  if (!access.permissions.canAssignRoles) {
+    throw new TeamRoleAssignmentDeniedError();
   }
 
   const member = await prisma.teamMember.findUnique({
@@ -341,10 +251,6 @@ export async function updateTeamMemberRoleService(
 
   if (!member) {
     throw new TeamMemberNotFoundError();
-  }
-
-  if (member.role === TeamRole.OWNER) {
-    throw new TeamOwnerRoleProtectedError();
   }
 
   const updatedMember = await prisma.teamMember.update({
@@ -378,23 +284,13 @@ export async function updateTeamMemberRoleService(
 }
 
 export async function getTeamMembersService(teamId: string, userId: string) {
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: {
-      id: true,
-      members: {
-        where: { userId },
-        select: { userId: true },
-        take: 1,
-      },
-    },
-  });
+  const access = await getTeamAccessContext(teamId, userId);
 
-  if (!team) {
+  if (!access) {
     throw new TeamNotFoundError();
   }
 
-  if (team.members.length === 0) {
+  if (!access.canAccess) {
     throw new TeamAccessDeniedError();
   }
 
@@ -429,6 +325,7 @@ export async function deleteTeamService(
     where: { id: teamId },
     select: {
       id: true,
+      adminId: true,
       members: {
         select: {
           userId: true,
@@ -447,16 +344,10 @@ export async function deleteTeamService(
     throw new TeamNotFoundError();
   }
 
-  const membership = team.members.find(
-    (member) => member.userId === userId,
-  );
+  const access = await getTeamAccessContext(teamId, userId);
 
-  if (!membership) {
-    throw new TeamAccessDeniedError();
-  }
-
-  if (membership.role !== TeamRole.OWNER) {
-    throw new TeamOwnerRequiredError();
+  if (!access?.permissions.canDeleteTeam) {
+    throw new TeamManagementDeniedError();
   }
 
   await prisma.team.delete({
@@ -465,9 +356,10 @@ export async function deleteTeamService(
 
   return {
     teamId: team.id,
-    memberIds: team.members.map(
-      (member) => member.userId,
-    ),
+    memberIds: [...new Set([
+      team.adminId,
+      ...team.members.map((member) => member.userId),
+    ])],
     conversationId: team.conversation?.id ?? null,
   };
 }
@@ -477,30 +369,14 @@ export async function updateTeamService(
   userId: string,
   data: UpdateTeamInput,
 ) {
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: {
-      id: true,
-      members: {
-        where: { userId },
-        select: { role: true },
-        take: 1,
-      },
-    },
-  });
+  const access = await getTeamAccessContext(teamId, userId);
 
-  if (!team) {
+  if (!access) {
     throw new TeamNotFoundError();
   }
 
-  const membership = team.members[0];
-
-  if (!membership) {
-    throw new TeamAccessDeniedError();
-  }
-
-  if (membership.role !== TeamRole.OWNER) {
-    throw new TeamOwnerRequiredError();
+  if (!access.permissions.canEditTeam) {
+    throw new TeamManagementDeniedError();
   }
 
   return prisma.team.update({
@@ -511,6 +387,7 @@ export async function updateTeamService(
       name: true,
       description: true,
       createdById: true,
+      adminId: true,
       createdAt: true,
       updatedAt: true,
     },
@@ -525,8 +402,18 @@ export async function getTeamService(teamId: string, userId: string) {
       name: true,
       description: true,
       createdById: true,
+      adminId: true,
       createdAt: true,
       updatedAt: true,
+      admin: {
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatarUrl: true,
+          globalRole: true,
+        },
+      },
       members: {
         where: { userId },
         select: {
@@ -546,119 +433,92 @@ export async function getTeamService(teamId: string, userId: string) {
   }
 
   const membership = team.members[0];
+  const access = buildTeamAccessContext(
+    team.adminId === userId && canCreateTeams(team.admin.globalRole),
+    membership?.role ?? null,
+    membership?.joinedAt ?? null,
+  );
 
-  if (!membership) {
+  if (!access.canAccess) {
     throw new TeamAccessDeniedError();
   }
 
-  const { members, _count, ...teamDetails } = team;
+  const { admin, members, _count, ...teamDetails } = team;
 
   return {
     ...teamDetails,
-    role: membership.role,
-    joinedAt: membership.joinedAt,
+    admin: {
+      userId: admin.id,
+      username: admin.username,
+      email: admin.email,
+      avatarUrl: admin.avatarUrl,
+    },
+    isTeamAdmin: access.isTeamAdmin,
+    role: access.role,
+    joinedAt: access.joinedAt,
+    permissions: access.permissions,
     memberCount: _count.members,
   };
 }
 
 export async function getUserTeamsService(userId: string) {
-  const memberships = await prisma.teamMember.findMany({
-    where: { userId },
-    orderBy: { joinedAt: "desc" },
-    select: {
-      role: true,
-      joinedAt: true,
-      team: {
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          createdById: true,
-          createdAt: true,
-          updatedAt: true,
-          _count: {
-            select: { members: true },
+  const teams = await prisma.team.findMany({
+    where: {
+      OR: [
+        { adminId: userId },
+        {
+          members: {
+            some: { userId },
           },
         },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      createdById: true,
+      adminId: true,
+      createdAt: true,
+      updatedAt: true,
+      admin: {
+        select: { globalRole: true },
+      },
+      members: {
+        where: { userId },
+        select: {
+          role: true,
+          joinedAt: true,
+        },
+        take: 1,
+      },
+      _count: {
+        select: { members: true },
       },
     },
   });
 
-  return memberships.map(({ team, role, joinedAt }) => {
-    const { _count, ...teamDetails } = team;
+  return teams.flatMap(({ admin, members, _count, ...teamDetails }) => {
+    const membership = members[0];
+    const access = buildTeamAccessContext(
+      teamDetails.adminId === userId && canCreateTeams(admin.globalRole),
+      membership?.role ?? null,
+      membership?.joinedAt ?? null,
+    );
 
-    return {
+    if (!access.canAccess) {
+      return [];
+    }
+
+    return [{
       ...teamDetails,
-      role,
-      joinedAt,
+      isTeamAdmin: access.isTeamAdmin,
+      role: access.role,
+      joinedAt: access.joinedAt,
+      permissions: access.permissions,
       memberCount: _count.members,
-    };
-  });
-}
-
-export async function getTeamDirectoryService(userId: string) {
-  const [teams, memberships] = await prisma.$transaction([
-    prisma.team.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        createdById: true,
-        createdAt: true,
-        updatedAt: true,
-        members: {
-          orderBy: { joinedAt: "asc" },
-          take: 4,
-          select: {
-            userId: true,
-            user: {
-              select: {
-                username: true,
-                avatarUrl: true,
-              },
-            },
-          },
-        },
-        _count: {
-          select: {
-            members: true,
-            tasks: {
-              where: { status: { not: TaskStatus.DONE } },
-            },
-          },
-        },
-      },
-    }),
-    prisma.teamMember.findMany({
-      where: { userId },
-      select: {
-        teamId: true,
-        role: true,
-        joinedAt: true,
-      },
-    }),
-  ]);
-
-  const membershipByTeamId = new Map(
-    memberships.map((membership) => [membership.teamId, membership]),
-  );
-
-  return teams.map(({ members, _count, ...team }) => {
-    const membership = membershipByTeamId.get(team.id);
-
-    return {
-      ...team,
-      role: membership?.role ?? null,
-      joinedAt: membership?.joinedAt ?? null,
-      memberCount: _count.members,
-      openTaskCount: _count.tasks,
-      memberPreview: members.map(({ userId: memberUserId, user }) => ({
-        userId: memberUserId,
-        username: user.username,
-        avatarUrl: user.avatarUrl,
-      })),
-    };
+    }];
   });
 }
 
@@ -669,40 +529,36 @@ export async function createTeamService(
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
       where: { id: userId },
-      select: { id: true },
+      select: {
+        id: true,
+        globalRole: true,
+      },
     });
 
     if (!user) {
       throw new UserNotFoundError();
     }
 
-    const team = await tx.team.create({
+    if (!canCreateTeams(user.globalRole)) {
+      throw new TeamAdminRequiredError();
+    }
+
+    return tx.team.create({
       data: {
         name: data.name,
         description: data.description,
         createdById: userId,
+        adminId: userId,
       },
       select: {
         id: true,
         name: true,
         description: true,
         createdById: true,
+        adminId: true,
         createdAt: true,
         updatedAt: true,
       },
     });
-
-    await tx.teamMember.create({
-      data: {
-        teamId: team.id,
-        userId,
-        role: TeamRole.OWNER,
-      },
-    });
-
-    return {
-      ...team,
-      role: TeamRole.OWNER,
-    };
   });
 }

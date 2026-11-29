@@ -6,6 +6,7 @@ import type {
 	LoginInput,
 } from "../validators/auth.validator";
 import { Prisma } from "../generated/prisma/client";
+import { GlobalRole } from "../generated/prisma/enums";
 import { sendVerificationEmail } from "./email-verification.service";
 
 export class UserAlreadyExistsError extends Error {
@@ -46,18 +47,19 @@ export async function registerService(data: RegisterInput) {
 	try {
 		const created = await prisma.user.create({
 			data: {
-					username: data.username,
-					email: data.email,
-					passwordHash: hash,
-					emailVerificationRequired: true,
+				username: data.username,
+				email: data.email,
+				passwordHash: hash,
+				globalRole: GlobalRole.USER,
+				emailVerificationRequired: true,
 			},
 			select: {
-					id: true,
-					username: true,
-					email: true,
-					avatarUrl: true,
-					globalRole: true,
-					createdAt: true
+				id: true,
+				username: true,
+				email: true,
+				avatarUrl: true,
+				globalRole: true,
+				createdAt: true
 			},
 		});
 		try {

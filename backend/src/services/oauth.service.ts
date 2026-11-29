@@ -2,6 +2,7 @@ import { user42ProfileSchema, tokenResponseSchema } from "../validators/auth.val
 import type { User42Profile } from "../validators/auth.validator";
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { GlobalRole } from "../generated/prisma/enums";
 
 export class OAuthAccountConflictError extends Error {
   constructor(message: string) {
@@ -79,7 +80,9 @@ export async function get42UserProfile(accessToken: string) {
   return result.data;
 }
 
-export async function findOrCreate42User(profile: User42Profile) {
+export async function findOrCreate42User(
+  profile: User42Profile,
+) {
   const intraId = String(profile.id);
 
   const existingUser = await prisma.user.findUnique({
@@ -89,6 +92,7 @@ export async function findOrCreate42User(profile: User42Profile) {
   });
 
   if (existingUser) {
+    // Signing in to an existing account must never replace its stored role.
     return existingUser;
   }
 
@@ -122,7 +126,8 @@ export async function findOrCreate42User(profile: User42Profile) {
         username: profile.login,
         email: profile.email,
         intraId,
-        passwordHash: null
+        passwordHash: null,
+        globalRole: GlobalRole.USER,
       }
     });
     return user;

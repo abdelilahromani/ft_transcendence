@@ -164,6 +164,7 @@ test("a team creator receives task events without manually joining the team room
           data: {
             username: `${label}_${suffix}`,
             email: `${label}_${suffix}@test.local`,
+            ...(label === "team_creator" ? { globalRole: "ADMIN" } : {}),
           },
           select: { id: true },
         }),

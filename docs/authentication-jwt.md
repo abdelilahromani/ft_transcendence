@@ -136,7 +136,7 @@ JWTs remain cryptographically valid until expiration; there is no database revoc
 ## Authorization layers
 
 - Global roles restrict admin and selected team writes.
-- Team roles control ownership, membership management, and task management.
+- The controlling global `ADMIN` and the team-level `MANAGER`/`MEMBER` roles control team administration, membership management, and task management.
 - Conversation access distinguishes direct members and current team members.
 - Socket join handlers repeat authorization before joining rooms.
 - Presence is limited to accepted friends.

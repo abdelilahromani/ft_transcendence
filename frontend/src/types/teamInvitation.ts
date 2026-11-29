@@ -32,3 +32,5 @@ export type TeamInvitation = {
 export type SendTeamInvitationInput = {
   inviteeId: string;
 };
+
+export type TeamInvitationId = TeamInvitation["id"];

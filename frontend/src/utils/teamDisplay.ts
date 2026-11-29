@@ -29,8 +29,8 @@ export function getTeamInitials(name: string) {
     .toUpperCase();
 }
 
-export function getTeamRoleStyle(role: TeamRole) {
-  if (role === "OWNER") {
+export function getTeamRoleStyle(role: TeamRole | "ADMIN") {
+  if (role === "ADMIN") {
     return "border-[#ff9b77] bg-[#fff7f3] text-[#c53c08]";
   }
 

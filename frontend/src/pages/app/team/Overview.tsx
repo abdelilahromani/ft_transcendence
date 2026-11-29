@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -5,11 +6,14 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import TeamFormModal from "../../../components/teams/TeamFormModal";
+import type { TeamFormValues } from "../../../components/teams/TeamFormModal";
 import TeamManagement from "../../../components/teams/TeamManagement";
 import TeamPageHeader from "../../../components/teams/TeamPageHeader";
 import {
   useTeam,
   useTeamMembers,
+  useUpdateTeam,
 } from "../../../hooks/useTeams";
 import type { TeamMember, TeamRole } from "../../../types/team";
 import {
@@ -23,6 +27,30 @@ export default function TeamOverview() {
   const { teamId = "" } = useParams();
   const { data: team, isPending, isError, error, refetch } = useTeam(teamId);
   const membersQuery = useTeamMembers(teamId);
+  const updateTeam = useUpdateTeam(teamId);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+
+  function openEditModal() {
+    if (!team?.permissions.canEditTeam) {
+      return;
+    }
+
+    updateTeam.reset();
+    setIsEditOpen(true);
+  }
+
+  function closeEditModal() {
+    updateTeam.reset();
+    setIsEditOpen(false);
+  }
+
+  async function handleUpdateTeam(values: TeamFormValues) {
+    await updateTeam.mutateAsync({
+      name: values.name,
+      description: values.description || null,
+    });
+    closeEditModal();
+  }
 
   if (isPending) {
     return <OverviewLoading />;
@@ -81,18 +109,19 @@ export default function TeamOverview() {
           <DetailItem
             icon={UsersRound}
             label="Members"
-            value={`${team.memberCount} ${team.memberCount === 1 ? "person" : "people"}`}
+            value={`${team.memberCount + 1} ${team.memberCount + 1 === 1 ? "person" : "people"}`}
           />
           <DetailItem
             icon={ShieldCheck}
             label="Your role"
-            value={team.role}
-            role={team.role}
+            value={team.isTeamAdmin ? "ADMIN" : (team.role ?? "MEMBER")}
+            role={team.role ?? undefined}
+            isTeamAdmin={team.isTeamAdmin}
           />
           <DetailItem
             icon={CalendarDays}
-            label="Joined"
-            value={formatTeamDate(team.joinedAt)}
+            label={team.isTeamAdmin ? "Created" : "Joined"}
+            value={formatTeamDate(team.joinedAt ?? team.createdAt)}
           />
         </div>
       </section>
@@ -140,6 +169,13 @@ export default function TeamOverview() {
           </div>
         ) : (
           <div className="divide-y divide-gray-200 border-t border-gray-200">
+            <OverviewMemberRow
+              member={{
+                ...team.admin,
+                role: "ADMIN",
+                joinedAt: team.createdAt,
+              }}
+            />
             {(membersQuery.data ?? []).map((member) => (
               <OverviewMemberRow key={member.userId} member={member} />
             ))}
@@ -150,9 +186,25 @@ export default function TeamOverview() {
       <TeamManagement
         teamId={team.id}
         teamName={team.name}
-        role={team.role}
+        canEditTeam={team.permissions.canEditTeam}
+        canDeleteTeam={team.permissions.canDeleteTeam}
+        onEdit={openEditModal}
       />
 
+      {isEditOpen && team.permissions.canEditTeam && (
+        <TeamFormModal
+          title="Edit team"
+          submitLabel="Save changes"
+          pendingLabel="Saving..."
+          initialValues={{
+            name: team.name,
+            description: team.description ?? "",
+          }}
+          isSubmitting={updateTeam.isPending}
+          onClose={closeEditModal}
+          onSubmit={handleUpdateTeam}
+        />
+      )}
     </div>
   );
 }
@@ -162,18 +214,25 @@ type DetailItemProps = {
   label: string;
   value: string;
   role?: TeamRole;
+  isTeamAdmin?: boolean;
 };
 
-function DetailItem({ icon: Icon, label, value, role }: DetailItemProps) {
+function DetailItem({
+  icon: Icon,
+  label,
+  value,
+  role,
+  isTeamAdmin,
+}: DetailItemProps) {
   return (
     <div className="p-6">
       <div className="flex items-center gap-2 text-[#55556e]">
         <Icon size={17} strokeWidth={1.8} />
         <span className="text-sm">{label}</span>
       </div>
-      {role ? (
+      {role || isTeamAdmin ? (
         <span
-          className={`mt-3 inline-block rounded-md border px-2.5 py-1 font-mono text-[11px] ${getTeamRoleStyle(role)}`}
+          className={`mt-3 inline-block rounded-md border px-2.5 py-1 font-mono text-[11px] ${getTeamRoleStyle(isTeamAdmin ? "ADMIN" : role!)}`}
         >
           {value}
         </span>
@@ -185,12 +244,16 @@ function DetailItem({ icon: Icon, label, value, role }: DetailItemProps) {
 }
 
 const rolePermissionText = {
-  OWNER: "Full team control",
+  ADMIN: "Full team control",
   MANAGER: "Can manage members and invitations",
   MEMBER: "Standard team access",
-} satisfies Record<TeamRole, string>;
+} satisfies Record<TeamRole | "ADMIN", string>;
 
-function OverviewMemberRow({ member }: { member: TeamMember }) {
+type OverviewMember = Omit<TeamMember, "role"> & {
+  role: TeamRole | "ADMIN";
+};
+
+function OverviewMemberRow({ member }: { member: OverviewMember }) {
   return (
     <div className="grid gap-4 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">
       <div className="flex min-w-0 items-center gap-4">

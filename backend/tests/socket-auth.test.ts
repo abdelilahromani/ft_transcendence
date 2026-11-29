@@ -4,6 +4,7 @@ import { createServer } from "node:net";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import jwt from "jsonwebtoken";
+import { prisma } from "../src/utils/prisma";
 import {
   io as createSocketClient,
   type Socket,
@@ -165,6 +166,14 @@ test("Socket.IO handshake rejects invalid authentication", async (t) => {
   const port = await getAvailablePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   let backend: ChildProcess | undefined;
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const user = await prisma.user.create({
+    data: {
+      username: `socket_auth_${suffix}`,
+      email: `socket_auth_${suffix}@test.local`,
+    },
+    select: { id: true },
+  });
 
   try {
     backend = await startBackend(port);
@@ -218,9 +227,25 @@ test("Socket.IO handshake rejects invalid authentication", async (t) => {
       );
     });
 
-    await t.test("valid JWT disconnects when it expires", async () => {
+    await t.test("JWT for a deleted or missing account", async () => {
       const token = jwt.sign(
         { userId: randomUUID() },
+        jwtSecret,
+        { expiresIn: "1m" },
+      );
+
+      assert.equal(
+        await expectAuthenticationRejection(
+          baseUrl,
+          `token=${token}`,
+        ),
+        "Authentication required",
+      );
+    });
+
+    await t.test("valid JWT disconnects when it expires", async () => {
+      const token = jwt.sign(
+        { userId: user.id },
         jwtSecret,
         { expiresIn: "2s" },
       );
@@ -235,5 +260,7 @@ test("Socket.IO handshake rejects invalid authentication", async (t) => {
     });
   } finally {
     await stopBackend(backend);
+    await prisma.user.deleteMany({ where: { id: user.id } });
+    await prisma.$disconnect();
   }
 });

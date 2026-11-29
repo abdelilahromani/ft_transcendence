@@ -1,20 +1,20 @@
 import type { Task } from "../types/task";
-import type { TeamRole } from "./mockAuth";
+import type { TeamTaskAccess } from "../types/task";
 
 export function canUpdateTaskStatus(
   task: Task,
   userId: string,
-  role?: TeamRole,
+  role?: TeamTaskAccess,
 ): boolean {
   if (!role) return false;
 
-  if (role === "OWNER" || role === "MANAGER") {
+  if (role === "ADMIN" || role === "MANAGER") {
     return true;
   }
 
   return task.assigneeId === userId;
 }
 
-export function canManageTask(role?: TeamRole): boolean {
-  return role === "OWNER" || role === "MANAGER";
+export function canManageTask(role?: TeamTaskAccess): boolean {
+  return role === "ADMIN" || role === "MANAGER";
 }

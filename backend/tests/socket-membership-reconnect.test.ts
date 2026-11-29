@@ -13,6 +13,7 @@ import {
 import app from "../src/app";
 import {
   ConversationType,
+  GlobalRole,
   TeamRole,
 } from "../src/generated/prisma/enums";
 import {
@@ -142,26 +143,29 @@ test("socket reconnect restores only current team and conversation rooms", async
 
   try {
     const users = await Promise.all(
-      ["reconnect_owner", "reconnect_member"].map((label) =>
+      ["reconnect_admin", "reconnect_member"].map((label) =>
         prisma.user.create({
           data: {
             username: `${label}_${suffix}`,
             email: `${label}_${suffix}@test.local`,
+            ...(label === "reconnect_admin"
+              ? { globalRole: GlobalRole.ADMIN }
+              : {}),
           },
           select: { id: true },
         }),
       ),
     );
-    const [owner, member] = users;
+    const [admin, member] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
       data: {
         name: `Reconnect team ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: member.id, role: TeamRole.MEMBER },
           ],
         },
@@ -185,7 +189,7 @@ test("socket reconnect restores only current team and conversation rooms", async
         type: ConversationType.DIRECT,
         members: {
           create: [
-            { userId: owner.id },
+            { userId: admin.id },
             { userId: member.id },
           ],
         },

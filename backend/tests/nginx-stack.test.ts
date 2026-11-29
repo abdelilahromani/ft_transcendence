@@ -6,7 +6,7 @@ import {
   io as createSocketClient,
   type Socket,
 } from "socket.io-client";
-import { RequestStatus } from "../src/generated/prisma/enums";
+import { GlobalRole, RequestStatus } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
 
 const baseUrl = process.env.NGINX_BASE_URL ?? "http://127.0.0.1:8080";
@@ -149,8 +149,8 @@ test(
     const password = "testing123";
     const users = [
       {
-        username: `nginx_owner_${suffix}`,
-        email: `nginx_owner_${suffix}@test.local`,
+        username: `nginx_admin_${suffix}`,
+        email: `nginx_admin_${suffix}@test.local`,
       },
       {
         username: `nginx_member_${suffix}`,
@@ -171,7 +171,7 @@ test(
         users.map((user) =>
           apiRequest("/api/auth/register", {
             method: "POST",
-            body: { ...user, password },
+            body: { ...user, password, globalRole: GlobalRole.USER },
           })
         ),
       );
@@ -186,7 +186,11 @@ test(
         data: { emailVerifiedAt: new Date() },
       });
 
-      const [ownerId, memberId] = userIds;
+      const [adminId, memberId] = userIds;
+      await prisma.user.update({
+        where: { id: adminId },
+        data: { globalRole: GlobalRole.ADMIN },
+      });
       const loggedIn = await Promise.all(
         users.map((user) =>
           apiRequest("/api/auth/login", {
@@ -201,13 +205,13 @@ test(
         assert(response.cookie);
       }
 
-      const [ownerCookie, memberCookie, outsiderCookie] = loggedIn.map(
+      const [adminCookie, memberCookie, outsiderCookie] = loggedIn.map(
         (response) => response.cookie!,
       );
 
       await prisma.friendship.create({
         data: {
-          requestorId: ownerId,
+          requestorId: adminId,
           receiverId: memberId,
           status: RequestStatus.ACCEPTED,
         },
@@ -243,24 +247,24 @@ test(
       outsiderSocket.on("message:created", () => outsiderMessageEvents++);
       outsiderSocket.on("task:created", () => outsiderTaskEvents++);
 
-      const ownerSocket = createClient(ownerCookie);
-      sockets.push(ownerSocket);
-      const ownerSnapshot = waitForEvent<{ onlineUserIds: string[] }>(
-        ownerSocket,
+      const adminSocket = createClient(adminCookie);
+      sockets.push(adminSocket);
+      const adminSnapshot = waitForEvent<{ onlineUserIds: string[] }>(
+        adminSocket,
         "presence:snapshot",
       );
-      const ownerOnline = waitForEvent<{ userId: string; status: string }>(
+      const adminOnline = waitForEvent<{ userId: string; status: string }>(
         memberSocket,
         "presence:changed",
         (payload) =>
-          payload.userId === ownerId && payload.status === "online",
+          payload.userId === adminId && payload.status === "online",
       );
-      await connectSocket(ownerSocket);
-      assert.deepEqual((await ownerSnapshot).onlineUserIds, [memberId]);
-      await ownerOnline;
+      await connectSocket(adminSocket);
+      assert.deepEqual((await adminSnapshot).onlineUserIds, [memberId]);
+      await adminOnline;
 
-      const ownerConversation = waitForEvent<{ id: string }>(
-        ownerSocket,
+      const adminConversation = waitForEvent<{ id: string }>(
+        adminSocket,
         "conversation:created",
       );
       const memberConversation = waitForEvent<{ id: string }>(
@@ -271,13 +275,13 @@ test(
         "/api/conversations/direct",
         {
           method: "POST",
-          cookie: ownerCookie,
+          cookie: adminCookie,
           body: { recipientId: memberId },
         },
       );
       assert.equal(conversationResponse.status, 201);
       conversationId = conversationResponse.body.id;
-      assert.equal((await ownerConversation).id, conversationId);
+      assert.equal((await adminConversation).id, conversationId);
       assert.equal((await memberConversation).id, conversationId);
 
       const firstMessage = waitForEvent<{ id: string; content: string }>(
@@ -288,7 +292,7 @@ test(
         `/api/conversations/${conversationId}/messages`,
         {
           method: "POST",
-          cookie: ownerCookie,
+          cookie: adminCookie,
           body: { content: "Message through Nginx" },
         },
       );
@@ -326,7 +330,7 @@ test(
         `/api/conversations/${conversationId}/messages`,
         {
           method: "POST",
-          cookie: ownerCookie,
+          cookie: adminCookie,
           body: { content: "Message after reconnect" },
         },
       );
@@ -335,19 +339,19 @@ test(
 
       const teamResponse = await apiRequest("/api/teams", {
         method: "POST",
-        cookie: ownerCookie,
+        cookie: adminCookie,
         body: { name: `Nginx team ${suffix}` },
       });
       assert.equal(teamResponse.status, 201);
       const createdTeamId = teamResponse.body.id as string;
       teamId = createdTeamId;
-      await joinTeamRoom(ownerSocket, createdTeamId);
+      await joinTeamRoom(adminSocket, createdTeamId);
 
       const invitationResponse = await apiRequest(
         `/api/teams/${createdTeamId}/invitations`,
         {
           method: "POST",
-          cookie: ownerCookie,
+          cookie: adminCookie,
           body: { inviteeId: userIds[1] },
         },
       );
@@ -362,8 +366,8 @@ test(
       );
       assert.equal(acceptanceResponse.status, 200);
 
-      const ownerTask = waitForEvent<{ id: string }>(
-        ownerSocket,
+      const adminTask = waitForEvent<{ id: string }>(
+        adminSocket,
         "task:created",
       );
       const memberTask = waitForEvent<{ id: string }>(
@@ -372,14 +376,14 @@ test(
       );
       const taskResponse = await apiRequest("/api/tasks", {
         method: "POST",
-        cookie: ownerCookie,
+        cookie: adminCookie,
         body: {
           title: "Nginx real-time task",
           teamId: createdTeamId,
         },
       });
       assert.equal(taskResponse.status, 201);
-      assert.equal((await ownerTask).id, taskResponse.body.task.id);
+      assert.equal((await adminTask).id, taskResponse.body.task.id);
       assert.equal((await memberTask).id, taskResponse.body.task.id);
 
       const secondMemberSocket = createClient(memberCookie);
@@ -392,7 +396,7 @@ test(
       await secondSnapshot;
 
       const memberOffline = waitForEvent<{ userId: string; status: string }>(
-        ownerSocket,
+        adminSocket,
         "presence:changed",
         (payload) =>
           payload.userId === memberId && payload.status === "offline",

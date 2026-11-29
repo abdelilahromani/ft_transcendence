@@ -20,6 +20,7 @@ import {
   TeamNotFoundError,
   UserNotFoundError,
 } from "./team.service";
+import { getTeamAccessContext } from "./team-permission.service";
 
 const teamInvitationSelect = {
   id: true,
@@ -58,28 +59,13 @@ async function assertCanManageTeamInvitations(
   teamId: string,
   currentUserId: string,
 ) {
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
-    select: {
-      members: {
-        where: { userId: currentUserId },
-        select: { role: true },
-        take: 1,
-      },
-    },
-  });
+  const access = await getTeamAccessContext(teamId, currentUserId);
 
-  if (!team) {
+  if (!access) {
     throw new TeamNotFoundError();
   }
 
-  const membership = team.members[0];
-
-  if (
-    !membership ||
-    (membership.role !== TeamRole.OWNER &&
-      membership.role !== TeamRole.MANAGER)
-  ) {
+  if (!access.permissions.canManageInvitations) {
     throw new InvitationAccessDeniedError();
   }
 }
@@ -379,6 +365,7 @@ export async function cancelTeamInvitationService(
     select: {
       status: true,
       teamId: true,
+      inviteeId: true,
     },
   });
 
@@ -398,4 +385,9 @@ export async function cancelTeamInvitationService(
   await prisma.teamInvitation.delete({
     where: { id: invitationId },
   });
+
+  return {
+    teamId: invitation.teamId,
+    inviteeId: invitation.inviteeId,
+  };
 }

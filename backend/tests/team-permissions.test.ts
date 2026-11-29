@@ -64,14 +64,26 @@ test("team API applies global and team permissions together", async () => {
     });
 
     const text = await response.text();
+    let responseBody: any;
+
+    try {
+      responseBody = text ? JSON.parse(text) : undefined;
+    } catch {
+      responseBody = text;
+    }
+
     return {
       status: response.status,
-      body: text ? JSON.parse(text) : undefined,
+      body: responseBody,
     };
   }
 
   try {
-    const owner = await createUser("permission_owner", suffix);
+    const teamAdmin = await createUser(
+      "permission_team_admin",
+      suffix,
+      GlobalRole.ADMIN,
+    );
     const manager = await createUser("permission_manager", suffix);
     const member = await createUser("permission_member", suffix);
     const guest = await createUser(
@@ -85,23 +97,38 @@ test("team API applies global and team permissions together", async () => {
       suffix,
       GlobalRole.ADMIN,
     );
+    const adminMember = await createUser(
+      "permission_admin_member",
+      suffix,
+      GlobalRole.ADMIN,
+    );
     const moderator = await createUser(
       "permission_moderator",
       suffix,
       GlobalRole.MODERATOR,
     );
-    users.push(owner, manager, member, guest, candidate, admin, moderator);
+    users.push(
+      teamAdmin,
+      manager,
+      member,
+      guest,
+      candidate,
+      admin,
+      adminMember,
+      moderator,
+    );
 
     const team = await prisma.team.create({
       data: {
         name: `Permission test ${suffix}`,
-        createdById: owner.id,
+        createdById: teamAdmin.id,
+        adminId: teamAdmin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: manager.id, role: TeamRole.MANAGER },
             { userId: member.id, role: TeamRole.MEMBER },
             { userId: guest.id, role: TeamRole.MEMBER },
+            { userId: adminMember.id, role: TeamRole.MEMBER },
           ],
         },
       },
@@ -112,7 +139,7 @@ test("team API applies global and team permissions together", async () => {
     const teamPath = `/api/teams/${teamId}`;
     const membersPath = `${teamPath}/members`;
 
-    for (const user of [owner, manager, member, guest]) {
+    for (const user of [teamAdmin, manager, member, guest, adminMember]) {
       const details = await request("GET", teamPath, user.id);
       assert.equal(details.status, 200);
     }
@@ -138,14 +165,37 @@ test("team API applies global and team permissions together", async () => {
         role: TeamRole.MANAGER,
       }),
       request("DELETE", `${membersPath}/${member.id}`, guest.id),
-      request("PATCH", `${teamPath}/owner`, guest.id, {
-        userId: member.id,
-      }),
     ];
 
     for (const response of await Promise.all(guestWrites)) {
       assert.equal(response.status, 403);
     }
+
+    const adminMemberWrites = [
+      request("PATCH", teamPath, adminMember.id, {
+        name: "Global ADMIN membership is not team administration",
+      }),
+      request("DELETE", teamPath, adminMember.id),
+      request("POST", `${teamPath}/invitations`, adminMember.id, {
+        inviteeId: candidate.id,
+      }),
+      request("PATCH", `${membersPath}/${member.id}`, adminMember.id, {
+        role: TeamRole.MANAGER,
+      }),
+      request("DELETE", `${membersPath}/${member.id}`, adminMember.id),
+    ];
+
+    for (const response of await Promise.all(adminMemberWrites)) {
+      assert.equal(response.status, 403);
+    }
+
+    const removedLegacyAdminRoute = await request(
+      "PATCH",
+      `${teamPath}/owner`,
+      teamAdmin.id,
+      { userId: member.id },
+    );
+    assert.equal(removedLegacyAdminRoute.status, 404);
 
     const managerUpdate = await request("PATCH", teamPath, manager.id, {
       name: "Manager update",
@@ -178,20 +228,20 @@ test("team API applies global and team permissions together", async () => {
     );
     assert.equal(candidateAcceptance.status, 200);
 
-    const ownerUpdate = await request("PATCH", teamPath, owner.id, {
+    const teamAdminUpdate = await request("PATCH", teamPath, teamAdmin.id, {
       name: `Updated permission test ${suffix}`,
     });
-    assert.equal(ownerUpdate.status, 200);
+    assert.equal(teamAdminUpdate.status, 200);
 
-    const ownerRoleChange = await request(
+    const teamAdminRoleChange = await request(
       "PATCH",
       `${membersPath}/${candidate.id}`,
-      owner.id,
+      teamAdmin.id,
       { role: TeamRole.MANAGER },
     );
-    assert.equal(ownerRoleChange.status, 200);
+    assert.equal(teamAdminRoleChange.status, 200);
 
-    const deleteTeam = await request("DELETE", teamPath, owner.id);
+    const deleteTeam = await request("DELETE", teamPath, teamAdmin.id);
     assert.equal(deleteTeam.status, 204);
     teamId = undefined;
   } finally {

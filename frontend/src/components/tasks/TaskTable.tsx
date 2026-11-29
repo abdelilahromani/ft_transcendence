@@ -1,13 +1,16 @@
 import TaskStatus from "./TaskStatus";
 import { CalendarClock } from "lucide-react";
-import type { TeamRole } from "../../utils/mockAuth";
-import type { Task, TaskStatus as Status } from "../../types/task";
+import type {
+  Task,
+  TaskStatus as Status,
+  TeamTaskAccess,
+} from "../../types/task";
 import { canUpdateTaskStatus } from "../../utils/taskPermissions";
 
 type Props = {
   tasks: Task[];
   currentUserId: string;
-  memberships: Record<string, TeamRole>;
+  memberships: Record<string, TeamTaskAccess>;
   onStatusChange: (taskId: string, status: Status) => void;
   onTaskClick: (task: Task) => void;
 };

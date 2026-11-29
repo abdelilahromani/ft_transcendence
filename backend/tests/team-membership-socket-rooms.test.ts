@@ -12,6 +12,8 @@ import {
 import app from "../src/app";
 import {
   ConversationType,
+  GlobalRole,
+  TeamMembershipEndReason,
   TeamRole,
 } from "../src/generated/prisma/enums";
 import {
@@ -32,6 +34,10 @@ import { prisma } from "../src/utils/prisma";
 type RoomAcknowledgement =
   | { ok: true }
   | { ok: false; message: string };
+
+type TeamCacheEvent = {
+  teamId: string;
+};
 
 const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret";
 
@@ -141,6 +147,19 @@ function socketHasRoom(io: Server, socket: Socket, room: string) {
   return io.sockets.sockets.get(socket.id)?.rooms.has(room) ?? false;
 }
 
+function waitForMembershipChanged(socket: Socket) {
+  return new Promise<TeamCacheEvent>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error("Timed out waiting for team:membership-changed"));
+    }, 2_000);
+
+    socket.once("team:membership-changed", (payload: TeamCacheEvent) => {
+      clearTimeout(timeout);
+      resolve(payload);
+    });
+  });
+}
+
 function request(
   baseUrl: string,
   method: string,
@@ -177,26 +196,27 @@ test("team membership changes synchronize active socket rooms", async () => {
 
   try {
     const users = await Promise.all(
-      ["room_owner", "room_added", "room_leaver"].map((label) =>
+      ["room_admin", "room_added", "room_leaver"].map((label) =>
         prisma.user.create({
           data: {
             username: `${label}_${suffix}`,
             email: `${label}_${suffix}@test.local`,
+            ...(label === "room_admin" ? { globalRole: GlobalRole.ADMIN } : {}),
           },
           select: { id: true, username: true },
         }),
       ),
     );
-    const [owner, addedMember, leavingMember] = users;
+    const [admin, addedMember, leavingMember] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
       data: {
         name: `Socket room team ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: addedMember.id, role: TeamRole.MEMBER },
             { userId: leavingMember.id, role: TeamRole.MEMBER },
           ],
@@ -215,9 +235,15 @@ test("team membership changes synchronize active socket rooms", async () => {
       select: { id: true },
     });
 
+    const adminSocket = await connectSocket(baseUrl, admin.id);
     const addedSocket = await connectSocket(baseUrl, addedMember.id);
     const leavingSocket = await connectSocket(baseUrl, leavingMember.id);
-    sockets.push(addedSocket, leavingSocket);
+    sockets.push(adminSocket, addedSocket, leavingSocket);
+
+    assert.deepEqual(
+      await joinRoom(adminSocket, "team:join", { teamId: team.id }),
+      { ok: true },
+    );
 
     assert.equal(
       socketHasRoom(io, addedSocket, userRoom(addedMember.id)),
@@ -257,20 +283,26 @@ test("team membership changes synchronize active socket rooms", async () => {
     );
 
     const membersPath = `/api/teams/${team.id}/members`;
+    const removedUserEvent = waitForMembershipChanged(addedSocket);
+    const adminRemovalEvent = waitForMembershipChanged(adminSocket);
     const removeResponse = await request(
       baseUrl,
       "DELETE",
       `${membersPath}/${addedMember.id}`,
-      owner.id,
+      admin.id,
     );
 
     assert.equal(removeResponse.status, 204);
+    assert.deepEqual(await removedUserEvent, { teamId: team.id });
+    assert.deepEqual(await adminRemovalEvent, { teamId: team.id });
     assert.equal(socketHasRoom(io, addedSocket, teamRoom(team.id)), false);
     assert.equal(
       socketHasRoom(io, addedSocket, conversationRoom(conversation.id)),
       false,
     );
 
+    const leavingUserEvent = waitForMembershipChanged(leavingSocket);
+    const adminLeaveEvent = waitForMembershipChanged(adminSocket);
     const leaveResponse = await request(
       baseUrl,
       "DELETE",
@@ -279,6 +311,8 @@ test("team membership changes synchronize active socket rooms", async () => {
     );
 
     assert.equal(leaveResponse.status, 204);
+    assert.deepEqual(await leavingUserEvent, { teamId: team.id });
+    assert.deepEqual(await adminLeaveEvent, { teamId: team.id });
     assert.equal(socketHasRoom(io, leavingSocket, teamRoom(team.id)), false);
     assert.equal(
       socketHasRoom(io, leavingSocket, conversationRoom(conversation.id)),
@@ -292,6 +326,19 @@ test("team membership changes synchronize active socket rooms", async () => {
       },
     });
     assert.equal(remainingMemberships, 0);
+
+    const leavingHistory = await prisma.teamMembershipHistory.findFirst({
+      where: {
+        teamId: team.id,
+        userId: leavingMember.id,
+      },
+    });
+    assert.ok(leavingHistory);
+    assert.equal(
+      leavingHistory.endedReason,
+      TeamMembershipEndReason.LEFT,
+    );
+    assert.equal(leavingHistory.endedById, null);
   } finally {
     for (const socket of sockets) {
       socket.close();
@@ -301,6 +348,7 @@ test("team membership changes synchronize active socket rooms", async () => {
     app.set("io", null);
 
     if (teamId) {
+      await prisma.teamMembershipHistory.deleteMany({ where: { teamId } });
       await prisma.team.deleteMany({ where: { id: teamId } });
     }
 

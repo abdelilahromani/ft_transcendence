@@ -4,6 +4,7 @@ import {
   getAdminUser,
   getAdminUsers,
   updateAdminUser,
+  updateAdminUserRole,
 } from "../controllers/admin.controller";
 import { GlobalRole } from "../generated/prisma/enums";
 import { loadCurrentUser } from "../middleware/load-current-user";
@@ -15,20 +16,13 @@ const router = Router();
 router.use(
   requireAuth,
   loadCurrentUser,
-  requireGlobalRole(GlobalRole.ADMIN, GlobalRole.MODERATOR),
+  requireGlobalRole(GlobalRole.SUPER_ADMIN),
 );
 
 router.get("/users", getAdminUsers);
 router.get("/users/:userId", getAdminUser);
-router.patch(
-  "/users/:userId",
-  requireGlobalRole(GlobalRole.ADMIN),
-  updateAdminUser,
-);
-router.delete(
-  "/users/:userId",
-  requireGlobalRole(GlobalRole.ADMIN),
-  deleteAdminUser,
-);
+router.patch("/users/:userId/role", updateAdminUserRole);
+router.patch("/users/:userId", updateAdminUser);
+router.delete("/users/:userId", deleteAdminUser);
 
 export default router;

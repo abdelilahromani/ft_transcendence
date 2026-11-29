@@ -1,37 +1,28 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Task, TaskFilters, TaskStatus } from "../../../types/task";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type {
+  Task,
+  TaskFilters,
+  TaskStatus,
+  TeamTaskAccess,
+} from "../../../types/task";
 import TaskDetails from "../../../components/tasks/TaskDetails";
 import FilterSelect from "../../../components/FilterSelect";
 import TaskTable from "../../../components/tasks/TaskTable";
 import TaskModal from "../../../components/tasks/TaskModal";
 import Pagination from "../../../components/Pagination";
-import type { TeamRole } from "../../../types/team";
 import { useTasks } from "../../../hooks/useTasks";
 import Divider from "../../../components/Divider";
 import { useParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-
-type CurrentUser = {
-  id: string;
-  username: string;
-};
+import { useCurrentUser } from "../../../hooks/useCurrentUser";
+import { apiRequest, getApiErrorMessage } from "../../../utils/apiClient";
 
 export default function TeamTasks() {
   const { teamId } = useParams<{ teamId: string }>();
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery<CurrentUser>({
-    queryKey: ["auth", "me"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/me", {
-        credentials: "include",
-      });
-
-      if (!res.ok) throw new Error("Failed to get user");
-      return res.json();
-    },
-  });
+  const { data: user } = useCurrentUser();
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -63,17 +54,20 @@ export default function TeamTasks() {
     order: sort === "updatedAt" ? "desc" : "asc",
   };
 
-  const { data, isPending, isError, isFetching } = useTasks(filters);
+  const { data, isPending, isError, isFetching, error } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
   const currentTeam = data?.filters.teams.find((team) => team.id === teamId);
 
-  const memberships: Record<string, TeamRole> = Object.fromEntries(
-    (data?.filters.teams ?? []).map((team) => [team.id, team.role]),
+  const memberships: Record<string, TeamTaskAccess> = Object.fromEntries(
+    (data?.filters.teams ?? []).flatMap((team) => {
+      const access = team.isTeamAdmin ? "ADMIN" : team.role;
+      return access ? [[team.id, access]] : [];
+    }),
   );
 
   const canManage =
-    currentTeam?.role === "OWNER" || currentTeam?.role === "MANAGER";
+    currentTeam?.isTeamAdmin || currentTeam?.role === "MANAGER";
 
   const teamAssignees = (data?.filters.assignees ?? []).filter((user) =>
     user.memberships.some((member) => member.teamId === teamId),
@@ -87,16 +81,10 @@ export default function TeamTasks() {
       taskId: string;
       status: TaskStatus;
     }) => {
-      const res = await fetch(`/api/tasks/${taskId}`, {
+      return apiRequest<{ task: Task }>(`/tasks/${taskId}`, {
         method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-
-      if (!res.ok) throw new Error("Failed to update task");
-
-      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -259,8 +247,11 @@ export default function TeamTasks() {
       </div>
 
       {updateTask.isError && (
-        <p className="mb-3 text-sm text-red-600">
-          Failed to update task status.
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          {getApiErrorMessage(
+            updateTask.error,
+            "Failed to update task status.",
+          )}
         </p>
       )}
 
@@ -268,7 +259,9 @@ export default function TeamTasks() {
         {isPending ? (
           <p className="p-5 text-sm text-gray-500">Loading tasks...</p>
         ) : isError ? (
-          <p className="p-5 text-sm text-red-600">Failed to load tasks.</p>
+          <p role="alert" className="p-5 text-sm text-red-600">
+            {getApiErrorMessage(error, "Failed to load tasks.")}
+          </p>
         ) : (
           <div
             className={`transition-opacity duration-200 ${
@@ -298,7 +291,10 @@ export default function TeamTasks() {
       {detailsTask && user && (
         <TaskDetails
           task={detailsTask}
-          role={memberships[detailsTask.teamId]}
+          canManage={
+            memberships[detailsTask.teamId] === "ADMIN" ||
+            memberships[detailsTask.teamId] === "MANAGER"
+          }
           currentUserId={user.id}
           onClose={() => setDetailsTask(null)}
           onEdit={() => {

@@ -22,7 +22,11 @@ export type AuthUser = {
   username: string;
   email: string;
   avatarUrl: string | null;
-  globalRole: "ADMIN" | "MODERATOR" | "USER" | "GUEST";
+  globalRole: "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "USER" | "GUEST";
+};
+
+export const authKeys = {
+  currentUser: ["auth", "currentUser"] as const,
 };
 
 export type UpdateProfileInput = {

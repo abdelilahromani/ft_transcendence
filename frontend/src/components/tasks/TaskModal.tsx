@@ -3,6 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 
 import type { Task, TaskStatus, TasksResponse } from "../../types/task";
+import {
+  apiRequest,
+  getApiFieldErrors,
+  getApiFormError,
+} from "../../utils/apiClient";
 
 type Props = {
   task?: Task | null;
@@ -23,11 +28,13 @@ export default function TaskModal({
   const isEdit = !!task;
 
   const role = teams.find((t) => t.id === task?.teamId)?.role;
-  const canManage = role === "OWNER" || role === "MANAGER";
+  const canManage =
+    teams.find((team) => team.id === task?.teamId)?.isTeamAdmin ||
+    role === "MANAGER";
   const canEditStatus = canManage || task?.assigneeId === currentUserId;
 
   const allowedTeams = teams.filter(
-    (t) => t.role === "OWNER" || t.role === "MANAGER",
+    (team) => team.isTeamAdmin || team.role === "MANAGER",
   );
 
   const [title, setTitle] = useState(task?.title ?? "");
@@ -48,9 +55,6 @@ export default function TaskModal({
     .toISOString()
     .slice(0, 10);
 
-  const inputClass =
-    "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 disabled:bg-gray-50 disabled:text-gray-500";
-
   const saveTask = useMutation({
     mutationFn: async () => {
       const body =
@@ -67,32 +71,13 @@ export default function TaskModal({
               ...(!isEdit ? { teamId } : {}),
             };
 
-      const res = await fetch(isEdit ? `/api/tasks/${task.id}` : "/api/tasks", {
-        method: isEdit ? "PUT" : "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        const issues = data?.issues ?? data?.errors;
-
-        const message =
-          Array.isArray(issues) && issues.length
-            ? issues
-                .map((issue: { message: string }) => issue.message)
-                .join(", ")
-            : typeof data?.error === "string"
-              ? data.error
-              : typeof data?.message === "string"
-                ? data.message
-                : "Failed to save task";
-
-        throw new Error(message);
-      }
-
-      return res.json();
+      return apiRequest<{ task: Task }>(
+        isEdit ? `/tasks/${task!.id}` : "/tasks",
+        {
+          method: isEdit ? "PUT" : "POST",
+          body: JSON.stringify(body),
+        },
+      );
     },
 
     onSuccess: () => {
@@ -100,6 +85,27 @@ export default function TaskModal({
       onClose();
     },
   });
+
+  const fieldErrors = saveTask.isError
+    ? getApiFieldErrors(saveTask.error)
+    : {};
+  const formError = saveTask.isError
+    ? getApiFormError(saveTask.error, "Failed to save task")
+    : undefined;
+  const inputClass =
+    "w-full rounded-md border bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 disabled:bg-gray-50 disabled:text-gray-500";
+  const fieldClass = (field: string) =>
+    `${inputClass} ${
+      fieldErrors[field]
+        ? "border-red-500 focus:border-red-500"
+        : "border-gray-300"
+    }`;
+
+  function clearRequestError() {
+    if (saveTask.isError) {
+      saveTask.reset();
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -132,11 +138,21 @@ export default function TaskModal({
               required
               maxLength={200}
               disabled={isEdit && !canManage}
-              className={inputClass}
+              className={fieldClass("title")}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                clearRequestError();
+              }}
               placeholder="Task title"
+              aria-invalid={!!fieldErrors.title}
+              aria-describedby={fieldErrors.title ? "task-title-error" : undefined}
             />
+            {fieldErrors.title && (
+              <p id="task-title-error" role="alert" className="mt-1 text-sm text-red-600">
+                {fieldErrors.title}
+              </p>
+            )}
           </div>
 
           <div>
@@ -146,11 +162,27 @@ export default function TaskModal({
             <textarea
               rows={3}
               disabled={isEdit && !canManage}
-              className={inputClass}
+              className={fieldClass("description")}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                clearRequestError();
+              }}
               placeholder="Task description"
+              aria-invalid={!!fieldErrors.description}
+              aria-describedby={
+                fieldErrors.description ? "task-description-error" : undefined
+              }
             />
+            {fieldErrors.description && (
+              <p
+                id="task-description-error"
+                role="alert"
+                className="mt-1 text-sm text-red-600"
+              >
+                {fieldErrors.description}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -159,12 +191,17 @@ export default function TaskModal({
               <select
                 required
                 disabled={isEdit}
-                className={inputClass}
+                className={fieldClass("teamId")}
                 value={teamId}
                 onChange={(e) => {
                   setTeamId(e.target.value);
                   setAssigneeId("");
+                  clearRequestError();
                 }}
+                aria-invalid={!!fieldErrors.teamId}
+                aria-describedby={
+                  fieldErrors.teamId ? "task-team-error" : undefined
+                }
               >
                 {isEdit ? (
                   <option value={task.teamId}>{task.team.name}</option>
@@ -176,29 +213,53 @@ export default function TaskModal({
                   ))
                 )}
               </select>
+              {fieldErrors.teamId && (
+                <p id="task-team-error" role="alert" className="mt-1 text-sm text-red-600">
+                  {fieldErrors.teamId}
+                </p>
+              )}
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium">Status</label>
               <select
                 disabled={isEdit && !canEditStatus}
-                className={inputClass}
+                className={fieldClass("status")}
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                onChange={(e) => {
+                  setStatus(e.target.value as TaskStatus);
+                  clearRequestError();
+                }}
+                aria-invalid={!!fieldErrors.status}
+                aria-describedby={
+                  fieldErrors.status ? "task-status-error" : undefined
+                }
               >
                 <option value="TODO">To do</option>
                 <option value="IN_PROGRESS">In progress</option>
                 <option value="DONE">Done</option>
               </select>
+              {fieldErrors.status && (
+                <p id="task-status-error" role="alert" className="mt-1 text-sm text-red-600">
+                  {fieldErrors.status}
+                </p>
+              )}
             </div>
 
             <div>
               <label className="mb-1 block text-sm font-medium">Assignee</label>
               <select
                 disabled={isEdit && !canManage}
-                className={inputClass}
+                className={fieldClass("assigneeId")}
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
+                onChange={(e) => {
+                  setAssigneeId(e.target.value);
+                  clearRequestError();
+                }}
+                aria-invalid={!!fieldErrors.assigneeId}
+                aria-describedby={
+                  fieldErrors.assigneeId ? "task-assignee-error" : undefined
+                }
               >
                 <option value="">Unassigned</option>
                 {teamAssignees.map((user) => (
@@ -207,6 +268,15 @@ export default function TaskModal({
                   </option>
                 ))}
               </select>
+              {fieldErrors.assigneeId && (
+                <p
+                  id="task-assignee-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600"
+                >
+                  {fieldErrors.assigneeId}
+                </p>
+              )}
             </div>
 
             <div>
@@ -215,19 +285,35 @@ export default function TaskModal({
                 type="date"
                 min={today}
                 disabled={isEdit && !canManage}
-                className={inputClass}
+                className={fieldClass("deadline")}
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                onChange={(e) => {
+                  setDeadline(e.target.value);
+                  clearRequestError();
+                }}
+                aria-invalid={!!fieldErrors.deadline}
+                aria-describedby={
+                  fieldErrors.deadline ? "task-deadline-error" : undefined
+                }
               />
+              {fieldErrors.deadline && (
+                <p
+                  id="task-deadline-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600"
+                >
+                  {fieldErrors.deadline}
+                </p>
+              )}
             </div>
           </div>
 
-          {saveTask.isError && (
+          {formError && (
             <p
               role="alert"
               className="rounded-md bg-red-50 p-3 text-sm text-red-600"
             >
-              {saveTask.error.message}
+              {formError}
             </p>
           )}
 

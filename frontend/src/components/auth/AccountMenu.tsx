@@ -1,9 +1,21 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
-import { getCurrentUser, logoutUser } from "../../utils/authApi";
+import {
+  logoutUser,
+  type AuthUser,
+} from "../../utils/authApi";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+
+const globalRoleLabels = {
+  SUPER_ADMIN: "System administrator",
+  ADMIN: "Administrator",
+  USER: "User",
+  MODERATOR: "Moderator",
+  GUEST: "Guest",
+} satisfies Record<AuthUser["globalRole"], string>;
 
 export default function AccountMenu({
   compact = false,
@@ -20,20 +32,9 @@ export default function AccountMenu({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const { data: user } = useQuery({
-    queryKey: ["auth", "currentUser"],
-    queryFn: getCurrentUser,
-    retry: false,
-  });
+  const { data: user } = useCurrentUser();
 
-  const role =
-    user?.globalRole === "ADMIN"
-      ? "Administrator"
-      : user?.globalRole === "MODERATOR"
-        ? "Moderator"
-        : user?.globalRole === "GUEST"
-          ? "Guest"
-          : "Member";
+  const role = user ? globalRoleLabels[user.globalRole] : "Loading account";
 
   async function handleLogout() {
     setLoading(true);

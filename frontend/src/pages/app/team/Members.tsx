@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, UsersRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import ConfirmModal from "../../../components/teams/ConfirmModal";
 import InviteMemberModal from "../../../components/teams/InviteMemberModal";
@@ -31,8 +31,8 @@ export default function TeamMembers() {
   const teamQuery = useTeam(teamId);
   const membersQuery = useTeamMembers(teamId);
   const team = teamQuery.data;
-  const canManageInvitations =
-    team?.role === "OWNER" || team?.role === "MANAGER";
+  const canInvite = team?.permissions.canInvite ?? false;
+  const canManageInvitations = team?.permissions.canManageInvitations ?? false;
   const invitationsQuery = useTeamInvitations(
     teamId,
     canManageInvitations,
@@ -46,6 +46,7 @@ export default function TeamMembers() {
   const members = membersQuery.data ?? [];
   const invitations = invitationsQuery.data ?? [];
   const unavailableUserIds = [
+    ...(team ? [team.admin.userId] : []),
     ...members.map((member) => member.userId),
     ...invitations.map((invitation) => invitation.inviteeId),
   ];
@@ -54,6 +55,10 @@ export default function TeamMembers() {
   const error = teamQuery.error ?? membersQuery.error;
 
   function openInviteModal() {
+    if (!canInvite) {
+      return;
+    }
+
     sendInvitation.reset();
     setIsInviteOpen(true);
   }
@@ -70,7 +75,7 @@ export default function TeamMembers() {
 
   async function handleRoleChange(
     member: TeamMember,
-    role: Exclude<TeamRole, "OWNER">,
+    role: TeamRole,
   ) {
     updateRole.reset();
     try {
@@ -147,8 +152,8 @@ export default function TeamMembers() {
         team={team}
         sectionLabel="Team members"
         title="Members"
-        description={`${members.length} ${
-          members.length === 1 ? "person belongs" : "people belong"
+        description={`${members.length + 1} ${
+          members.length + 1 === 1 ? "person belongs" : "people belong"
         } to this team.`}
       />
 
@@ -160,42 +165,52 @@ export default function TeamMembers() {
           Team members
         </h2>
 
-        {members.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white py-14 text-center">
-            <UsersRound className="mx-auto text-gray-400" size={28} />
-            <h2 className="mt-4 font-bold text-[#19192f]">No members found</h2>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
-            {members.map((member) => (
-              <MemberRow
-                key={member.userId}
-                member={member}
-                canChangeRole={team.role === "OWNER" && member.role !== "OWNER"}
-                canRemove={canRemoveMember(team.role, member.role)}
-                isChangingRole={
-                  updateRole.isPending &&
-                  updateRole.variables?.userId === member.userId
-                }
-                isRemoving={
-                  removeMember.isPending && memberToRemove?.userId === member.userId
-                }
-                roleError={
-                  updateRole.isError &&
-                  updateRole.variables?.userId === member.userId
-                    ? getApiFieldError(updateRole.error, "role") ??
-                      getApiErrorMessage(
-                        updateRole.error,
-                        "Could not update this member's role.",
-                      )
-                    : undefined
-                }
-                onRoleChange={(role) => void handleRoleChange(member, role)}
-                onRemove={() => openRemoveModal(member)}
-              />
-            ))}
-          </div>
-        )}
+        <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+          <MemberRow
+            member={{
+              ...team.admin,
+              role: "ADMIN",
+              joinedAt: team.createdAt,
+            }}
+            canChangeRole={false}
+            canRemove={false}
+            isChangingRole={false}
+            isRemoving={false}
+          />
+
+          {members.map((member) => (
+            <MemberRow
+              key={member.userId}
+              member={member}
+              canChangeRole={team.permissions.canAssignRoles}
+              canRemove={canRemoveMember(
+                team.permissions.canRemoveMembers,
+                team.isTeamAdmin,
+                team.role,
+                member.role,
+              )}
+              isChangingRole={
+                updateRole.isPending &&
+                updateRole.variables?.userId === member.userId
+              }
+              isRemoving={
+                removeMember.isPending && memberToRemove?.userId === member.userId
+              }
+              roleError={
+                updateRole.isError &&
+                updateRole.variables?.userId === member.userId
+                  ? getApiFieldError(updateRole.error, "role") ??
+                    getApiErrorMessage(
+                      updateRole.error,
+                      "Could not update this member's role.",
+                    )
+                  : undefined
+              }
+              onRoleChange={(role) => void handleRoleChange(member, role)}
+              onRemove={() => openRemoveModal(member)}
+            />
+          ))}
+        </div>
       </section>
 
       {canManageInvitations && (
@@ -205,12 +220,13 @@ export default function TeamMembers() {
           isPending={invitationsQuery.isPending}
           isError={invitationsQuery.isError}
           error={invitationsQuery.error}
+          canInvite={canInvite}
           onRetry={() => void invitationsQuery.refetch()}
           onInvite={openInviteModal}
         />
       )}
 
-      {isInviteOpen && (
+      {isInviteOpen && canInvite && (
         <InviteMemberModal
           excludedUserIds={unavailableUserIds}
           isSubmitting={sendInvitation.isPending}
@@ -239,16 +255,17 @@ export default function TeamMembers() {
   );
 }
 
-function canRemoveMember(currentRole: TeamRole, memberRole: TeamRole) {
-  if (memberRole === "OWNER") {
+function canRemoveMember(
+  canRemoveMembers: boolean,
+  isTeamAdmin: boolean,
+  currentRole: TeamRole | null,
+  memberRole: TeamRole,
+) {
+  if (!canRemoveMembers) {
     return false;
   }
 
-  if (currentRole === "OWNER") {
-    return true;
-  }
-
-  return currentRole === "MANAGER" && memberRole === "MEMBER";
+  return isTeamAdmin || (currentRole === "MANAGER" && memberRole === "MEMBER");
 }
 
 function MembersLoading() {

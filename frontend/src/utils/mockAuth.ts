@@ -1,4 +1,4 @@
-export type TeamRole = "OWNER" | "MANAGER" | "MEMBER";
+export type TeamRole = "MANAGER" | "MEMBER";
 
 export const mockUser = {
   id: "ravi",

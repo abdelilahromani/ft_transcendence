@@ -1,4 +1,7 @@
+import type { TeamRole } from "./team";
+
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
+export type TeamTaskAccess = TeamRole | "ADMIN";
 
 export type TaskUser = {
   id: string;
@@ -51,7 +54,8 @@ export type TasksResponse = {
     teams: {
       id: string;
       name: string;
-      role: "OWNER" | "MANAGER" | "MEMBER";
+      role: TeamRole | null;
+      isTeamAdmin: boolean;
     }[];
     assignees: (TaskUser & {
       memberships: { teamId: string }[];

@@ -35,7 +35,7 @@ In Docker, the browser normally calls `http://localhost:8080`. Nginx routes `/ap
 | `PUT` | Update/replace according to endpoint contract | `PUT /api/tasks/:id` |
 | `DELETE` | Remove | `DELETE /api/friends/:userId` |
 
-REST is an architectural style, not a library. TeamRoom uses resource-oriented URLs and HTTP methods, though some paths are command-like (`/auth/login`, `/owner`) where that is clearer.
+REST is an architectural style, not a library. TeamRoom uses resource-oriented URLs and HTTP methods, though some paths are command-like (`/auth/login`, `/accept`) where that is clearer.
 
 ## Where request data lives
 

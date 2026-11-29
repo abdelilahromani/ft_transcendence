@@ -25,15 +25,22 @@ enum RequestStatus {
 
 // Application-wide permissions used by the advanced permissions module.
 enum GlobalRole {
+  SUPER_ADMIN
   ADMIN
   USER
   MODERATOR
   GUEST
 }
 
+enum AdminAccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 // A user's permissions inside a specific team.
 enum TeamRole {
-  OWNER
   MANAGER
   MEMBER
 }
@@ -44,30 +51,46 @@ enum TeamInvitationStatus {
   REFUSED
 }
 
+enum TeamMembershipEndReason {
+  LEFT
+  REMOVED
+}
+
 model User {
-  id            String     @id @default(uuid()) @db.Uuid
-  username      String     @unique
-  email         String     @unique
-  avatarUrl     String?    @map("avatar_url")
-  passwordHash  String?    @map("password_hash")
-  intraId       String?    @unique @map("intra_id")
-  globalRole    GlobalRole @default(USER) @map("global_role")
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  emailVerifiedAt          DateTime? @map("email_verified_at") @db.Timestamptz(6)
-  emailVerificationRequired Boolean   @default(false) @map("email_verification_required")
-  emailVerificationToken EmailVerificationToken?
-  passwordResetToken PasswordResetToken?
+  id                        String                  @id @default(uuid()) @db.Uuid
+  username                  String                  @unique
+  email                     String                  @unique
+  avatarUrl                 String?                 @map("avatar_url")
+  passwordHash              String?                 @map("password_hash")
+  intraId                   String?                 @unique @map("intra_id")
+  globalRole                GlobalRole              @default(USER) @map("global_role")
+  createdAt                 DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  emailVerifiedAt           DateTime?               @map("email_verified_at") @db.Timestamptz(6)
+  emailVerificationRequired Boolean                 @default(false) @map("email_verification_required")
+  emailVerificationToken    EmailVerificationToken?
+  passwordResetToken        PasswordResetToken?
+
+  // Requests made by this user and requests reviewed by this system admin.
+  adminAccessRequests         AdminAccessRequest[] @relation("AdminAccessRequester")
+  reviewedAdminAccessRequests AdminAccessRequest[] @relation("AdminAccessReviewer")
 
   //friendship
   sentFriends     Friendship[] @relation("RequestedBy")
   receivedFriends Friendship[] @relation("RequestedTo")
 
   // Teams this user originally created
-  createdTeams  Team[] @relation("TeamCreator")
+  createdTeams Team[] @relation("TeamCreator")
+
+  // Teams this ADMIN or SUPER_ADMIN account currently controls
+  administeredTeams Team[] @relation("TeamAdmin")
 
   // Teams this user belongs to, including their role in each team
-  memberships   TeamMember[]
+  memberships TeamMember[]
+
+  // Previous team-membership periods and the users who ended them
+  teamMembershipHistory TeamMembershipHistory[] @relation("MembershipHistoryUser")
+  endedTeamMemberships  TeamMembershipHistory[] @relation("MembershipHistoryEndedBy")
 
   // Team invitations sent and received by this user
   sentTeamInvitations     TeamInvitation[] @relation("SentTeamInvitations")
@@ -77,11 +100,32 @@ model User {
   assignedTasks Task[] @relation("TaskAssignee")
   createdTasks  Task[] @relation("TaskCreator")
 
-  apiKey ApiKey?
+  apiKey        ApiKey?
   conversations ConversationMember[]
   messages      Message[]
 
   @@map("users")
+}
+
+model AdminAccessRequest {
+  id           String                   @id @default(uuid()) @db.Uuid
+  requesterId  String                   @map("requester_id") @db.Uuid
+  status       AdminAccessRequestStatus @default(PENDING)
+  reason       String
+  reviewedById String?                  @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?                @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote   String?                  @map("review_note")
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requester  User  @relation("AdminAccessRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("AdminAccessReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  // Task 4 adds a PostgreSQL partial unique index for one PENDING request per user.
+  @@index([requesterId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([reviewedById])
+  @@map("admin_access_requests")
 }
 
 model EmailVerificationToken {
@@ -107,17 +151,17 @@ model PasswordResetToken {
 }
 
 model Friendship {
-  id          String   @id @default(uuid()) @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  status      RequestStatus   @default(WAITING)
+  id        String        @id @default(uuid()) @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  status    RequestStatus @default(WAITING)
 
   // The user who sent the request
-  requestorId String   @map("requestor_id") @db.Uuid
-  requestor   User     @relation("RequestedBy", fields: [requestorId], references: [id], onDelete: Cascade)
+  requestorId String @map("requestor_id") @db.Uuid
+  requestor   User   @relation("RequestedBy", fields: [requestorId], references: [id], onDelete: Cascade)
 
   // The user who received the request
-  receiverId  String   @map("receiver_id") @db.Uuid
-  receiver    User     @relation("RequestedTo", fields: [receiverId], references: [id], onDelete: Cascade)
+  receiverId String @map("receiver_id") @db.Uuid
+  receiver   User   @relation("RequestedTo", fields: [receiverId], references: [id], onDelete: Cascade)
 
   @@unique([requestorId, receiverId])
   @@map("friendships")
@@ -128,11 +172,15 @@ model Team {
   name        String
   description String?
   createdById String?  @map("created_by_id") @db.Uuid
+  adminId     String   @map("admin_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  // Historical creator, not necessarily the current owner
+  // Historical creator, not necessarily the current controlling admin
   createdBy User? @relation("TeamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  // Existing ADMIN or SUPER_ADMIN account that currently controls this team
+  admin User @relation("TeamAdmin", fields: [adminId], references: [id], onDelete: Restrict)
 
   // Members of this team and their team roles
   members TeamMember[]
@@ -141,9 +189,10 @@ model Team {
   invitations TeamInvitation[]
 
   // Tasks that belong to this team
-  tasks Task[]
+  tasks        Task[]
   conversation Conversation?
 
+  @@index([adminId])
   @@map("teams")
 }
 
@@ -165,6 +214,33 @@ model TeamMember {
   // Helps find all teams a user belongs to
   @@index([userId])
   @@map("team_members")
+}
+
+model TeamMembershipHistory {
+  id              String                  @id @default(uuid()) @db.Uuid
+  teamId          String                  @map("team_id") @db.Uuid
+  teamName        String                  @map("team_name")
+  teamDescription String?                 @map("team_description")
+  userId          String                  @map("user_id") @db.Uuid
+  previousRole    TeamRole                @map("previous_role")
+  joinedAt        DateTime                @map("joined_at") @db.Timestamptz(6)
+  endedAt         DateTime                @default(now()) @map("ended_at") @db.Timestamptz(6)
+  endedReason     TeamMembershipEndReason @map("ended_reason")
+  endedById       String?                 @map("ended_by_id") @db.Uuid
+
+  // Team fields are an immutable snapshot, so history survives team deletion.
+
+  // Deleting the former member also deletes their membership history.
+  user User @relation("MembershipHistoryUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  // LEFT has no actor; REMOVED records the admin or manager when available.
+  endedBy User? @relation("MembershipHistoryEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+
+  // A user may have multiple ended membership periods for the same team.
+  @@index([userId, endedAt])
+  @@index([teamId])
+  @@index([endedById])
+  @@map("team_membership_history")
 }
 
 model TeamInvitation {
@@ -239,7 +315,7 @@ model Conversation {
   updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   directKey String?          @unique @map("direct_key")
 
-  team     Team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  team     Team?                @relation(fields: [teamId], references: [id], onDelete: Cascade)
   members  ConversationMember[]
   messages Message[]
 
@@ -247,9 +323,9 @@ model Conversation {
 }
 
 model ConversationMember {
-  conversationId String   @map("conversation_id") @db.Uuid
-  userId         String   @map("user_id") @db.Uuid
-  joinedAt       DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  conversationId String    @map("conversation_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  joinedAt       DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
   lastReadAt     DateTime? @map("last_read_at") @db.Timestamptz(6)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
