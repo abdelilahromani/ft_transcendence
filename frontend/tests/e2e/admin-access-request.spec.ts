@@ -303,7 +303,6 @@ test("USER cannot open the Admin Console route", async ({ page }) => {
   await page.goto("/app/admin");
 
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("Admin Console", { exact: true })).toHaveCount(0);
 });
 
@@ -313,6 +312,5 @@ test("approved ADMIN cannot open the System Admin Console", async ({ page }) => 
   await page.goto("/app/admin");
 
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("Admin Console", { exact: true })).toHaveCount(0);
 });

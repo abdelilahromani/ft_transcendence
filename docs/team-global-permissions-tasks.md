@@ -4,15 +4,15 @@
 - [x] Task 2 — Finalize global and team permission behavior.
 - [x] Task 3 — Finalize shared API error handling.
 - [x] Task 4 — Verify Task error UX manually.
-- [ ] Task 5 — Run focused automated tests.
+- [x] Task 5 — Run focused automated tests.
 - [x] Task 6 — Add team-member avatar previews with a four-avatar limit and `+N` overflow.
 - [x] Task 7 — Correct and unify team member counts.
 - [x] Task 8 — Apply the final Edit Team behavior.
 - [x] Task 9 — Update stale permission documentation.
-- [ ] Task 10 — Integrate the latest `origin/main` safely.
-- [ ] Task 11 — Verify Prisma schema and migrations.
-- [ ] Task 12 — Run final builds, tests, and Docker verification.
-- [ ] Task 13 — Commit and push the completed work to `team-global-permissions`.
+- [x] Task 10 — Integrate the latest `origin/main` safely.
+- [x] Task 11 — Verify Prisma schema and migrations.
+- [x] Task 12 — Run final builds, tests, and Docker verification.
+- [x] Task 13 — Commit and push the completed work to `team-global-permissions`.
 
 ## Final behavior decisions
 

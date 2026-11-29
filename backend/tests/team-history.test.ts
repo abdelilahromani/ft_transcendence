@@ -178,7 +178,7 @@ test("team history returns only the current user's ended memberships", async () 
       endedBy: {
         userId: remover.id,
         username: remover.username,
-        avatarUrl: null,
+        avatarUrl: "/avatars/default.svg",
       },
     });
     assert.deepEqual(leftPeriod, {

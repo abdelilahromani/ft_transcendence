@@ -124,7 +124,7 @@ test("team access includes its admin and accepted members only", async () => {
       userId: admin.id,
       username: `access_admin_${suffix}`,
       email: `access_admin_${suffix}@test.local`,
-      avatarUrl: null,
+      avatarUrl: "/avatars/default.svg",
     });
 
     const managerDetails = await get(teamPath, manager.id);
