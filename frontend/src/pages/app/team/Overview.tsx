@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -6,15 +5,9 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import TeamFormModal from "../../../components/teams/TeamFormModal";
-import type { TeamFormValues } from "../../../components/teams/TeamFormModal";
 import TeamManagement from "../../../components/teams/TeamManagement";
 import TeamPageHeader from "../../../components/teams/TeamPageHeader";
-import {
-  useTeam,
-  useTeamMembers,
-  useUpdateTeam,
-} from "../../../hooks/useTeams";
+import { useTeam, useTeamMembers } from "../../../hooks/useTeams";
 import type { TeamMember, TeamRole } from "../../../types/team";
 import {
   formatTeamDate,
@@ -27,30 +20,6 @@ export default function TeamOverview() {
   const { teamId = "" } = useParams();
   const { data: team, isPending, isError, error, refetch } = useTeam(teamId);
   const membersQuery = useTeamMembers(teamId);
-  const updateTeam = useUpdateTeam(teamId);
-  const [isEditOpen, setIsEditOpen] = useState(false);
-
-  function openEditModal() {
-    if (!team?.permissions.canEditTeam) {
-      return;
-    }
-
-    updateTeam.reset();
-    setIsEditOpen(true);
-  }
-
-  function closeEditModal() {
-    updateTeam.reset();
-    setIsEditOpen(false);
-  }
-
-  async function handleUpdateTeam(values: TeamFormValues) {
-    await updateTeam.mutateAsync({
-      name: values.name,
-      description: values.description || null,
-    });
-    closeEditModal();
-  }
 
   if (isPending) {
     return <OverviewLoading />;
@@ -109,7 +78,7 @@ export default function TeamOverview() {
           <DetailItem
             icon={UsersRound}
             label="Members"
-            value={`${team.memberCount + 1} ${team.memberCount + 1 === 1 ? "person" : "people"}`}
+            value={`${team.memberCount} ${team.memberCount === 1 ? "person" : "people"}`}
           />
           <DetailItem
             icon={ShieldCheck}
@@ -186,25 +155,8 @@ export default function TeamOverview() {
       <TeamManagement
         teamId={team.id}
         teamName={team.name}
-        canEditTeam={team.permissions.canEditTeam}
         canDeleteTeam={team.permissions.canDeleteTeam}
-        onEdit={openEditModal}
       />
-
-      {isEditOpen && team.permissions.canEditTeam && (
-        <TeamFormModal
-          title="Edit team"
-          submitLabel="Save changes"
-          pendingLabel="Saving..."
-          initialValues={{
-            name: team.name,
-            description: team.description ?? "",
-          }}
-          isSubmitting={updateTeam.isPending}
-          onClose={closeEditModal}
-          onSubmit={handleUpdateTeam}
-        />
-      )}
     </div>
   );
 }

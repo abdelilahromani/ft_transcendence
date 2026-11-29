@@ -73,19 +73,21 @@ The router is mounted at `/api/admin` and currently provides:
 
 | Method and path | Current authorization | Behavior |
 |---|---|---|
-| `GET /api/admin/users` | `ADMIN` or `MODERATOR` | List every user |
-| `GET /api/admin/users/:userId` | `ADMIN` or `MODERATOR` | Read one user |
-| `PATCH /api/admin/users/:userId` | `ADMIN` | Update username, email, or global role |
-| `DELETE /api/admin/users/:userId` | `ADMIN` | Delete another user when safety checks pass |
+| `GET /api/admin/users` | `SUPER_ADMIN` | List every user |
+| `GET /api/admin/users/:userId` | `SUPER_ADMIN` | Read one user |
+| `PATCH /api/admin/users/:userId` | `SUPER_ADMIN` | Update username or email |
+| `PATCH /api/admin/users/:userId/role` | `SUPER_ADMIN` | Update a global role when safety checks pass |
+| `DELETE /api/admin/users/:userId` | `SUPER_ADMIN` | Delete another user when safety checks pass |
 
 The endpoints never return `passwordHash`.
 
 ### Existing safety rules
 
 - Mutations run inside Prisma transactions.
-- The last `ADMIN` cannot be demoted or deleted.
-- An Admin cannot delete their own account through the Admin endpoint.
-- An Admin controlling one or more teams cannot be demoted or deleted until
+- The last `SUPER_ADMIN` cannot be demoted or deleted.
+- A System Admin cannot delete their own account through the Admin endpoint.
+- An `ADMIN` or `SUPER_ADMIN` controlling one or more teams cannot be demoted
+  below team-creation access or deleted until
   those teams are dealt with.
 - Unique username/email conflicts are converted into the existing conflict
   error.
@@ -202,14 +204,16 @@ replace Part B's team authorization model.
 
 ### Current authoritative team rules
 
-- A team Admin is the global `ADMIN` whose ID equals that team's `adminId`.
+- A team Admin is the global `ADMIN` or `SUPER_ADMIN` whose ID equals that
+  team's `adminId`.
 - Another global Admin receives no team power merely because they are an
   Admin. They need an active membership or must be the controlling `adminId`.
 - A team `MANAGER` can manage invitations and remove normal `MEMBER` accounts.
 - A team `MANAGER` cannot assign roles, edit/delete the team, remove another
   manager, or remove the controlling Admin.
 - A `MEMBER` receives access but no management permissions.
-- Team creation requires global `ADMIN` at both route and service boundaries.
+- Team creation requires global `ADMIN` or `SUPER_ADMIN` at both route and
+  service boundaries.
 - Team edit/delete and role assignment require both global Admin routing and
   the contextual controlling-team-Admin check.
 - My Teams contains only teams controlled by the current Admin or represented
@@ -224,7 +228,7 @@ replace Part B's team authorization model.
 | Boundary | Source |
 |---|---|
 | Central permission matrix | `backend/src/services/team-permission.service.ts:21-42` |
-| Team Admin requires matching `adminId` and global `ADMIN` | `backend/src/services/team-permission.service.ts:45-77` |
+| Team Admin requires matching `adminId` and global `ADMIN`/`SUPER_ADMIN` | `backend/src/services/team-permission.service.ts:45-77` |
 | Manager member-removal restriction | `backend/src/services/team-permission.service.ts:105-156` |
 | Team route guards | `backend/src/routes/team.routes.ts:23-46` |
 | My Teams active relationship filter | `backend/src/services/team.service.ts:464-523` |

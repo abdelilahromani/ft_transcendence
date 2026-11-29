@@ -28,6 +28,13 @@ export type TeamRecord = {
 
 export type Team = TeamRecord & TeamAccess & {
   memberCount: number;
+  memberPreviews: TeamMemberPreview[];
+};
+
+export type TeamMemberPreview = {
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
 };
 
 export type TeamAdminSummary = {
@@ -37,7 +44,8 @@ export type TeamAdminSummary = {
   avatarUrl: string | null;
 };
 
-export type TeamDetail = Team & {
+export type TeamDetail = TeamRecord & TeamAccess & {
+  memberCount: number;
   admin: TeamAdminSummary;
 };
 

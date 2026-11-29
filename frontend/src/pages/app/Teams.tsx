@@ -6,6 +6,7 @@ import type { TeamFormValues } from "../../components/teams/TeamFormModal";
 import { useCreateTeam, useTeams } from "../../hooks/useTeams";
 import type { Team } from "../../types/team";
 import {
+  getAvatarColor,
   getTeamColor,
   getTeamInitials,
   getTeamRoleStyle,
@@ -233,6 +234,8 @@ function TeamRow({
       </Link>
 
       <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-start-auto lg:flex-nowrap lg:justify-end">
+        <MemberAvatarStack team={team} />
+
         <p className="whitespace-nowrap font-mono text-xs text-[#55556e]">
           {team.memberCount} {team.memberCount === 1 ? "person" : "people"}
         </p>
@@ -252,5 +255,49 @@ function TeamRow({
         ) : null}
       </div>
     </article>
+  );
+}
+
+function MemberAvatarStack({ team }: { team: Team }) {
+  const overflowCount = Math.max(
+    team.memberCount - team.memberPreviews.length,
+    0,
+  );
+
+  return (
+    <div
+      className="flex -space-x-2"
+      aria-label={`${team.memberCount} ${team.memberCount === 1 ? "person" : "people"} in ${team.name}`}
+    >
+      {team.memberPreviews.map((member) => {
+        const initial = member.username.trim().charAt(0).toUpperCase() || "?";
+
+        return member.avatarUrl ? (
+          <img
+            key={member.userId}
+            src={member.avatarUrl}
+            alt={member.username}
+            title={member.username}
+            className="size-8 rounded-full border-2 border-[#f7f8fa] object-cover"
+          />
+        ) : (
+          <span
+            key={member.userId}
+            title={member.username}
+            aria-label={member.username}
+            className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] text-[10px] font-bold text-white"
+            style={{ backgroundColor: getAvatarColor(member.userId) }}
+          >
+            {initial}
+          </span>
+        );
+      })}
+
+      {overflowCount > 0 && (
+        <span className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] bg-white text-[10px] font-bold text-[#55556e] shadow-sm">
+          +{overflowCount}
+        </span>
+      )}
+    </div>
   );
 }

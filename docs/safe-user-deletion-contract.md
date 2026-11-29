@@ -4,7 +4,8 @@ System Admin user deletion is a permanent hard-delete operation.
 
 ## Authorization and blocking rules
 
-- Only an authenticated global `ADMIN` may call the Admin deletion endpoint.
+- Only an authenticated global `SUPER_ADMIN` may call the Admin deletion
+  endpoint.
 - A System Admin cannot delete their own account through this endpoint.
 - The final System Admin cannot be deleted.
 - An account that still controls one or more teams through `Team.adminId`

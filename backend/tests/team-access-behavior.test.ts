@@ -119,6 +119,7 @@ test("team access includes its admin and accepted members only", async () => {
     assert.equal(adminDetails.body.joinedAt, null);
     assert.equal(adminDetails.body.permissions.canEditTeam, true);
     assert.equal(adminDetails.body.permissions.canAssignRoles, true);
+    assert.equal(adminDetails.body.memberCount, 3);
     assert.deepEqual(adminDetails.body.admin, {
       userId: admin.id,
       username: `access_admin_${suffix}`,
@@ -168,6 +169,13 @@ test("team access includes its admin and accepted members only", async () => {
       );
       assert.ok(listedTeam);
       assert.equal(listedTeam.isTeamAdmin, user.id === admin.id);
+      assert.equal(listedTeam.memberCount, 3);
+      assert.deepEqual(
+        listedTeam.memberPreviews.map(
+          (preview: { userId: string }) => preview.userId,
+        ),
+        [admin.id, manager.id, member.id],
+      );
     }
 
     for (const user of [

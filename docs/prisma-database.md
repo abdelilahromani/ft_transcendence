@@ -48,7 +48,9 @@ A friendship stores requestor, receiver, and `WAITING`/`ACCEPTED` status. Foreig
 
 `TeamMember` is a join table for the many-to-many relationship between users and teams. Its composite primary key `(teamId, userId)` prevents duplicate membership and stores a role plus timestamps. Team deletion cascades memberships/tasks/team conversation; user deletion removes memberships.
 
-`Team.createdById` is historical and uses `SET NULL`. Current control is represented by the required `Team.adminId` relation to a global `ADMIN`; `TeamMember` stores only `MANAGER` or `MEMBER` roles.
+`Team.createdById` is historical and uses `SET NULL`. Current control is
+represented by the required `Team.adminId` relation to a global `ADMIN` or
+`SUPER_ADMIN`; `TeamMember` stores only `MANAGER` or `MEMBER` roles.
 
 ### Task
 

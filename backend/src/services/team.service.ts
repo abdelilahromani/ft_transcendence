@@ -457,7 +457,7 @@ export async function getTeamService(teamId: string, userId: string) {
     role: access.role,
     joinedAt: access.joinedAt,
     permissions: access.permissions,
-    memberCount: _count.members,
+    memberCount: _count.members + 1,
   };
 }
 
@@ -483,15 +483,26 @@ export async function getUserTeamsService(userId: string) {
       createdAt: true,
       updatedAt: true,
       admin: {
-        select: { globalRole: true },
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+          globalRole: true,
+        },
       },
       members: {
-        where: { userId },
+        orderBy: { joinedAt: "asc" },
         select: {
+          userId: true,
           role: true,
           joinedAt: true,
+          user: {
+            select: {
+              username: true,
+              avatarUrl: true,
+            },
+          },
         },
-        take: 1,
       },
       _count: {
         select: { members: true },
@@ -500,7 +511,7 @@ export async function getUserTeamsService(userId: string) {
   });
 
   return teams.flatMap(({ admin, members, _count, ...teamDetails }) => {
-    const membership = members[0];
+    const membership = members.find((member) => member.userId === userId);
     const access = buildTeamAccessContext(
       teamDetails.adminId === userId && canCreateTeams(admin.globalRole),
       membership?.role ?? null,
@@ -517,7 +528,19 @@ export async function getUserTeamsService(userId: string) {
       role: access.role,
       joinedAt: access.joinedAt,
       permissions: access.permissions,
-      memberCount: _count.members,
+      memberCount: _count.members + 1,
+      memberPreviews: [
+        {
+          userId: admin.id,
+          username: admin.username,
+          avatarUrl: admin.avatarUrl,
+        },
+        ...members.map((member) => ({
+          userId: member.userId,
+          username: member.user.username,
+          avatarUrl: member.user.avatarUrl,
+        })),
+      ].slice(0, 4),
     }];
   });
 }
