@@ -114,7 +114,7 @@ Response error shapes are inconsistent across modules (`message` versus `error`,
 
 ## Database and concurrency security
 
-Unique constraints backstop race-prone checks for user identities, direct conversations, friendships, memberships, and API keys. Transactions protect message/activity updates, ownership transfer, and admin invariants.
+Unique constraints backstop race-prone checks for user identities, direct conversations, friendships, memberships, and API keys. Transactions protect message/activity updates, team creation, and global-admin invariants.
 
 Database credentials appear directly in `docker-compose.yml` for the local Postgres service. They are development defaults, while the backend also loads an env file. Production secrets should come from a secrets system and should not use these fixed values.
 

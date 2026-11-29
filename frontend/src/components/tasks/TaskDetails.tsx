@@ -1,12 +1,11 @@
-import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, CalendarDays, Trash2 } from "lucide-react";
-import type { TeamRole } from "../../types/team";
 import type { Task } from "../../types/task";
+import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 
 type Props = {
   task: Task;
-  role?: TeamRole;
+  canManage: boolean;
   currentUserId: string;
   onClose: () => void;
   onEdit: () => void;
@@ -14,22 +13,21 @@ type Props = {
 
 export default function TaskDetails({
   task,
-  role,
+  canManage,
   currentUserId,
   onClose,
   onEdit,
 }: Props) {
   const queryClient = useQueryClient();
 
-  const canManage = role === "OWNER" || role === "MANAGER";
   const canEdit = canManage || task.assigneeId === currentUserId;
 
   const deleteTask = useMutation({
-    mutationFn: () =>
-      apiRequest(`/tasks/${task.id}`, {
+    mutationFn: async () => {
+      return apiRequest<{ message: string }>(`/tasks/${task.id}`, {
         method: "DELETE",
-      }),
-
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       onClose();

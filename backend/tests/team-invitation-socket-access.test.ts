@@ -12,7 +12,7 @@ import {
 import app from "../src/app";
 import {
   ConversationType,
-  TeamRole,
+  GlobalRole,
 } from "../src/generated/prisma/enums";
 import {
   registerConversationSocket,
@@ -44,6 +44,10 @@ type TaskCreatedEvent = {
   id: string;
   teamId: string;
   title: string;
+};
+
+type TeamCacheEvent = {
+  teamId: string;
 };
 
 const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret";
@@ -181,6 +185,22 @@ function waitForTaskCreated(socket: Socket) {
   });
 }
 
+function waitForTeamCacheEvent(
+  socket: Socket,
+  event: "team:invitation-changed" | "team:membership-changed",
+) {
+  return new Promise<TeamCacheEvent>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, 2_000);
+
+    socket.once(event, (payload: TeamCacheEvent) => {
+      clearTimeout(timeout);
+      resolve(payload);
+    });
+  });
+}
+
 test("accepting an invitation grants active sockets team access", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
@@ -199,27 +219,28 @@ test("accepting an invitation grants active sockets team access", async () => {
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    const [owner, invitee] = await Promise.all(
-      ["socket_invitation_owner", "socket_invitation_invitee"].map(
+    const [admin, invitee] = await Promise.all(
+      ["socket_invitation_admin", "socket_invitation_invitee"].map(
         (label) =>
           prisma.user.create({
             data: {
               username: `${label}_${suffix}`,
               email: `${label}_${suffix}@test.local`,
+              ...(label === "socket_invitation_admin"
+                ? { globalRole: GlobalRole.ADMIN }
+                : {}),
             },
             select: { id: true },
           }),
       ),
     );
-    userIds.push(owner.id, invitee.id);
+    userIds.push(admin.id, invitee.id);
 
     const team = await prisma.team.create({
       data: {
         name: `Invitation socket team ${suffix}`,
-        createdById: owner.id,
-        members: {
-          create: { userId: owner.id, role: TeamRole.OWNER },
-        },
+        createdById: admin.id,
+        adminId: admin.id,
       },
       select: { id: true },
     });
@@ -251,11 +272,15 @@ test("accepting an invitation grants active sockets team access", async () => {
       false,
     );
 
+    const invitationCreatedEvent = waitForTeamCacheEvent(
+      inviteeSocket,
+      "team:invitation-changed",
+    );
     const invitationResponse = await fetch(
       `${baseUrl}/api/teams/${team.id}/invitations`,
       {
         method: "POST",
-        headers: authenticatedHeaders(owner.id),
+        headers: authenticatedHeaders(admin.id),
         body: JSON.stringify({ inviteeId: invitee.id }),
       },
     );
@@ -263,6 +288,7 @@ test("accepting an invitation grants active sockets team access", async () => {
     const invitation = await readJson<InvitationResponse>(
       invitationResponse,
     );
+    assert.deepEqual(await invitationCreatedEvent, { teamId: team.id });
 
     assert.equal(socketHasRoom(io, inviteeSocket, teamRoom(team.id)), false);
     assert.deepEqual(
@@ -279,6 +305,14 @@ test("accepting an invitation grants active sockets team access", async () => {
       },
     );
 
+    const invitationAcceptedEvent = waitForTeamCacheEvent(
+      inviteeSocket,
+      "team:invitation-changed",
+    );
+    const membershipChangedEvent = waitForTeamCacheEvent(
+      inviteeSocket,
+      "team:membership-changed",
+    );
     const acceptResponse = await fetch(
       `${baseUrl}/api/team-invitations/${invitation.id}/accept`,
       {
@@ -292,6 +326,8 @@ test("accepting an invitation grants active sockets team access", async () => {
     );
     assert.equal(acceptedInvitation.status, "ACCEPTED");
     assert.equal(acceptedInvitation.teamId, team.id);
+    assert.deepEqual(await invitationAcceptedEvent, { teamId: team.id });
+    assert.deepEqual(await membershipChangedEvent, { teamId: team.id });
 
     assert.equal(socketHasRoom(io, inviteeSocket, teamRoom(team.id)), true);
     assert.equal(
@@ -306,7 +342,7 @@ test("accepting an invitation grants active sockets team access", async () => {
     const taskCreated = waitForTaskCreated(inviteeSocket);
     const taskResponse = await fetch(`${baseUrl}/api/tasks`, {
       method: "POST",
-      headers: authenticatedHeaders(owner.id),
+      headers: authenticatedHeaders(admin.id),
       body: JSON.stringify({
         title: "Visible after accepting",
         teamId: team.id,

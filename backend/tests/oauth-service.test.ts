@@ -1,12 +1,16 @@
 
 import "dotenv/config";
 import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
 import test from "node:test";
 
 import {
   exchange42CodeForToken,
+  findOrCreate42User,
   get42UserProfile
 } from "../src/services/oauth.service";
+import { GlobalRole } from "../src/generated/prisma/enums";
+import { prisma } from "../src/utils/prisma";
 
 test("42 token exchange returns an access token", async (t) => {
   // Save existing environment variables
@@ -115,4 +119,80 @@ test("42 profile API returns validated user information", async (t) => {
   const profile = await get42UserProfile("fake-42-token");
 
   assert.deepEqual(profile, fakeProfile);
+});
+
+test("new 42 accounts always store the USER role", async () => {
+  const intraIds: string[] = [];
+
+  try {
+    const intraId = randomInt(1_000_000_000, 2_000_000_000);
+    const profile = {
+      id: intraId,
+      login: `oauth_user_${intraId}`,
+      email: `oauth_user_${intraId}@test.local`,
+      // Extra untrusted properties must never control a new account's role.
+      globalRole: GlobalRole.ADMIN,
+    };
+    intraIds.push(String(intraId));
+
+    const created = await findOrCreate42User(profile, "test-access-token");
+
+    assert.equal(created.intraId, String(intraId));
+    assert.equal(created.globalRole, GlobalRole.USER);
+    assert.equal(created.passwordHash, null);
+
+    const stored = await prisma.user.findUnique({
+      where: { intraId: String(intraId) },
+    });
+    assert(stored);
+    assert.equal(stored.globalRole, GlobalRole.USER);
+  } finally {
+    await prisma.user.deleteMany({
+      where: { intraId: { in: intraIds } },
+    });
+    await prisma.$disconnect();
+  }
+});
+
+test("existing 42 accounts preserve their stored role", async () => {
+  const intraId = randomInt(2_000_000_001, 3_000_000_000);
+  const profile = {
+    id: intraId,
+    login: `oauth_existing_${intraId}`,
+    email: `oauth_existing_${intraId}@test.local`,
+  };
+
+  try {
+    await prisma.user.create({
+      data: {
+        username: profile.login,
+        email: profile.email,
+        intraId: String(intraId),
+        passwordHash: null,
+        globalRole: GlobalRole.USER,
+      },
+    });
+
+    const userLogin = await findOrCreate42User(profile, "test-access-token");
+    assert.equal(userLogin.globalRole, GlobalRole.USER);
+
+    await prisma.user.update({
+      where: { intraId: String(intraId) },
+      data: { globalRole: GlobalRole.ADMIN },
+    });
+
+    const adminLogin = await findOrCreate42User(profile, "test-access-token");
+    assert.equal(adminLogin.globalRole, GlobalRole.ADMIN);
+
+    const stored = await prisma.user.findUnique({
+      where: { intraId: String(intraId) },
+    });
+    assert(stored);
+    assert.equal(stored.globalRole, GlobalRole.ADMIN);
+  } finally {
+    await prisma.user.deleteMany({
+      where: { intraId: String(intraId) },
+    });
+    await prisma.$disconnect();
+  }
 });

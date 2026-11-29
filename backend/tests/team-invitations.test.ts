@@ -5,6 +5,7 @@ import test from "node:test";
 import jwt from "jsonwebtoken";
 import app from "../src/app";
 import {
+  GlobalRole,
   TeamInvitationStatus,
   TeamRole,
 } from "../src/generated/prisma/enums";
@@ -22,11 +23,13 @@ type TestUser = {
 async function createUser(
   label: string,
   suffix: string,
+  globalRole: GlobalRole = GlobalRole.USER,
 ): Promise<TestUser> {
   return prisma.user.create({
     data: {
       username: `${label}_${suffix}`,
       email: `${label}_${suffix}@test.local`,
+      globalRole,
     },
     select: {
       id: true,
@@ -85,7 +88,11 @@ test("team invitations require acceptance before membership", async () => {
   }
 
   try {
-    const owner = await createUser("invitation_owner", suffix);
+    const admin = await createUser(
+      "invitation_admin",
+      suffix,
+      GlobalRole.ADMIN,
+    );
     const manager = await createUser("invitation_manager", suffix);
     const member = await createUser("invitation_member", suffix);
     const outsider = await createUser("invitation_outsider", suffix);
@@ -102,7 +109,7 @@ test("team invitations require acceptance before membership", async () => {
       suffix,
     );
     users.push(
-      owner,
+      admin,
       manager,
       member,
       outsider,
@@ -114,10 +121,10 @@ test("team invitations require acceptance before membership", async () => {
     const team = await prisma.team.create({
       data: {
         name: `Invitation test ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: manager.id, role: TeamRole.MANAGER },
             { userId: member.id, role: TeamRole.MEMBER },
           ],
@@ -134,14 +141,14 @@ test("team invitations require acceptance before membership", async () => {
     const invalidUserLimit = await request(
       "GET",
       "/api/users?limit=51",
-      owner.id,
+      admin.id,
     );
     assert.equal(invalidUserLimit.status, 400);
 
     const platformUserSearch = await request(
       "GET",
       "/api/users?search=INVITATION_ACCEPTED&limit=10",
-      owner.id,
+      admin.id,
     );
     assert.equal(platformUserSearch.status, 200);
     assert.equal(platformUserSearch.body.users.length, 1);
@@ -153,8 +160,8 @@ test("team invitations require acceptance before membership", async () => {
 
     const currentUserSearch = await request(
       "GET",
-      "/api/users?search=invitation_owner&limit=10",
-      owner.id,
+      "/api/users?search=invitation_admin&limit=10",
+      admin.id,
     );
     assert.equal(currentUserSearch.status, 200);
     assert.equal(currentUserSearch.body.users.length, 0);
@@ -170,7 +177,7 @@ test("team invitations require acceptance before membership", async () => {
     const emailPayload = await request(
       "POST",
       invitationsPath,
-      owner.id,
+      admin.id,
       { email: acceptedInvitee.email },
     );
     assert.equal(emailPayload.status, 400);
@@ -178,7 +185,7 @@ test("team invitations require acceptance before membership", async () => {
     const usernamePayload = await request(
       "POST",
       invitationsPath,
-      owner.id,
+      admin.id,
       { username: acceptedInvitee.username },
     );
     assert.equal(usernamePayload.status, 400);
@@ -194,29 +201,29 @@ test("team invitations require acceptance before membership", async () => {
     const selfInvite = await request(
       "POST",
       invitationsPath,
-      owner.id,
-      { inviteeId: owner.id },
+      admin.id,
+      { inviteeId: admin.id },
     );
     assert.equal(selfInvite.status, 400);
 
     const existingMemberInvite = await request(
       "POST",
       invitationsPath,
-      owner.id,
+      admin.id,
       { inviteeId: member.id },
     );
     assert.equal(existingMemberInvite.status, 409);
 
-    const ownerInvitation = await request(
+    const adminInvitation = await request(
       "POST",
       invitationsPath,
-      owner.id,
+      admin.id,
       { inviteeId: acceptedInvitee.id },
     );
-    assert.equal(ownerInvitation.status, 201);
-    assert.equal(ownerInvitation.body.status, TeamInvitationStatus.PENDING);
-    assert.equal(ownerInvitation.body.inviterId, owner.id);
-    assert.equal(ownerInvitation.body.inviteeId, acceptedInvitee.id);
+    assert.equal(adminInvitation.status, 201);
+    assert.equal(adminInvitation.body.status, TeamInvitationStatus.PENDING);
+    assert.equal(adminInvitation.body.inviterId, admin.id);
+    assert.equal(adminInvitation.body.inviteeId, acceptedInvitee.id);
 
     const membershipBeforeAcceptance = await prisma.teamMember.findUnique({
       where: {
@@ -245,14 +252,14 @@ test("team invitations require acceptance before membership", async () => {
 
     const outsiderAccept = await request(
       "PATCH",
-      `/api/team-invitations/${ownerInvitation.body.id}/accept`,
+      `/api/team-invitations/${adminInvitation.body.id}/accept`,
       outsider.id,
     );
     assert.equal(outsiderAccept.status, 403);
 
     const accepted = await request(
       "PATCH",
-      `/api/team-invitations/${ownerInvitation.body.id}/accept`,
+      `/api/team-invitations/${adminInvitation.body.id}/accept`,
       acceptedInvitee.id,
     );
     assert.equal(accepted.status, 200);
@@ -277,7 +284,7 @@ test("team invitations require acceptance before membership", async () => {
 
     const acceptTwice = await request(
       "PATCH",
-      `/api/team-invitations/${ownerInvitation.body.id}/accept`,
+      `/api/team-invitations/${adminInvitation.body.id}/accept`,
       acceptedInvitee.id,
     );
     assert.equal(acceptTwice.status, 409);
@@ -290,8 +297,8 @@ test("team invitations require acceptance before membership", async () => {
 
     const deleteAccepted = await request(
       "DELETE",
-      `/api/team-invitations/${ownerInvitation.body.id}`,
-      owner.id,
+      `/api/team-invitations/${adminInvitation.body.id}`,
+      admin.id,
     );
     assert.equal(deleteAccepted.status, 409);
 
@@ -328,11 +335,11 @@ test("team invitations require acceptance before membership", async () => {
     const resent = await request(
       "PATCH",
       `/api/team-invitations/${managerInvitation.body.id}/resend`,
-      owner.id,
+      admin.id,
     );
     assert.equal(resent.status, 200);
     assert.equal(resent.body.status, TeamInvitationStatus.PENDING);
-    assert.equal(resent.body.inviterId, owner.id);
+    assert.equal(resent.body.inviterId, admin.id);
     assert.equal(resent.body.respondedAt, null);
 
     const refusedAgain = await request(
@@ -358,7 +365,7 @@ test("team invitations require acceptance before membership", async () => {
     const pendingInvitation = await request(
       "POST",
       invitationsPath,
-      owner.id,
+      admin.id,
       { inviteeId: cancelledInvitee.id },
     );
     assert.equal(pendingInvitation.status, 201);
@@ -366,7 +373,7 @@ test("team invitations require acceptance before membership", async () => {
     const cancelPending = await request(
       "DELETE",
       `/api/team-invitations/${pendingInvitation.body.id}`,
-      owner.id,
+      admin.id,
     );
     assert.equal(cancelPending.status, 204);
     assert.equal(
@@ -376,14 +383,14 @@ test("team invitations require acceptance before membership", async () => {
       0,
     );
 
-    const ownerList = await request(
+    const adminList = await request(
       "GET",
       invitationsPath,
-      owner.id,
+      admin.id,
     );
-    assert.equal(ownerList.status, 200);
-    assert.equal(ownerList.body.length, 1);
-    assert.equal(ownerList.body[0].id, ownerInvitation.body.id);
+    assert.equal(adminList.status, 200);
+    assert.equal(adminList.body.length, 1);
+    assert.equal(adminList.body[0].id, adminInvitation.body.id);
 
     const memberList = await request(
       "GET",
@@ -399,7 +406,7 @@ test("team invitations require acceptance before membership", async () => {
     );
     assert.equal(receivedList.status, 200);
     assert.equal(receivedList.body.length, 1);
-    assert.equal(receivedList.body[0].id, ownerInvitation.body.id);
+    assert.equal(receivedList.body[0].id, adminInvitation.body.id);
     assert.equal(
       receivedList.body[0].status,
       TeamInvitationStatus.ACCEPTED,
@@ -408,13 +415,13 @@ test("team invitations require acceptance before membership", async () => {
     const deleteTeam = await request(
       "DELETE",
       `/api/teams/${teamId}`,
-      owner.id,
+      admin.id,
     );
     assert.equal(deleteTeam.status, 204);
     teamId = undefined;
     assert.equal(
       await prisma.teamInvitation.count({
-        where: { id: ownerInvitation.body.id },
+        where: { id: adminInvitation.body.id },
       }),
       0,
     );

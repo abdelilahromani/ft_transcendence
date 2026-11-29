@@ -183,27 +183,28 @@ test("team deletion notifies members and removes their socket rooms", async () =
 
   try {
     const users = await Promise.all(
-      ["delete_owner", "delete_member", "delete_outsider"].map(
+      ["delete_admin", "delete_member", "delete_outsider"].map(
         (label) =>
           prisma.user.create({
             data: {
               username: `${label}_${suffix}`,
               email: `${label}_${suffix}@test.local`,
+              ...(label === "delete_admin" ? { globalRole: "ADMIN" } : {}),
             },
             select: { id: true },
           }),
       ),
     );
-    const [owner, member, outsider] = users;
+    const [admin, member, outsider] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
       data: {
         name: `Deleted socket team ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: member.id, role: TeamRole.MEMBER },
           ],
         },
@@ -222,28 +223,28 @@ test("team deletion notifies members and removes their socket rooms", async () =
     });
     conversationId = conversation.id;
 
-    const ownerSocket = await connectSocket(baseUrl, owner.id);
+    const adminSocket = await connectSocket(baseUrl, admin.id);
     const memberSocket = await connectSocket(baseUrl, member.id);
     const outsiderSocket = await connectSocket(baseUrl, outsider.id);
-    sockets.push(ownerSocket, memberSocket, outsiderSocket);
+    sockets.push(adminSocket, memberSocket, outsiderSocket);
 
     const expectedTeamRoom = teamRoom(team.id);
     const expectedConversationRoom = conversationRoom(conversation.id);
 
     await Promise.all([
-      waitForRoom(io, ownerSocket, userRoom(owner.id)),
+      waitForRoom(io, adminSocket, userRoom(admin.id)),
       waitForRoom(io, memberSocket, userRoom(member.id)),
       waitForRoom(io, outsiderSocket, userRoom(outsider.id)),
-      waitForRoom(io, ownerSocket, expectedTeamRoom),
+      waitForRoom(io, adminSocket, expectedTeamRoom),
       waitForRoom(io, memberSocket, expectedTeamRoom),
-      waitForRoom(io, ownerSocket, expectedConversationRoom),
+      waitForRoom(io, adminSocket, expectedConversationRoom),
       waitForRoom(io, memberSocket, expectedConversationRoom),
     ]);
 
-    let ownerEventCount = 0;
+    let adminEventCount = 0;
     let memberEventCount = 0;
     let outsiderEventCount = 0;
-    ownerSocket.on("team:deleted", () => ownerEventCount += 1);
+    adminSocket.on("team:deleted", () => adminEventCount += 1);
     memberSocket.on("team:deleted", () => memberEventCount += 1);
     outsiderSocket.on("team:deleted", () => outsiderEventCount += 1);
 
@@ -255,7 +256,7 @@ test("team deletion notifies members and removes their socket rooms", async () =
 
     assert.equal(deniedResponse.status, 403);
     await delay(100);
-    assert.equal(ownerEventCount, 0);
+    assert.equal(adminEventCount, 0);
     assert.equal(memberEventCount, 0);
     assert.equal(outsiderEventCount, 0);
     assert.notEqual(
@@ -263,31 +264,31 @@ test("team deletion notifies members and removes their socket rooms", async () =
       null,
     );
 
-    const ownerDeleted = waitForTeamDeleted(ownerSocket);
+    const adminDeleted = waitForTeamDeleted(adminSocket);
     const memberDeleted = waitForTeamDeleted(memberSocket);
     const deletedResponse = await deleteTeamRequest(
       baseUrl,
       team.id,
-      owner.id,
+      admin.id,
     );
 
     assert.equal(deletedResponse.status, 204);
-    const [ownerEvent, memberEvent] = await Promise.all([
-      ownerDeleted,
+    const [adminEvent, memberEvent] = await Promise.all([
+      adminDeleted,
       memberDeleted,
     ]);
-    assert.deepEqual(ownerEvent, { teamId: team.id });
+    assert.deepEqual(adminEvent, { teamId: team.id });
     assert.deepEqual(memberEvent, { teamId: team.id });
 
     await delay(100);
-    assert.equal(ownerEventCount, 1);
+    assert.equal(adminEventCount, 1);
     assert.equal(memberEventCount, 1);
     assert.equal(outsiderEventCount, 0);
 
-    assert.equal(socketHasRoom(io, ownerSocket, expectedTeamRoom), false);
+    assert.equal(socketHasRoom(io, adminSocket, expectedTeamRoom), false);
     assert.equal(socketHasRoom(io, memberSocket, expectedTeamRoom), false);
     assert.equal(
-      socketHasRoom(io, ownerSocket, expectedConversationRoom),
+      socketHasRoom(io, adminSocket, expectedConversationRoom),
       false,
     );
     assert.equal(

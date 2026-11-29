@@ -4,42 +4,42 @@ import {
   createTeamValidator,
   teamIdValidator,
   teamMemberIdValidator,
-  transferTeamOwnershipValidator,
   updateTeamMemberRoleValidator,
   updateTeamValidator,
 } from "../validators/team.validator";
 import {
   createTeamService,
   deleteTeamService,
-  getTeamDirectoryService,
   getTeamMembersService,
   getTeamService,
   getUserTeamsService,
   leaveTeamService,
   removeTeamMemberService,
+  TeamAdminRequiredError,
+  TeamAdminRemovalProtectedError,
   TeamAccessDeniedError,
+  TeamManagementDeniedError,
   TeamMemberNotFoundError,
   TeamMemberRemovalDeniedError,
   TeamNotFoundError,
-  TeamGuestOwnershipError,
-  TeamOwnerLeaveError,
-  TeamOwnershipAlreadyAssignedError,
-  TeamOwnerRequiredError,
-  TeamOwnerRemovalProtectedError,
-  TeamOwnerRoleProtectedError,
+  TeamRoleAssignmentDeniedError,
   TeamSelfRemovalError,
-  transferTeamOwnershipService,
   updateTeamService,
   updateTeamMemberRoleService,
   UserNotFoundError,
 } from "../services/team.service";
 import type { Server } from "socket.io";
 import { userRoom } from "../sockets/presence.socket";
-import { teamRoom } from "../sockets/team.socket";
+import {
+  emitTeamMembershipChanged,
+  emitTeamUpdated,
+  teamRoom,
+} from "../sockets/team.socket";
 import { conversationRoom } from "../sockets/conversation.socket";
 import { getTeamConversationIdService } from "../services/conversation.service";
+import { getTeamHistoryService } from "../services/team-membership-history.service";
 
-export async function transferTeamOwnership(
+export async function getTeamHistory(
   req: Request,
   res: Response,
   next: NextFunction,
@@ -51,55 +51,10 @@ export async function transferTeamOwnership(
     return;
   }
 
-  const teamIdResult = teamIdValidator.safeParse(req.params.teamId);
-
-  if (!teamIdResult.success) {
-    res.status(400).json({ message: "Invalid team ID" });
-    return;
-  }
-
-  const dataResult = transferTeamOwnershipValidator.safeParse(req.body);
-
-  if (!dataResult.success) {
-    res.status(400).json({
-      message: "Invalid ownership data",
-      errors: z.flattenError(dataResult.error),
-    });
-    return;
-  }
-
   try {
-    const ownership = await transferTeamOwnershipService(
-      teamIdResult.data,
-      userId,
-      dataResult.data,
-    );
-    res.status(200).json(ownership);
+    const history = await getTeamHistoryService(userId);
+    res.status(200).json({ history });
   } catch (error) {
-    if (
-      error instanceof TeamOwnershipAlreadyAssignedError ||
-      error instanceof TeamGuestOwnershipError
-    ) {
-      res.status(409).json({ message: error.message });
-      return;
-    }
-
-    if (
-      error instanceof TeamNotFoundError ||
-      error instanceof TeamMemberNotFoundError
-    ) {
-      res.status(404).json({ message: error.message });
-      return;
-    }
-
-    if (
-      error instanceof TeamAccessDeniedError ||
-      error instanceof TeamOwnerRequiredError
-    ) {
-      res.status(403).json({ message: error.message });
-      return;
-    }
-
     next(error);
   }
 }
@@ -143,15 +98,12 @@ export async function leaveTeam(
           conversationRoom(conversationId),
         );
       }
+
+      emitTeamMembershipChanged(io, result.data, [userId]);
     }
 
     res.status(204).send();
   } catch (error) {
-    if (error instanceof TeamOwnerLeaveError) {
-      res.status(400).json({ message: error.message });
-      return;
-    }
-
     if (error instanceof TeamNotFoundError) {
       res.status(404).json({ message: error.message });
       return;
@@ -210,12 +162,15 @@ export async function removeTeamMember(
           conversationRoom(conversationId),
         );
       }
+
+      emitTeamMembershipChanged(io, teamIdResult.data, [
+        userIdResult.data,
+      ]);
     }
 
     res.status(204).send();
   } catch (error) {
     if (
-      error instanceof TeamOwnerRemovalProtectedError ||
       error instanceof TeamSelfRemovalError
     ) {
       res.status(400).json({ message: error.message });
@@ -232,7 +187,8 @@ export async function removeTeamMember(
 
     if (
       error instanceof TeamAccessDeniedError ||
-      error instanceof TeamMemberRemovalDeniedError
+      error instanceof TeamMemberRemovalDeniedError ||
+      error instanceof TeamAdminRemovalProtectedError
     ) {
       res.status(403).json({ message: error.message });
       return;
@@ -279,13 +235,16 @@ export async function updateTeamMemberRole(
       currentUserId,
       dataResult.data,
     );
-    res.status(200).json(member);
-  } catch (error) {
-    if (error instanceof TeamOwnerRoleProtectedError) {
-      res.status(400).json({ message: error.message });
-      return;
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamMembershipChanged(io, teamIdResult.data, [
+        userIdResult.data,
+      ]);
     }
 
+    res.status(200).json(member);
+  } catch (error) {
     if (
       error instanceof TeamNotFoundError ||
       error instanceof TeamMemberNotFoundError
@@ -296,7 +255,7 @@ export async function updateTeamMemberRole(
 
     if (
       error instanceof TeamAccessDeniedError ||
-      error instanceof TeamOwnerRequiredError
+      error instanceof TeamRoleAssignmentDeniedError
     ) {
       res.status(403).json({ message: error.message });
       return;
@@ -402,7 +361,7 @@ export async function deleteTeam(
 
     if (
       error instanceof TeamAccessDeniedError ||
-      error instanceof TeamOwnerRequiredError
+      error instanceof TeamManagementDeniedError
     ) {
       res.status(403).json({ message: error.message });
       return;
@@ -447,6 +406,12 @@ export async function updateTeam(
       userId,
       dataResult.data,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamUpdated(io, teamIdResult.data);
+    }
+
     res.status(200).json(team);
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
@@ -456,7 +421,7 @@ export async function updateTeam(
 
     if (
       error instanceof TeamAccessDeniedError ||
-      error instanceof TeamOwnerRequiredError
+      error instanceof TeamManagementDeniedError
     ) {
       res.status(403).json({ message: error.message });
       return;
@@ -523,26 +488,6 @@ export async function getTeams(
   }
 }
 
-export async function getTeamDirectory(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
-  const userId = req.auth?.userId;
-
-  if (!userId) {
-    res.status(401).json({ message: "Authentication required" });
-    return;
-  }
-
-  try {
-    const teams = await getTeamDirectoryService(userId);
-    res.status(200).json({ teams });
-  } catch (error) {
-    next(error);
-  }
-}
-
 export async function createTeam(
   req: Request,
   res: Response,
@@ -570,10 +515,18 @@ export async function createTeam(
     const io = req.app.get("io") as Server | undefined;
 
     io?.in(userRoom(userId)).socketsJoin(teamRoom(team.id));
+    if (io) {
+      emitTeamMembershipChanged(io, team.id, [userId]);
+    }
     res.status(201).json(team);
   } catch (error) {
     if (error instanceof UserNotFoundError) {
       res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (error instanceof TeamAdminRequiredError) {
+      res.status(403).json({ message: error.message });
       return;
     }
 

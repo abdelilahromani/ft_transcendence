@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import test from "node:test";
+import jwt from "jsonwebtoken";
+import app from "../src/app";
+import {
+  AdminAccessRequestStatus,
+  GlobalRole,
+} from "../src/generated/prisma/enums";
+import { createAdminAccessRequestService } from "../src/services/admin-access-request.service";
+import { prisma } from "../src/utils/prisma";
+
+const jwtSecret = "admin-access-request-cancel-test-secret";
+process.env.JWT_SECRET = jwtSecret;
+
+test("a user can cancel only their own pending Admin access request", async () => {
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const userIds: string[] = [];
+  const server = createServer(app);
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function createUser(label: string) {
+    const user = await prisma.user.create({
+      data: {
+        username: `${label}_${suffix}`,
+        email: `${label}_${suffix}@test.local`,
+        globalRole: GlobalRole.USER,
+      },
+      select: { id: true },
+    });
+    userIds.push(user.id);
+    return user;
+  }
+
+  async function cancel(userId?: string) {
+    const token = userId
+      ? jwt.sign({ userId }, jwtSecret, { expiresIn: "5m" })
+      : undefined;
+    const response = await fetch(
+      `${baseUrl}/api/admin-access-requests/me/cancel`,
+      {
+        method: "PATCH",
+        headers: token ? { cookie: `token=${token}` } : undefined,
+      },
+    );
+    const text = await response.text();
+
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : undefined,
+    };
+  }
+
+  try {
+    const user = await createUser("cancel_request_user");
+    const otherUser = await createUser("cancel_request_other");
+    const emptyUser = await createUser("cancel_request_empty");
+    const concurrentUser = await createUser("cancel_request_concurrent");
+
+    assert.equal((await cancel()).status, 401);
+    assert.equal((await cancel(emptyUser.id)).status, 404);
+
+    const ownRequest = await createAdminAccessRequestService(user.id, {
+      reason: "Request that will be cancelled",
+    });
+    const otherRequest = await createAdminAccessRequestService(otherUser.id, {
+      reason: "Another user's request",
+    });
+
+    const cancelled = await cancel(user.id);
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.request.id, ownRequest.id);
+    assert.equal(cancelled.body.request.requesterId, user.id);
+    assert.equal(
+      cancelled.body.request.status,
+      AdminAccessRequestStatus.CANCELLED,
+    );
+    assert.equal(cancelled.body.request.reviewedById, null);
+    assert.equal(cancelled.body.request.reviewedAt, null);
+    assert.equal(cancelled.body.request.reviewNote, null);
+
+    const storedUser = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { globalRole: true },
+    });
+    assert.equal(storedUser.globalRole, GlobalRole.USER);
+
+    const untouchedOtherRequest =
+      await prisma.adminAccessRequest.findUniqueOrThrow({
+        where: { id: otherRequest.id },
+        select: { status: true },
+      });
+    assert.equal(
+      untouchedOtherRequest.status,
+      AdminAccessRequestStatus.PENDING,
+    );
+
+    const repeated = await cancel(user.id);
+    assert.equal(repeated.status, 409);
+
+    const nextRequest = await createAdminAccessRequestService(user.id, {
+      reason: "Request after cancellation",
+    });
+    assert.equal(nextRequest.status, AdminAccessRequestStatus.PENDING);
+
+    await createAdminAccessRequestService(concurrentUser.id, {
+      reason: "Concurrent cancellation request",
+    });
+    const concurrentResults = await Promise.all([
+      cancel(concurrentUser.id),
+      cancel(concurrentUser.id),
+    ]);
+    assert.deepEqual(
+      concurrentResults.map((result) => result.status).sort(),
+      [200, 409],
+    );
+    assert.equal(
+      await prisma.adminAccessRequest.count({
+        where: {
+          requesterId: concurrentUser.id,
+          status: AdminAccessRequestStatus.CANCELLED,
+        },
+      }),
+      1,
+    );
+  } finally {
+    if (userIds.length > 0) {
+      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    }
+    await prisma.$disconnect();
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});

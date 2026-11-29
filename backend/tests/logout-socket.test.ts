@@ -11,6 +11,7 @@ import {
 } from "socket.io-client";
 import app from "../src/app";
 import { userRoom } from "../src/sockets/presence.socket";
+import { prisma } from "../src/utils/prisma";
 
 const jwtSecret = process.env.JWT_SECRET ?? "logout-socket-test-secret";
 process.env.JWT_SECRET = jwtSecret;
@@ -105,6 +106,14 @@ test("logout clears the cookie and disconnects all user sockets", async () => {
   const httpServer = createServer(app);
   const io = attachTestSocketServer(httpServer);
   const sockets: Socket[] = [];
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+  const user = await prisma.user.create({
+    data: {
+      username: `logout_socket_${suffix}`,
+      email: `logout_socket_${suffix}@test.local`,
+    },
+    select: { id: true },
+  });
 
   await new Promise<void>((resolve) =>
     httpServer.listen(0, "127.0.0.1", resolve),
@@ -113,7 +122,7 @@ test("logout clears the cookie and disconnects all user sockets", async () => {
   const address = httpServer.address();
   assert(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const userId = randomUUID();
+  const userId = user.id;
   const token = jwt.sign({ userId }, jwtSecret);
 
   try {
@@ -159,6 +168,8 @@ test("logout clears the cookie and disconnects all user sockets", async () => {
         );
       });
     }
+
+    await prisma.user.deleteMany({ where: { id: userId } });
   }
 });
 

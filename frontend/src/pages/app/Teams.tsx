@@ -1,33 +1,60 @@
+import { useEffect } from "react";
 import { Plus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import TeamFormModal from "../../components/teams/TeamFormModal";
 import type { TeamFormValues } from "../../components/teams/TeamFormModal";
-import { useCreateTeam, useTeamDirectory } from "../../hooks/useTeams";
-import type {
-  TeamDirectoryItem,
-  TeamDirectoryMember,
-} from "../../types/team";
+import { useCreateTeam, useTeams } from "../../hooks/useTeams";
+import type { Team } from "../../types/team";
 import {
   getAvatarColor,
   getTeamColor,
   getTeamInitials,
   getTeamRoleStyle,
 } from "../../utils/teamDisplay";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { getGlobalPermissions } from "../../utils/globalPermissions";
 
 export default function Teams() {
+  const { data: currentUser, isPending: isCurrentUserPending } =
+    useCurrentUser();
   const {
     data: teams = [],
     isPending,
     isError,
     error,
     refetch,
-  } = useTeamDirectory();
+  } = useTeams();
   const createTeam = useCreateTeam();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isCreateOpen = searchParams.get("create") === "true";
+  const canCreateTeams = getGlobalPermissions(
+    currentUser?.globalRole,
+  ).canCreateTeams;
+  const isCreateRequested = searchParams.get("create") === "true";
+  const isCreateOpen = isCreateRequested && canCreateTeams;
+
+  useEffect(() => {
+    if (isCurrentUserPending || !isCreateRequested || canCreateTeams) {
+      return;
+    }
+
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("create");
+      return next;
+    }, { replace: true });
+  }, [
+    isCreateRequested,
+    isCurrentUserPending,
+    canCreateTeams,
+    setSearchParams,
+  ]);
 
   function openCreateModal() {
+    if (!canCreateTeams) {
+      return;
+    }
+
     createTeam.reset();
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -60,28 +87,30 @@ export default function Teams() {
       <header className="flex flex-col gap-5 border-b border-gray-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
-            Team directory
+            My teams
           </p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-[#19192f]">
             Teams
           </h1>
 
           <p className="mt-3 max-w-2xl text-base leading-7 text-[#55556e]">
-            Browse every TeamRoom workspace. Open the teams you belong to.
+            Teams you administer or belong to as a manager or member.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27]"
-        >
-          <Plus size={18} />
-          Create team
-        </button>
+        {canCreateTeams && (
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27]"
+          >
+            <Plus size={18} />
+            Create team
+          </button>
+        )}
       </header>
 
-      <section aria-label="All teams" className="mt-8">
+      <section aria-label="My teams" className="mt-8">
         {isPending && <TeamsLoading />}
 
         {isError && (
@@ -108,7 +137,9 @@ export default function Teams() {
           <div className="border-y border-gray-200 py-14 text-center">
             <h2 className="text-lg font-bold text-[#19192f]">No teams yet</h2>
             <p className="mt-2 text-sm text-[#55556e]">
-              Create a team to start working with other people.
+              {canCreateTeams
+                ? "Create a team to start working with other people."
+                : "Teams will appear here after you accept an invitation."}
             </p>
           </div>
         )}
@@ -116,7 +147,7 @@ export default function Teams() {
         {!isPending && !isError && teams.length > 0 && (
           <div className="divide-y divide-gray-200 border-y border-gray-200">
             {teams.map((team, index) => (
-              <TeamDirectoryRow key={team.id} team={team} index={index} />
+              <TeamRow key={team.id} team={team} index={index} />
             ))}
           </div>
         )}
@@ -163,11 +194,11 @@ function TeamsLoading() {
   );
 }
 
-function TeamDirectoryRow({
+function TeamRow({
   team,
   index,
 }: {
-  team: TeamDirectoryItem;
+  team: Team;
   index: number;
 }) {
   const identity = (
@@ -181,9 +212,7 @@ function TeamDirectoryRow({
 
       <div className="min-w-0">
         <h2
-          className={`truncate text-lg font-bold tracking-tight text-[#19192f] ${
-            team.role ? "transition-colors group-hover:text-[#c53c08]" : ""
-          }`}
+          className="truncate text-lg font-bold tracking-tight text-[#19192f] transition-colors group-hover:text-[#c53c08]"
         >
           {team.name}
         </h2>
@@ -200,71 +229,75 @@ function TeamDirectoryRow({
         {String(index + 1).padStart(2, "0")}
       </span>
 
-      {team.role ? (
-        <Link to={`/app/teams/${team.id}`} className="group min-w-0">
-          {identity}
-        </Link>
-      ) : (
-        identity
-      )}
+      <Link to={`/app/teams/${team.id}`} className="group min-w-0">
+        {identity}
+      </Link>
 
       <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-start-auto lg:flex-nowrap lg:justify-end">
-        <MemberAvatarStack members={team.memberPreview} />
+        <MemberAvatarStack team={team} />
 
         <p className="whitespace-nowrap font-mono text-xs text-[#55556e]">
           {team.memberCount} {team.memberCount === 1 ? "person" : "people"}
-          <span aria-hidden="true"> · </span>
-          {team.openTaskCount} open
         </p>
 
-        {team.role ? (
+        {team.isTeamAdmin ? (
+          <span
+            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] ${getTeamRoleStyle("ADMIN")}`}
+          >
+            ADMIN
+          </span>
+        ) : team.role ? (
           <span
             className={`rounded-md border px-2 py-0.5 font-mono text-[10px] ${getTeamRoleStyle(team.role)}`}
           >
             {team.role}
           </span>
-        ) : (
-          <span className="whitespace-nowrap text-xs text-[#74748b]">
-            Not a member
-          </span>
-        )}
+        ) : null}
       </div>
     </article>
   );
 }
 
-function MemberAvatarStack({ members }: { members: TeamDirectoryMember[] }) {
-  if (members.length === 0) {
-    return null;
-  }
+function MemberAvatarStack({ team }: { team: Team }) {
+  const overflowCount = Math.max(
+    team.memberCount - team.memberPreviews.length,
+    0,
+  );
 
   return (
     <div
-      className="flex -space-x-1.5"
-      aria-label={`Members: ${members.map((member) => member.username).join(", ")}`}
+      className="flex -space-x-2"
+      aria-label={`${team.memberCount} ${team.memberCount === 1 ? "person" : "people"} in ${team.name}`}
     >
-      {members.map((member) => (
-        <span
-          key={member.userId}
-          title={member.username}
-          className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#f7f8fa] text-[10px] font-bold text-white"
-          style={{
-            backgroundColor: getAvatarColor(
-              `${member.username}:${member.userId}`,
-            ),
-          }}
-        >
-          {member.avatarUrl ? (
-            <img
-              src={member.avatarUrl}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            getTeamInitials(member.username)
-          )}
+      {team.memberPreviews.map((member) => {
+        const initial = member.username.trim().charAt(0).toUpperCase() || "?";
+
+        return member.avatarUrl ? (
+          <img
+            key={member.userId}
+            src={member.avatarUrl}
+            alt={member.username}
+            title={member.username}
+            className="size-8 rounded-full border-2 border-[#f7f8fa] object-cover"
+          />
+        ) : (
+          <span
+            key={member.userId}
+            title={member.username}
+            aria-label={member.username}
+            className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] text-[10px] font-bold text-white"
+            style={{ backgroundColor: getAvatarColor(member.userId) }}
+          >
+            {initial}
+          </span>
+        );
+      })}
+
+      {overflowCount > 0 && (
+        <span className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] bg-white text-[10px] font-bold text-[#55556e] shadow-sm">
+          +{overflowCount}
         </span>
-      ))}
+      )}
     </div>
   );
 }

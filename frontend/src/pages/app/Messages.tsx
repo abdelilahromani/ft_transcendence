@@ -1,12 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import ConversationList from "../../components/chat/ConversationList";
 import ConversationPanel from "../../components/chat/ConversationPanel";
-import { getCurrentUser } from "../../utils/authApi";
 import {
   useConversations,
   useCreateTeamConversation,
 } from "../../hooks/useConversations";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 export default function Messages() {
   const { conversationId, teamId } = useParams<{
@@ -26,11 +25,7 @@ export default function Messages() {
     data: currentUser,
     isPending: currentUserPending,
     isError: currentUserError,
-  } = useQuery({
-    queryKey: ["auth", "currentUser"],
-    queryFn: getCurrentUser,
-    retry: false,
-  });
+  } = useCurrentUser();
 
   const selectedConversation =
     conversations.find((conversation) =>

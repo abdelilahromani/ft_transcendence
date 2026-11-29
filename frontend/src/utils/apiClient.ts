@@ -2,6 +2,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 type ApiErrorBody = {
   message?: string;
+  error?: string;
   errors?: unknown;
   details?: unknown;
 };
@@ -16,7 +17,7 @@ export class ApiError extends Error {
   formErrors: string[];
 
   constructor(status: number, body: ApiErrorBody) {
-    super(body.message ?? "Something went wrong");
+    super(getErrorBodyMessage(body));
     this.name = "ApiError";
     this.status = status;
     this.errors = body.errors;
@@ -24,6 +25,19 @@ export class ApiError extends Error {
     this.fieldErrors = collectFieldErrors(body);
     this.formErrors = collectFormErrors(body);
   }
+}
+
+function getErrorBodyMessage(body: ApiErrorBody) {
+  const message =
+    typeof body.message === "string" && body.message.trim().length > 0
+      ? body.message
+      : undefined;
+  const error =
+    typeof body.error === "string" && body.error.trim().length > 0
+      ? body.error
+      : undefined;
+
+  return message ?? error ?? "Something went wrong";
 }
 
 export function getApiFieldErrors(error: unknown) {

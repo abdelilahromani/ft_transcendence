@@ -2,6 +2,7 @@ import { user42ProfileSchema, tokenResponseSchema } from "../validators/auth.val
 import type { User42Profile } from "../validators/auth.validator";
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { GlobalRole } from "../generated/prisma/enums";
 import { importIntraAvatar } from "../utils/import-intra-avatar";
 import { deleteAvatar } from "../utils/delete-avatar";
 
@@ -175,6 +176,7 @@ export async function findOrCreate42User(profile: User42Profile, accessToken: st
         intraId,
         passwordHash: null,
         avatarUrl: importedAvatar ?? "/avatars/default.svg",
+        globalRole: GlobalRole.USER,
       }
     });
     return user;

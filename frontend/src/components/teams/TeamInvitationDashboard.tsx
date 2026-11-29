@@ -20,6 +20,7 @@ import {
   getTeamColor,
   getTeamInitials,
 } from "../../utils/teamDisplay";
+import { getApiFormError } from "../../utils/apiClient";
 import ConfirmModal from "./ConfirmModal";
 
 type Props = {
@@ -28,6 +29,7 @@ type Props = {
   isPending: boolean;
   isError: boolean;
   error: unknown;
+  canInvite: boolean;
   onRetry: () => void;
   onInvite: () => void;
 };
@@ -73,6 +75,7 @@ export default function TeamInvitationDashboard({
   isPending,
   isError,
   error,
+  canInvite,
   onRetry,
   onInvite,
 }: Props) {
@@ -80,7 +83,6 @@ export default function TeamInvitationDashboard({
   const cancelInvitation = useCancelTeamInvitation(teamId);
   const [invitationToDelete, setInvitationToDelete] =
     useState<TeamInvitation | null>(null);
-  const actionError = resendInvitation.error;
 
   async function handleResend(invitationId: string) {
     cancelInvitation.reset();
@@ -142,14 +144,16 @@ export default function TeamInvitationDashboard({
             </div>
 
             <div className="flex shrink-0 flex-col gap-4 sm:items-end">
-              <button
-                type="button"
-                onClick={onInvite}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-5 py-3 text-sm font-bold text-[#19192f] transition hover:bg-[#f45a27] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ff6836]/20"
-              >
-                <UserPlus aria-hidden="true" size={18} />
-                Invite member
-              </button>
+              {canInvite && (
+                <button
+                  type="button"
+                  onClick={onInvite}
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-5 py-3 text-sm font-bold text-[#19192f] transition hover:bg-[#f45a27] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ff6836]/20"
+                >
+                  <UserPlus aria-hidden="true" size={18} />
+                  Invite member
+                </button>
+              )}
 
               <div
                 aria-label="Invitation status totals"
@@ -175,17 +179,6 @@ export default function TeamInvitationDashboard({
             </div>
           </div>
         </div>
-
-        {actionError && (
-          <p
-            role="alert"
-            className="border-b border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700 sm:px-6"
-          >
-            {actionError instanceof Error
-              ? actionError.message
-              : "Could not update this invitation."}
-          </p>
-        )}
 
         {isPending ? (
           <InvitationLoading />
@@ -241,6 +234,15 @@ export default function TeamInvitationDashboard({
                     cancelInvitation.isPending &&
                     invitationToDelete?.id === invitation.id
                   }
+                  actionError={
+                    resendInvitation.isError &&
+                    resendInvitation.variables === invitation.id
+                      ? getApiFormError(
+                          resendInvitation.error,
+                          "Could not resend this invitation.",
+                        )
+                      : undefined
+                  }
                   onResend={() => void handleResend(invitation.id)}
                   onDelete={() => openDeleteConfirmation(invitation)}
                 />
@@ -286,6 +288,7 @@ type InvitationRowProps = {
   invitation: TeamInvitation;
   isResending: boolean;
   isDeleting: boolean;
+  actionError?: string;
   onResend: () => void;
   onDelete: () => void;
 };
@@ -294,6 +297,7 @@ function InvitationRow({
   invitation,
   isResending,
   isDeleting,
+  actionError,
   onResend,
   onDelete,
 }: InvitationRowProps) {
@@ -379,6 +383,12 @@ function InvitationRow({
           <span className="text-xs font-bold text-emerald-700">
             Member joined
           </span>
+        )}
+
+        {actionError && (
+          <p role="alert" className="w-full text-xs text-red-600 md:text-right">
+            {actionError}
+          </p>
         )}
       </div>
     </div>

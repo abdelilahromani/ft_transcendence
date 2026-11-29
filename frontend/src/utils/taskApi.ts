@@ -1,4 +1,5 @@
 import type { TaskFilters, TasksResponse } from "../types/task";
+import { apiRequest } from "./apiClient";
 
 export async function getTasks(
   filters: TaskFilters = {},
@@ -17,13 +18,5 @@ export async function getTasks(
   params.set("page", String(filters.page ?? 1));
   params.set("limit", String(filters.limit ?? 10));
 
-  const res = await fetch(`/api/tasks?${params}`, {
-    credentials: "include",
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch tasks (${res.status})`);
-  }
-
-  return res.json();
+  return apiRequest<TasksResponse>(`/tasks?${params}`);
 }

@@ -59,7 +59,7 @@ export default function Register() {
   return (
     <AuthLayout
       title="Create your account"
-      description="It takes a minute. You can invite teammates afterwards."
+      description="Add your account details to get started."
     >
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         <AuthField

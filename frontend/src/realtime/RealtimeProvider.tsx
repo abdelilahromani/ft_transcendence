@@ -17,7 +17,10 @@ import {
   type ConnectionStatus,
 } from "./realtimeContext";
 import { socket } from "./socket";
-import { teamKeys } from "../hooks/useTeams";
+import {
+  teamInvitationKeys,
+  teamKeys,
+} from "../queryKeys/teamQueryKeys";
 
 type RealtimeProviderProps = {
   children: ReactNode;
@@ -50,6 +53,12 @@ export function RealtimeProvider({
       });
       void queryClient.invalidateQueries({
         queryKey: ["tasks"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: teamInvitationKeys.all,
       });
     }
 
@@ -92,7 +101,38 @@ export function RealtimeProvider({
       });
 
       void queryClient.invalidateQueries({
+        queryKey: teamInvitationKeys.all,
+      });
+
+      void queryClient.invalidateQueries({
         queryKey: conversationKeys.all,
+      });
+    }
+
+    function handleTeamUpdated() {
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.all,
+      });
+    }
+
+    function handleTeamMembershipChanged() {
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: teamInvitationKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["tasks"],
+      });
+    }
+
+    function handleTeamInvitationChanged() {
+      void queryClient.invalidateQueries({
+        queryKey: teamInvitationKeys.all,
       });
     }
 
@@ -143,6 +183,9 @@ export function RealtimeProvider({
     socket.on("task:updated", handleTaskChanged);
     socket.on("task:deleted", handleTaskChanged);
     socket.on("team:deleted", handleTeamDeleted);
+    socket.on("team:updated", handleTeamUpdated);
+    socket.on("team:membership-changed", handleTeamMembershipChanged);
+    socket.on("team:invitation-changed", handleTeamInvitationChanged);
 
     socket.connect();
 
@@ -159,6 +202,9 @@ export function RealtimeProvider({
       socket.off("task:updated", handleTaskChanged);
       socket.off("task:deleted", handleTaskChanged);
       socket.off("team:deleted", handleTeamDeleted);
+      socket.off("team:updated", handleTeamUpdated);
+      socket.off("team:membership-changed", handleTeamMembershipChanged);
+      socket.off("team:invitation-changed", handleTeamInvitationChanged);
 
       socket.disconnect();
     };

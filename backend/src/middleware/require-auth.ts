@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { prisma } from "../utils/prisma";
 
-export function requireAuth(
+export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
@@ -36,9 +37,31 @@ export function requireAuth(
       authType: "session",
     };
 
+    const accountExists = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true },
+    });
+
+    if (!accountExists) {
+      res.clearCookie("token", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      });
+      res.status(401).json({
+        message: "Authentication required",
+      });
+      return;
+    }
+
     res.locals.userId = payload.userId;
     next();
-  } catch {
+  } catch (error) {
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      next(error);
+      return;
+    }
+
     res.status(401).json({
       message: "Authentication required",
     });

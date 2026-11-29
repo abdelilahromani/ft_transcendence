@@ -37,6 +37,7 @@ export async function requireConversationAccess(
       },
       team: {
         select: {
+          adminId: true,
           members: {
             where: {
               userId,
@@ -58,7 +59,8 @@ export async function requireConversationAccess(
   const hasAccess =
     conversation.type === ConversationType.DIRECT
       ? conversation.members.length > 0
-      : (conversation.team?.members.length ?? 0) > 0;
+      : conversation.team?.adminId === userId ||
+        (conversation.team?.members.length ?? 0) > 0;
 
   if (!hasAccess) {
     throw new ConversationAccessDeniedError();

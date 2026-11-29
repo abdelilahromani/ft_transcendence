@@ -1,19 +1,54 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { loginUser } from "../utils/authApi";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useNavigate,
+  Link,
+  useSearchParams,
+} from "react-router-dom";
+import {
+  authKeys,
+  loginUser,
+} from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 
+const oauthErrorMessages: Record<string, string> = {
+  invalid_callback: "The 42 sign-in response was incomplete. Please try again.",
+  invalid_state: "Your 42 sign-in session expired or was invalid. Please try again.",
+  account_conflict: "This 42 account conflicts with an existing TeamRoom account.",
+  unavailable: "42 sign-in is temporarily unavailable.",
+  oauth_failed: "42 sign-in failed. Please try again.",
+};
+
 export default function Login() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const oauthErrorCode = searchParams.get("oauthError");
+  const oauthError = oauthErrorCode
+    ? oauthErrorMessages[oauthErrorCode] ??
+      "42 sign-in could not be completed. Please try again."
+    : undefined;
 
-    async function handleSubmit(
+  function clearOAuthError() {
+    if (!oauthErrorCode) {
+      return;
+    }
+
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("oauthError");
+      return next;
+    }, { replace: true });
+  }
+
+  async function handleSubmit(
     event: React.SubmitEvent<HTMLFormElement>
   ) {
     event.preventDefault();
@@ -22,7 +57,10 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await loginUser({ email, password });
+      const user = await loginUser({ email, password });
+
+      queryClient.clear();
+      queryClient.setQueryData(authKeys.currentUser, user);
 
       navigate("/app");
     } catch (error) {
@@ -35,7 +73,7 @@ export default function Login() {
       setLoading(false);
     }
   }
-    
+
   return (
     <AuthLayout
       title="Sign in to TeamRoom"
@@ -43,10 +81,17 @@ export default function Login() {
     >
       <a
         href="/api/auth/42"
-        className="mt-8 flex h-9 w-full items-center justify-center rounded-md border border-[#cfd3da] bg-white text-[14px] font-bold text-[#1a1a2e] hover:bg-gray-50"
+        onClick={clearOAuthError}
+        className="mt-8 flex h-9 w-full items-center justify-center rounded-md border border-[#cfd3da] bg-white text-[14px] font-bold text-[#1a1a2e] hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#c2410c]/30"
       >
         Continue with 42
       </a>
+
+      {oauthError && (
+        <p role="alert" className="mt-2 text-[13px] text-red-600">
+          {oauthError}
+        </p>
+      )}
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-[#e5e7eb]" />

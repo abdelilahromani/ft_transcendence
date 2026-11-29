@@ -1,9 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 
-import type { Task, TaskFilters, TaskStatus } from "../../types/task";
-import type { TeamRole } from "../../types/team";
+import type {
+  Task,
+  TaskFilters,
+  TaskStatus,
+  TeamTaskAccess,
+} from "../../types/task";
 import FilterSelect from "../../components/FilterSelect";
 import TaskTable from "../../components/tasks/TaskTable";
 import Pagination from "../../components/Pagination";
@@ -11,12 +15,8 @@ import Divider from "../../components/Divider";
 import { useTasks } from "../../hooks/useTasks";
 import TaskModal from "../../components/tasks/TaskModal";
 import TaskDetails from "../../components/tasks/TaskDetails";
-
-type CurrentUser = {
-  id: string;
-  username: string;
-  avatarUrl: string | null;
-};
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 
 export default function MyTasks() {
   const queryClient = useQueryClient();
@@ -25,17 +25,7 @@ export default function MyTasks() {
     data: user,
     isPending: userPending,
     isError: userError,
-  } = useQuery<CurrentUser>({
-    queryKey: ["auth", "me"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/me", {
-        credentials: "include",
-      });
-
-      if (!res.ok) throw new Error("Failed to get user");
-      return res.json();
-    },
-  });
+  } = useCurrentUser();
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -74,16 +64,19 @@ export default function MyTasks() {
     order: sort === "updatedAt" ? "desc" : "asc",
   };
 
-  const { data, isPending, isError } = useTasks(filters);
+  const { data, isPending, isError, error } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
 
-  const memberships: Record<string, TeamRole> = Object.fromEntries(
-    (data?.filters.teams ?? []).map((team) => [team.id, team.role]),
+  const memberships: Record<string, TeamTaskAccess> = Object.fromEntries(
+    (data?.filters.teams ?? []).flatMap((team) => {
+      const access = team.isTeamAdmin ? "ADMIN" : team.role;
+      return access ? [[team.id, access]] : [];
+    }),
   );
 
   const canCreate = (data?.filters.teams ?? []).some(
-    (team) => team.role === "OWNER" || team.role === "MANAGER",
+    (team) => team.isTeamAdmin || team.role === "MANAGER",
   );
 
   const updateTask = useMutation({
@@ -94,15 +87,10 @@ export default function MyTasks() {
       taskId: string;
       status: TaskStatus;
     }) => {
-      const res = await fetch(`/api/tasks/${taskId}`, {
+      return apiRequest<{ task: Task }>(`/tasks/${taskId}`, {
         method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-
-      if (!res.ok) throw new Error("Failed to update task");
-      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -285,8 +273,11 @@ export default function MyTasks() {
       </div>
 
       {updateTask.isError && (
-        <p className="mb-3 text-sm text-red-600">
-          Failed to update task status.
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          {getApiErrorMessage(
+            updateTask.error,
+            "Failed to update task status.",
+          )}
         </p>
       )}
 
@@ -294,7 +285,9 @@ export default function MyTasks() {
         {isPending ? (
           <p className="p-5">Loading tasks...</p>
         ) : isError ? (
-          <p className="p-5 text-red-600">Failed to load tasks.</p>
+          <p role="alert" className="p-5 text-red-600">
+            {getApiErrorMessage(error, "Failed to load tasks.")}
+          </p>
         ) : (
           <>
             <TaskTable
@@ -331,7 +324,10 @@ export default function MyTasks() {
       {detailsTask && (
         <TaskDetails
           task={detailsTask}
-          role={memberships[detailsTask.teamId]}
+          canManage={
+            memberships[detailsTask.teamId] === "ADMIN" ||
+            memberships[detailsTask.teamId] === "MANAGER"
+          }
           currentUserId={user.id}
           onClose={() => setDetailsTask(null)}
           onEdit={() => {
