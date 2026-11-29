@@ -87,7 +87,7 @@ req.auth = {
 
 Controllers must use this server-verified identity rather than a user ID from a body or header. The middleware also sets `res.locals.userId`; current code uses it in `me()`, while most controllers use `req.auth.userId`.
 
-The custom type is declared in [`backend/src/types/express.d.ts`](../backend/src/types/express.d.ts). `authType` anticipates `session`, `oauth`, or `apiKey`; it does not prove OAuth is implemented.
+The custom type is declared in [`backend/src/types/express.d.ts`](../backend/src/types/express.d.ts). `authType` describes the authentication method; the mounted routes and handlers determine which flows are implemented.
 
 ## Socket.IO authentication
 
@@ -143,16 +143,16 @@ JWTs remain cryptographically valid until expiration; there is no database revoc
 
 The frontend cannot enforce any of these boundaries because a caller can bypass it.
 
-## OAuth status
+## 42 OAuth status
 
-The schema has optional `intraId`; the Express type permits `authType: "oauth"`. No OAuth route, provider configuration, state/PKCE handling, callback, or token exchange exists in the inspected repository. OAuth 2.0 / 42 OAuth is therefore **not implemented**, even though the data model anticipates it.
+`GET /api/auth/42` redirects to 42 with a random state value stored in a short-lived HttpOnly cookie. `GET /api/auth/42/callback` checks that state, exchanges the authorization code, validates the 42 profile, finds or creates the user, issues the same seven-day JWT cookie as password login, and redirects to `/app`. This flow requires `FT_CLIENT_ID`, `FT_CLIENT_SECRET`, `FT_REDIRECT_URI`, and `FRONTEND_URL` at runtime. It uses a state check; PKCE is not present in the current implementation.
 
 ## API-key authentication
 
 The public task API accepts `Authorization: Bearer tr_...`. The raw key is SHA-256 hashed and compared to `ApiKey.keyHash`; the raw key is not stored. This is separate from browser JWT sessions.
 
-Management endpoints are incomplete because [`api-key.controller.ts`](../backend/src/controllers/api-key.controller.ts) uses the placeholder `"user123"` and has no authentication middleware. They should not be presented as finished secure key management.
+Management routes under `/api-key` use `requireAuth`. [`api-key.controller.ts`](../backend/src/controllers/api-key.controller.ts) reads `req.auth.userId` for the current user and supports checking, creating, regenerating, and revoking the key.
 
 ## Summary
 
-TeamRoom hashes passwords with Argon2, signs seven-day JWTs, stores them in HttpOnly cookies, verifies them independently for HTTP and Socket.IO, and applies database-backed authorization afterward. Logout also closes all current sockets. OAuth and token refresh/revocation are absent.
+TeamRoom hashes passwords with Argon2, signs seven-day JWTs, stores them in HttpOnly cookies, verifies them independently for HTTP and Socket.IO, and applies database-backed authorization afterward. Logout closes all current sockets. Configured 42 OAuth provides another login path; JWT refresh/revocation is absent.

@@ -2,7 +2,7 @@
 
 This handbook explains the backend of **ft_transcendence / TeamRoom** from the code that is currently in this repository. It connects the theory of Node.js, TypeScript, Express, HTTP, Zod, JWT, Prisma, PostgreSQL, Socket.IO, Docker, and Nginx to the functions that implement the application.
 
-The repository is the evidence for implementation claims. A dependency or database field alone is not treated as a completed feature. For example, `intraId` and an `"oauth"` authentication type exist, but no OAuth route or callback handler is present; OAuth is therefore documented as **not implemented in the inspected backend**.
+The repository is the evidence for implementation claims. A dependency or database field alone is not treated as a completed feature. The 42 OAuth flow, for example, is documented from its routes, callback, token exchange, and account service; it still requires provider credentials at runtime.
 
 ## System at a glance
 
@@ -43,18 +43,21 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 | Area | Status in the inspected repository | Main evidence |
 |---|---|---|
 | Registration, password login, JWT cookie | Implemented | `auth.controller.ts`, `auth.service.ts`, `require-auth.ts` |
-| OAuth 2.0 / 42 login | Not found | No OAuth route, controller, or callback; only `intraId` and an auth type exist |
+| Email verification and password reset | Implemented; email delivery needs provider configuration | `auth.routes.ts`, verification/reset services, email service |
+| OAuth 2.0 / 42 login | Implemented; requires provider configuration | `auth.routes.ts`, `oauth.controller.ts`, `oauth.service.ts` |
 | Profiles and avatars | Implemented | `user.controller.ts`, upload middleware, `/uploads` proxy |
 | Friend requests and friends list | Implemented | friend route/controller/service |
 | Teams and permissions | Implemented | team route/controller/service and role middleware |
 | Tasks, filtering, search, pagination | Implemented | task validator/controller/service |
 | Persistent direct and team chat | Implemented on backend | conversation/message controllers, services, and Prisma models |
 | Message-history cursor pagination | Implemented | `listMessagesService()` |
+| Latest-message conversation previews | Implemented | `listConversationsService()` returns `lastMessage` for each accessible conversation |
 | Socket authentication and JWT expiry disconnect | Implemented | `server.ts` |
 | Rooms, presence, reconnect restoration | Implemented | files under `backend/src/sockets/` |
 | Real-time task events | Implemented | `task.controller.ts` |
-| Browser chat UI / live client listeners | Not found in current frontend | `socket.io-client` is installed, but `frontend/src` has no socket client setup |
-| API-key management | Partial | public API auth exists; management controller uses placeholder `"user123"` |
+| Browser chat UI / live client listeners | Implemented | `frontend/src/realtime/RealtimeProvider.tsx`, message hooks, conversation components |
+| Signed-in dashboard task and chat previews | Implemented | `frontend/src/pages/app/Dashboard.tsx`; task and conversation queries update after socket events |
+| API-key management | Implemented | Authenticated `/api-key` routes and controller; public task API verifies keys |
 | HTTPS termination and HTTP redirect | Implemented with a local self-signed certificate | `nginx.conf`, `generate-certificate.sh`, `docker-compose.yml` |
 
 ## Source map

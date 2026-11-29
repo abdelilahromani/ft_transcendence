@@ -131,6 +131,14 @@ flowchart LR
 
 A client prepends older pages above existing messages. New live events append at the bottom. After reconnection, it should fetch current history and deduplicate by message ID.
 
+## Conversation previews and the dashboard
+
+`GET /api/conversations` lists only conversations the caller may access. Each entry includes `lastMessage`, the newest saved message with sender display data, or `null` for an empty conversation. This adds no database field or migration: the service selects one existing message per conversation. Conversation ordering uses `updatedAt`, which the message transaction updates after a send.
+
+The signed-in dashboard uses this list for one snippet per recent conversation and a featured team-chat quote. Assigned/open task counts and work-in-progress cards come from the existing filtered task endpoint. This is not a full activity feed: the backend has no task-change actor history, review queue, or handoff timeline.
+
+The React `RealtimeProvider` handles `message:created` by updating any open message history and invalidating the conversation list, so active dashboard previews refetch. Task events invalidate `tasks` queries. On reconnect, the client invalidates conversation, message, and task data to recover changes missed while offline.
+
 ## Online/offline presence
 
 Presence is connection state, not a User column. One user can have several sockets:
