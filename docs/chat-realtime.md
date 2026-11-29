@@ -178,7 +178,7 @@ sequenceDiagram
 
 Task authorization belongs to the task service:
 
-- OWNER/MANAGER can create and manage tasks;
+- the controlling team admin or a MANAGER can create and manage tasks;
 - an assignee can perform a status-only update;
 - an assignee must be a member of the team;
 - reads are limited to team members.

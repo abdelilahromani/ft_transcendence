@@ -5,12 +5,14 @@ import { getPendingFriendRequests } from "../../utils/friendsApi";
 import {
   CodeXml,
   Home,
+  History,
   Inbox,
   ListTodo,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ShieldCheck,
   Users,
   UsersRound,
   X,
@@ -19,6 +21,12 @@ import TeamsSection from "./TeamsSection";
 import { useTeams } from "../../hooks/useTeams";
 import AccountMenu from "../auth/AccountMenu";
 import { useMyTeamInvitations } from "../../hooks/useTeamInvitations";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+import {
+  useAdminAccessRequests,
+  useSynchronizeAdminAccessPermissions,
+} from "../../hooks/useAdminAccessRequests";
+import { getGlobalPermissions } from "../../utils/globalPermissions";
 
 type AppSidebarProps = {
   mobileOpen: boolean;
@@ -33,11 +41,18 @@ export default function AppSidebar({
   desktopCollapsed,
   onToggleDesktop,
 }: AppSidebarProps) {
+  const { data: currentUser } = useCurrentUser();
+  useSynchronizeAdminAccessPermissions(currentUser);
   const { data: teams = [], isPending, isError } = useTeams();
   const { data: invitations = [] } = useMyTeamInvitations();
   const pendingInvitationCount = invitations.filter(
     (invitation) => invitation.status === "PENDING",
   ).length;
+  const globalPermissions = getGlobalPermissions(currentUser?.globalRole);
+  const { data: pendingAdminRequests } = useAdminAccessRequests(
+    { status: "PENDING", page: 1, limit: 1 },
+    globalPermissions.canReviewAdminAccessRequests,
+  );
 
   const { data: friendRequests = [] } = useQuery({
     queryKey: ["friendRequests"],
@@ -95,14 +110,16 @@ export default function AppSidebar({
         </Link>
 
         <div className="flex items-center">
-          <Link
-            to="/app/teams?create=true"
-            aria-label="Create team"
-            title="Create team"
-            className={`cursor-pointer rounded-lg p-2 hover:bg-gray-200 ${desktopCollapsed ? "lg:hidden" : ""}`}
-          >
-            <Plus size={16} aria-hidden="true" />
-          </Link>
+          {globalPermissions.canCreateTeams && (
+            <Link
+              to="/app/teams?create=true"
+              aria-label="Create team"
+              title="Create team"
+              className={`cursor-pointer rounded-lg p-2 hover:bg-gray-200 ${desktopCollapsed ? "lg:hidden" : ""}`}
+            >
+              <Plus size={16} aria-hidden="true" />
+            </Link>
+          )}
           <button
             type="button"
             aria-label="Close navigation"
@@ -131,10 +148,17 @@ export default function AppSidebar({
         <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" compact={desktopCollapsed} />
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end compact={desktopCollapsed} />
         <SidebarLink
+          to="/app/team-history"
+          icon={History}
+          label="Team history"
+          compact={desktopCollapsed}
+        />
+        <SidebarLink
           to="/app/invitations"
           icon={Inbox}
           label="Invitations"
           badge={pendingInvitationCount}
+          badgeLabel="pending team invitations"
           compact={desktopCollapsed}
         />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
@@ -146,6 +170,20 @@ export default function AppSidebar({
           badgeLabel="pending friend requests"
           compact={desktopCollapsed}
         />
+        {globalPermissions.canAccessAdminConsole && (
+          <SidebarLink
+            to="/app/admin"
+            icon={ShieldCheck}
+            label="Admin Console"
+            badge={
+              globalPermissions.canReviewAdminAccessRequests
+                ? pendingAdminRequests?.pagination.total
+                : undefined
+            }
+            badgeLabel="pending Admin access requests"
+            compact={desktopCollapsed}
+          />
+        )}
         <TeamsSection
           teams={teams}
           isLoading={isPending}

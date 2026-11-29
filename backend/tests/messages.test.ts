@@ -227,9 +227,10 @@ test("message API enforces conversation access", async () => {
       data: {
         name: `Message test ${suffix}`,
         createdById: sender.id,
+        adminId: sender.id,
         members: {
           create: [
-            { userId: sender.id, role: TeamRole.OWNER },
+            { userId: sender.id, role: TeamRole.MANAGER },
             { userId: recipient.id, role: TeamRole.MEMBER },
           ],
         },

@@ -48,7 +48,9 @@ A friendship stores requestor, receiver, and `WAITING`/`ACCEPTED` status. Foreig
 
 `TeamMember` is a join table for the many-to-many relationship between users and teams. Its composite primary key `(teamId, userId)` prevents duplicate membership and stores a role plus timestamps. Team deletion cascades memberships/tasks/team conversation; user deletion removes memberships.
 
-`Team.createdById` is historical and uses `SET NULL`. Current ownership is represented by a TeamMember with role `OWNER`.
+`Team.createdById` is historical and uses `SET NULL`. Current control is
+represented by the required `Team.adminId` relation to a global `ADMIN` or
+`SUPER_ADMIN`; `TeamMember` stores only `MANAGER` or `MEMBER` roles.
 
 ### Task
 
@@ -96,7 +98,7 @@ Conversation access performs a selective query that checks either direct members
 
 [`createMessageService()`](../backend/src/services/message.service.ts) uses an array transaction to create the message and update conversation ordering together. If either fails, neither change commits.
 
-Team ownership transfer and admin safety checks use interactive transactions, allowing reads and dependent writes through a transaction client. These protect invariants such as exactly one owner transition and not removing the final admin during that operation.
+Team creation and global-admin safety checks use interactive transactions, allowing reads and dependent writes through a transaction client. These protect invariants such as creating a team only for an `ADMIN` account and not demoting or deleting an admin who still controls teams.
 
 A transaction protects database changes, not Socket.IO emission. Controllers emit only after the transaction resolves, which avoids announcing rolled-back data. A process could still crash after commit and before emit. Clients recover persistent state by refetching REST history; guaranteed delivery would require an outbox/queue pattern.
 

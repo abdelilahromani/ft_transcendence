@@ -9,7 +9,10 @@ import {
 } from "../../utils/teamDisplay";
 import TeamSelect, { type TeamSelectOption } from "./TeamSelect";
 
-type EditableTeamRole = Exclude<TeamRole, "OWNER">;
+type EditableTeamRole = TeamRole;
+type DisplayTeamMember = Omit<TeamMember, "role"> & {
+  role: TeamRole | "ADMIN";
+};
 
 const roleOptions: TeamSelectOption<EditableTeamRole>[] = [
   {
@@ -27,14 +30,14 @@ const roleOptions: TeamSelectOption<EditableTeamRole>[] = [
 ];
 
 type Props = {
-  member: TeamMember;
+  member: DisplayTeamMember;
   canChangeRole: boolean;
   canRemove: boolean;
   isChangingRole: boolean;
   isRemoving: boolean;
   roleError?: string;
-  onRoleChange: (role: EditableTeamRole) => void;
-  onRemove: () => void;
+  onRoleChange?: (role: EditableTeamRole) => void;
+  onRemove?: () => void;
 };
 
 export default function MemberRow({
@@ -76,7 +79,7 @@ export default function MemberRow({
       </p>
 
       <div className="flex items-center gap-2 md:justify-end">
-        {canChangeRole ? (
+        {canChangeRole && member.role !== "ADMIN" ? (
           <TeamSelect
             value={member.role as EditableTeamRole}
             options={roleOptions}
@@ -86,7 +89,7 @@ export default function MemberRow({
             error={roleError}
             className="w-36"
             variant="compact"
-            onChange={onRoleChange}
+            onChange={(role) => onRoleChange?.(role)}
           />
         ) : (
           <span

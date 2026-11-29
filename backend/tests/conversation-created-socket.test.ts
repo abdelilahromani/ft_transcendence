@@ -11,7 +11,7 @@ import {
   type Socket,
 } from "socket.io-client";
 import app from "../src/app";
-import { TeamRole } from "../src/generated/prisma/enums";
+import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
 import { registerPresenceSocket } from "../src/sockets/presence.socket";
 import { PresenceStore } from "../src/sockets/presence.store";
 import { registerTeamSocket } from "../src/sockets/team.socket";
@@ -337,27 +337,30 @@ test("conversation:created reaches team members and joins their sockets", async 
 
   try {
     const users = await Promise.all(
-      ["team_chat_owner", "team_chat_member", "team_chat_outsider"].map(
+      ["team_chat_admin", "team_chat_member", "team_chat_outsider"].map(
         (label) =>
           prisma.user.create({
             data: {
               username: `${label}_${suffix}`,
               email: `${label}_${suffix}@test.local`,
+              ...(label === "team_chat_admin"
+                ? { globalRole: GlobalRole.ADMIN }
+                : {}),
             },
             select: { id: true },
           }),
       ),
     );
-    const [owner, member, outsider] = users;
+    const [admin, member, outsider] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
       data: {
         name: `Team chat ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: member.id, role: TeamRole.MEMBER },
           ],
         },
@@ -366,26 +369,26 @@ test("conversation:created reaches team members and joins their sockets", async 
     });
     teamId = team.id;
 
-    const ownerSocket = await connectSocket(baseUrl, owner.id);
+    const adminSocket = await connectSocket(baseUrl, admin.id);
     const memberSocket = await connectSocket(baseUrl, member.id);
     const outsiderSocket = await connectSocket(baseUrl, outsider.id);
-    sockets.push(ownerSocket, memberSocket, outsiderSocket);
+    sockets.push(adminSocket, memberSocket, outsiderSocket);
 
-    assert.deepEqual(await joinTeam(ownerSocket, team.id), { ok: true });
+    assert.deepEqual(await joinTeam(adminSocket, team.id), { ok: true });
     assert.deepEqual(await joinTeam(memberSocket, team.id), { ok: true });
 
     const outsiderJoin = await joinTeam(outsiderSocket, team.id);
     assert.equal(outsiderJoin.ok, false);
 
-    let ownerEventCount = 0;
+    let adminEventCount = 0;
     let memberEventCount = 0;
     let outsiderEventCount = 0;
-    ownerSocket.on("conversation:created", () => ownerEventCount++);
+    adminSocket.on("conversation:created", () => adminEventCount++);
     memberSocket.on("conversation:created", () => memberEventCount++);
     outsiderSocket.on("conversation:created", () => outsiderEventCount++);
 
-    const ownerCreated = waitForEvent<TeamConversationCreatedEvent>(
-      ownerSocket,
+    const adminCreated = waitForEvent<TeamConversationCreatedEvent>(
+      adminSocket,
       "conversation:created",
     );
     const memberCreated = waitForEvent<TeamConversationCreatedEvent>(
@@ -398,7 +401,7 @@ test("conversation:created reaches team members and joins their sockets", async 
       {
         method: "POST",
         headers: {
-          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({ teamId: team.id }),
@@ -408,12 +411,12 @@ test("conversation:created reaches team members and joins their sockets", async 
     assert.equal(createResponse.status, 201);
     const createdConversation =
       (await createResponse.json()) as TeamConversationCreatedEvent;
-    const [ownerEvent, memberEvent] = await Promise.all([
-      ownerCreated,
+    const [adminEvent, memberEvent] = await Promise.all([
+      adminCreated,
       memberCreated,
     ]);
 
-    assert.equal(ownerEvent.id, createdConversation.id);
+    assert.equal(adminEvent.id, createdConversation.id);
     assert.equal(memberEvent.id, createdConversation.id);
     assert.equal(memberEvent.teamId, team.id);
     assert.equal(memberEvent.name, team.name);
@@ -427,7 +430,7 @@ test("conversation:created reaches team members and joins their sockets", async 
       {
         method: "POST",
         headers: {
-          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({ content: "First team message" }),
@@ -444,7 +447,7 @@ test("conversation:created reaches team members and joins their sockets", async 
       {
         method: "POST",
         headers: {
-          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({ teamId: team.id }),
@@ -458,7 +461,7 @@ test("conversation:created reaches team members and joins their sockets", async 
     );
 
     await delay(100);
-    assert.equal(ownerEventCount, 1);
+    assert.equal(adminEventCount, 1);
     assert.equal(memberEventCount, 1);
     assert.equal(outsiderEventCount, 0);
   } finally {

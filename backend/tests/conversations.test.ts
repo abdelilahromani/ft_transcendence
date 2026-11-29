@@ -6,7 +6,7 @@ import jwt from "jsonwebtoken";
 import app from "../src/app";
 import {
   ConversationType,
-  TeamRole,
+  GlobalRole,
 } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
 
@@ -63,12 +63,15 @@ test("conversation list includes direct participants and team identity", async (
 
   try {
     const users = await Promise.all(
-      ["conversation_owner", "conversation_peer", "conversation_outsider"].map(
+      ["conversation_admin", "conversation_peer", "conversation_outsider"].map(
         (label, index) =>
           prisma.user.create({
             data: {
               username: `${label}_${suffix}`,
               email: `${label}_${suffix}@test.local`,
+              ...(label === "conversation_admin"
+                ? { globalRole: GlobalRole.ADMIN }
+                : {}),
               avatarUrl: index === 1
                 ? `https://example.test/${suffix}/avatar.png`
                 : null,
@@ -81,16 +84,16 @@ test("conversation list includes direct participants and team identity", async (
           }),
       ),
     );
-    const [owner, peer, outsider] = users;
+    const [admin, peer, outsider] = users;
     userIds.push(...users.map((user) => user.id));
 
     const directConversation = await prisma.conversation.create({
       data: {
         type: ConversationType.DIRECT,
-        directKey: [owner.id, peer.id].sort().join(":"),
+        directKey: [admin.id, peer.id].sort().join(":"),
         members: {
           create: [
-            { userId: owner.id },
+            { userId: admin.id },
             { userId: peer.id },
           ],
         },
@@ -102,12 +105,8 @@ test("conversation list includes direct participants and team identity", async (
     const team = await prisma.team.create({
       data: {
         name: `Conversation team ${suffix}`,
-        createdById: owner.id,
-        members: {
-          create: [
-            { userId: owner.id, role: TeamRole.OWNER },
-          ],
-        },
+        createdById: admin.id,
+        adminId: admin.id,
         conversation: {
           create: {
             type: ConversationType.TEAM,
@@ -129,12 +128,12 @@ test("conversation list includes direct participants and team identity", async (
 
     assert.equal((await listConversations()).status, 401);
 
-    const ownerResponse = await listConversations(owner.id);
-    assert.equal(ownerResponse.status, 200);
-    assert(ownerResponse.body.conversations);
-    assert.equal(ownerResponse.body.conversations.length, 2);
+    const adminResponse = await listConversations(admin.id);
+    assert.equal(adminResponse.status, 200);
+    assert(adminResponse.body.conversations);
+    assert.equal(adminResponse.body.conversations.length, 2);
 
-    const listedDirect = ownerResponse.body.conversations.find(
+    const listedDirect = adminResponse.body.conversations.find(
       (conversation) => conversation.id === directConversation.id,
     );
     assert(listedDirect);
@@ -142,7 +141,7 @@ test("conversation list includes direct participants and team identity", async (
     assert.equal(listedDirect.team, null);
     assert.deepEqual(
       new Set(listedDirect.members.map((member) => member.userId)),
-      new Set([owner.id, peer.id]),
+      new Set([admin.id, peer.id]),
     );
 
     const listedPeer = listedDirect.members.find(
@@ -156,7 +155,7 @@ test("conversation list includes direct participants and team identity", async (
     });
     assert.equal("email" in listedPeer.user, false);
 
-    const listedTeam = ownerResponse.body.conversations.find(
+    const listedTeam = adminResponse.body.conversations.find(
       (conversation) => conversation.id === team.conversation?.id,
     );
     assert(listedTeam);

@@ -1,22 +1,20 @@
 
-import { getCurrentUser, updateProfile } from "../../utils/authApi";
+import { authKeys, updateProfile } from "../../utils/authApi";
 import { useState } from "react";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { UserRound } from "lucide-react";
 import { uploadAvatar } from "../../utils/authApi";
 import type { AuthUser } from "../../utils/authApi";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { AdminAccessSection } from "../../components/admin/AdminAccessSection";
 
 export default function Profile() {
   const {
     data: user,
     isPending,
     isError,
-  } = useQuery({
-    queryKey: ["auth", "currentUser"],
-    queryFn: getCurrentUser,
-    retry: false,
-  });
+  } = useCurrentUser();
 
   const [draftUsername, setDraftUsername] = useState<string | null>(null);
 
@@ -29,7 +27,7 @@ export default function Profile() {
 
     onSuccess: (updatedUser) => {
       queryClient.setQueryData<AuthUser>(
-        ["auth", "currentUser"],
+        authKeys.currentUser,
         (currentUser) =>
           currentUser
             ? { ...currentUser, ...updatedUser }
@@ -47,7 +45,7 @@ export default function Profile() {
     mutationFn: uploadAvatar,
     onSuccess: (updatedUser) => {
       queryClient.setQueryData<AuthUser>(
-        ["auth", "currentUser"],
+        authKeys.currentUser,
         (currentUser) =>
           currentUser
             ? { ...currentUser, ...updatedUser }
@@ -228,6 +226,7 @@ export default function Profile() {
           </form>
         </div>
       </div>
+      <AdminAccessSection user={user} />
     </section>
   );
 }

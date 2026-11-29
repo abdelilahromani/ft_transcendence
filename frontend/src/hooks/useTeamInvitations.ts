@@ -4,7 +4,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { SendTeamInvitationInput } from "../types/teamInvitation";
+import type {
+  SendTeamInvitationInput,
+  TeamInvitationId,
+} from "../types/teamInvitation";
 import {
   acceptTeamInvitation,
   cancelTeamInvitation,
@@ -14,15 +17,10 @@ import {
   resendTeamInvitation,
   sendTeamInvitation,
 } from "../utils/teamInvitationApi";
-import { teamKeys } from "./useTeams";
+import { teamInvitationKeys } from "../queryKeys/teamQueryKeys";
+import { invalidateTeamQueries } from "./useTeams";
 
-export const teamInvitationKeys = {
-  all: ["team-invitations"] as const,
-  teams: () => [...teamInvitationKeys.all, "team"] as const,
-  team: (teamId: string) =>
-    [...teamInvitationKeys.teams(), teamId] as const,
-  received: () => [...teamInvitationKeys.all, "received"] as const,
-};
+export { teamInvitationKeys } from "../queryKeys/teamQueryKeys";
 
 export function useTeamInvitations(
   teamId: string,
@@ -48,11 +46,11 @@ export function useSendTeamInvitation(teamId: string) {
   return useMutation({
     mutationFn: (data: SendTeamInvitationInput) =>
       sendTeamInvitation(teamId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
+    onSuccess: () =>
+      queryClient.invalidateQueries({
         queryKey: teamInvitationKeys.team(teamId),
-      });
-    },
+        exact: true,
+      }),
   });
 }
 
@@ -60,19 +58,13 @@ export function useAcceptTeamInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (invitationId: string) =>
+    mutationFn: (invitationId: TeamInvitationId) =>
       acceptTeamInvitation(invitationId),
-    onSuccess: (invitation) => {
-      refreshInvitationQueries(queryClient, invitation.teamId);
-      void queryClient.invalidateQueries({ queryKey: teamKeys.list() });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.directory() });
-      void queryClient.invalidateQueries({
-        queryKey: teamKeys.detail(invitation.teamId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: teamKeys.members(invitation.teamId),
-      });
-    },
+    onSuccess: (invitation) =>
+      Promise.all([
+        refreshInvitationQueries(queryClient, invitation.teamId),
+        invalidateTeamQueries(queryClient, invitation.teamId),
+      ]),
   });
 }
 
@@ -80,11 +72,10 @@ export function useRefuseTeamInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (invitationId: string) =>
+    mutationFn: (invitationId: TeamInvitationId) =>
       refuseTeamInvitation(invitationId),
-    onSuccess: (invitation) => {
-      refreshInvitationQueries(queryClient, invitation.teamId);
-    },
+    onSuccess: (invitation) =>
+      refreshInvitationQueries(queryClient, invitation.teamId),
   });
 }
 
@@ -92,13 +83,10 @@ export function useResendTeamInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (invitationId: string) =>
+    mutationFn: (invitationId: TeamInvitationId) =>
       resendTeamInvitation(invitationId),
-    onSuccess: (invitation) => {
-      void queryClient.invalidateQueries({
-        queryKey: teamInvitationKeys.team(invitation.teamId),
-      });
-    },
+    onSuccess: (invitation) =>
+      refreshInvitationQueries(queryClient, invitation.teamId),
   });
 }
 
@@ -106,24 +94,24 @@ export function useCancelTeamInvitation(teamId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (invitationId: string) =>
+    mutationFn: (invitationId: TeamInvitationId) =>
       cancelTeamInvitation(invitationId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: teamInvitationKeys.team(teamId),
-      });
-    },
+    onSuccess: () => refreshInvitationQueries(queryClient, teamId),
   });
 }
 
-function refreshInvitationQueries(
+async function refreshInvitationQueries(
   queryClient: QueryClient,
   teamId: string,
 ) {
-  void queryClient.invalidateQueries({
-    queryKey: teamInvitationKeys.team(teamId),
-  });
-  void queryClient.invalidateQueries({
-    queryKey: teamInvitationKeys.received(),
-  });
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: teamInvitationKeys.team(teamId),
+      exact: true,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: teamInvitationKeys.received(),
+      exact: true,
+    }),
+  ]);
 }

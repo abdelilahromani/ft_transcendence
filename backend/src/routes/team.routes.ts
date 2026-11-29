@@ -3,12 +3,11 @@ import {
   createTeam,
   deleteTeam,
   getTeam,
-  getTeamDirectory,
+  getTeamHistory,
   getTeamMembers,
   getTeams,
   leaveTeam,
   removeTeamMember,
-  transferTeamOwnership,
   updateTeamMemberRole,
   updateTeam,
 } from "../controllers/team.controller";
@@ -22,26 +21,31 @@ import {
 } from "../controllers/team-invitation.controller";
 
 const router = Router();
-const canWrite = requireGlobalRole(
+const teamAdminAccountOnly = requireGlobalRole(
+  GlobalRole.SUPER_ADMIN,
   GlobalRole.ADMIN,
-  GlobalRole.MODERATOR,
-  GlobalRole.USER,
 );
 
 router.use(requireAuth, loadCurrentUser);
 
 router.get("/", getTeams);
-router.get("/directory", getTeamDirectory);
+router.get("/directory", (_req, res) => {
+  res.status(404).json({ message: "Team directory is no longer available" });
+});
+router.get("/history", getTeamHistory);
 router.get("/:teamId/invitations", getTeamInvitations);
-router.post("/:teamId/invitations", canWrite, sendTeamInvitation);
+router.post("/:teamId/invitations", sendTeamInvitation);
 router.get("/:teamId/members", getTeamMembers);
-router.patch("/:teamId/members/:userId", canWrite, updateTeamMemberRole);
-router.patch("/:teamId/owner", canWrite, transferTeamOwnership);
+router.patch(
+  "/:teamId/members/:userId",
+  teamAdminAccountOnly,
+  updateTeamMemberRole,
+);
 router.delete("/:teamId/members/me", leaveTeam);
-router.delete("/:teamId/members/:userId", canWrite, removeTeamMember);
+router.delete("/:teamId/members/:userId", removeTeamMember);
 router.get("/:teamId", getTeam);
-router.post("/", canWrite, createTeam);
-router.patch("/:teamId", canWrite, updateTeam);
-router.delete("/:teamId", canWrite, deleteTeam);
+router.post("/", teamAdminAccountOnly, createTeam);
+router.patch("/:teamId", teamAdminAccountOnly, updateTeam);
+router.delete("/:teamId", teamAdminAccountOnly, deleteTeam);
 
 export default router;

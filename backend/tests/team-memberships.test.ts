@@ -6,7 +6,7 @@ import jwt from "jsonwebtoken";
 import app from "../src/app";
 import {
   GlobalRole,
-  TaskStatus,
+  TeamMembershipEndReason,
   TeamRole,
 } from "../src/generated/prisma/enums";
 import { prisma } from "../src/utils/prisma";
@@ -90,18 +90,19 @@ test("team membership API respects team roles", async () => {
   }
 
   try {
-    const owner = await createUser("owner", suffix);
+    const teamAdmin = await createUser("admin", suffix, GlobalRole.ADMIN);
     const manager = await createUser("manager", suffix);
     const member = await createUser("member", suffix);
     const newMember = await createUser("new_member", suffix);
     const outsider = await createUser("outsider", suffix);
     const guest = await createUser("guest", suffix, GlobalRole.GUEST);
-    users.push(owner, manager, member, newMember, outsider, guest);
+    users.push(teamAdmin, manager, member, newMember, outsider, guest);
 
     const team = await prisma.team.create({
       data: {
         name: `Membership test ${suffix}`,
-        createdById: owner.id,
+        createdById: teamAdmin.id,
+        adminId: teamAdmin.id,
       },
       select: { id: true },
     });
@@ -109,7 +110,6 @@ test("team membership API respects team roles", async () => {
 
     await prisma.teamMember.createMany({
       data: [
-        { teamId, userId: owner.id, role: TeamRole.OWNER },
         { teamId, userId: manager.id, role: TeamRole.MANAGER },
         { teamId, userId: member.id, role: TeamRole.MEMBER },
         { teamId, userId: guest.id, role: TeamRole.MEMBER },
@@ -136,70 +136,26 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(deletedUserResponse.status, 401);
 
-    await prisma.user.update({
-      where: { id: owner.id },
-      data: { avatarUrl: "/uploads/avatars/directory-owner.png" },
-    });
-    await prisma.task.createMany({
-      data: [
-        {
-          title: `Open directory task ${suffix}`,
-          status: TaskStatus.TODO,
-          teamId,
-          createdById: owner.id,
-        },
-        {
-          title: `Finished directory task ${suffix}`,
-          status: TaskStatus.DONE,
-          teamId,
-          createdById: owner.id,
-        },
-      ],
-    });
-
     const unauthenticatedDirectory = await request(
       "GET",
       "/api/teams/directory",
     );
     assert.equal(unauthenticatedDirectory.status, 401);
 
-    const outsiderDirectory = await request(
-      "GET",
-      "/api/teams/directory",
-      outsider.id,
-    );
-    assert.equal(outsiderDirectory.status, 200);
-    const outsiderTeam = outsiderDirectory.body.teams.find(
-      (directoryTeam: { id: string }) => directoryTeam.id === teamId,
-    );
-    assert.ok(outsiderTeam);
-    assert.equal(outsiderTeam.role, null);
-    assert.equal(outsiderTeam.joinedAt, null);
-    assert.equal(outsiderTeam.memberCount, 4);
-    assert.equal(outsiderTeam.openTaskCount, 1);
-    assert.equal(outsiderTeam.memberPreview.length, 4);
-    assert.ok(
-      outsiderTeam.memberPreview.some(
-        (preview: { userId: string; avatarUrl: string | null }) =>
-          preview.userId === owner.id &&
-          preview.avatarUrl === "/uploads/avatars/directory-owner.png",
-      ),
-    );
-
-    const memberDirectory = await request(
+    const obsoleteDirectory = await request(
       "GET",
       "/api/teams/directory",
       member.id,
     );
-    const memberTeam = memberDirectory.body.teams.find(
-      (directoryTeam: { id: string }) => directoryTeam.id === teamId,
+    assert.equal(obsoleteDirectory.status, 404);
+    assert.equal(
+      obsoleteDirectory.body.message,
+      "Team directory is no longer available",
     );
-    assert.equal(memberTeam.role, TeamRole.MEMBER);
-    assert.ok(memberTeam.joinedAt);
 
     const list = await request("GET", membersPath, member.id);
     assert.equal(list.status, 200);
-    assert.equal(list.body.members.length, 4);
+    assert.equal(list.body.members.length, 3);
 
     const guestList = await request("GET", membersPath, guest.id);
     assert.equal(guestList.status, 200);
@@ -215,11 +171,11 @@ test("team membership API respects team roles", async () => {
     const invalidTeamId = await request(
       "GET",
       "/api/teams/not-a-uuid/members",
-      owner.id,
+      teamAdmin.id,
     );
     assert.equal(invalidTeamId.status, 400);
 
-    const removedDirectAdd = await request("POST", membersPath, owner.id, {
+    const removedDirectAdd = await request("POST", membersPath, teamAdmin.id, {
       username: newMember.username,
     });
     assert.equal(removedDirectAdd.status, 404);
@@ -261,7 +217,7 @@ test("team membership API respects team roles", async () => {
     assert.equal(acceptedInvitation.body.status, "ACCEPTED");
 
     const memberPath = `${membersPath}/${newMember.id}`;
-    const promoted = await request("PATCH", memberPath, owner.id, {
+    const promoted = await request("PATCH", memberPath, teamAdmin.id, {
       role: TeamRole.MANAGER,
     });
     assert.equal(promoted.status, 200);
@@ -272,110 +228,278 @@ test("team membership API respects team roles", async () => {
     });
     assert.equal(managerUpdate.status, 403);
 
-    const ownerRole = await request("PATCH", memberPath, owner.id, {
-      role: TeamRole.OWNER,
+    const rejectedLegacyRole = await request("PATCH", memberPath, teamAdmin.id, {
+      role: "OWNER",
     });
-    assert.equal(ownerRole.status, 400);
+    assert.equal(rejectedLegacyRole.status, 400);
 
     const managerRemoval = await request("DELETE", memberPath, manager.id);
     assert.equal(managerRemoval.status, 403);
 
-    const ownerRemoval = await request(
+    const teamAdminRemoval = await request(
       "DELETE",
-      `${membersPath}/${owner.id}`,
+      `${membersPath}/${teamAdmin.id}`,
       manager.id,
     );
-    assert.equal(ownerRemoval.status, 400);
+    assert.equal(teamAdminRemoval.status, 403);
 
-    const demoted = await request("PATCH", memberPath, owner.id, {
+    const demoted = await request("PATCH", memberPath, teamAdmin.id, {
       role: TeamRole.MEMBER,
     });
     assert.equal(demoted.status, 200);
 
+    const membershipBeforeRemoval = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: newMember.id,
+        },
+      },
+      select: {
+        role: true,
+        joinedAt: true,
+      },
+    });
+    assert.ok(membershipBeforeRemoval);
+
+    const removalStartedAt = new Date();
     const removed = await request("DELETE", memberPath, manager.id);
+    const removalEndedAt = new Date();
     assert.equal(removed.status, 204);
 
-    const ownerLeave = await request(
-      "DELETE",
-      `${membersPath}/me`,
-      owner.id,
-    );
-    assert.equal(ownerLeave.status, 400);
-
-    const ownershipPath = `/api/teams/${teamId}/owner`;
-
-    const memberTransfer = await request(
-      "PATCH",
-      ownershipPath,
-      member.id,
-      { userId: manager.id },
-    );
-    assert.equal(memberTransfer.status, 403);
-
-    const missingMemberTransfer = await request(
-      "PATCH",
-      ownershipPath,
-      owner.id,
-      { userId: outsider.id },
-    );
-    assert.equal(missingMemberTransfer.status, 404);
-
-    const guestTransfer = await request(
-      "PATCH",
-      ownershipPath,
-      owner.id,
-      { userId: guest.id },
-    );
-    assert.equal(guestTransfer.status, 409);
-
-    const sameOwnerTransfer = await request(
-      "PATCH",
-      ownershipPath,
-      owner.id,
-      { userId: owner.id },
-    );
-    assert.equal(sameOwnerTransfer.status, 409);
-
-    const invalidTransfer = await request(
-      "PATCH",
-      ownershipPath,
-      owner.id,
-      {},
-    );
-    assert.equal(invalidTransfer.status, 400);
-
-    const transferred = await request(
-      "PATCH",
-      ownershipPath,
-      owner.id,
-      { userId: manager.id },
-    );
-    assert.equal(transferred.status, 200);
-    assert.equal(transferred.body.previousOwner.role, TeamRole.MANAGER);
-    assert.equal(transferred.body.owner.role, TeamRole.OWNER);
-
-    const transferredMemberships = await prisma.teamMember.findMany({
+    const removalHistory = await prisma.teamMembershipHistory.findFirst({
       where: {
         teamId,
-        userId: { in: [owner.id, manager.id] },
+        userId: newMember.id,
       },
-      select: { userId: true, role: true },
+      include: {
+        endedBy: {
+          select: {
+            id: true,
+            username: true,
+          },
+        },
+      },
     });
-    const transferredRoles = new Map(
-      transferredMemberships.map((membership) => [
-        membership.userId,
-        membership.role,
+    assert.ok(removalHistory);
+    assert.equal(
+      removalHistory.endedReason,
+      TeamMembershipEndReason.REMOVED,
+    );
+    assert.equal(removalHistory.endedById, manager.id);
+    assert.deepEqual(removalHistory.endedBy, {
+      id: manager.id,
+      username: manager.username,
+    });
+    assert.equal(removalHistory.previousRole, membershipBeforeRemoval.role);
+    assert.deepEqual(removalHistory.joinedAt, membershipBeforeRemoval.joinedAt);
+    assert.ok(removalHistory.endedAt >= removalStartedAt);
+    assert.ok(removalHistory.endedAt <= removalEndedAt);
+
+    const removedInvitation = await prisma.teamInvitation.findUnique({
+      where: {
+        teamId_inviteeId: {
+          teamId,
+          inviteeId: newMember.id,
+        },
+      },
+    });
+    assert.equal(removedInvitation, null);
+
+    const reinvited = await request(
+      "POST",
+      `/api/teams/${teamId}/invitations`,
+      manager.id,
+      { inviteeId: newMember.id },
+    );
+    assert.equal(reinvited.status, 201);
+    assert.equal(reinvited.body.status, "PENDING");
+
+    const acceptedReinvitation = await request(
+      "PATCH",
+      `/api/team-invitations/${reinvited.body.id}/accept`,
+      newMember.id,
+    );
+    assert.equal(acceptedReinvitation.status, 200);
+    assert.equal(acceptedReinvitation.body.status, "ACCEPTED");
+
+    const rejoinedMembership = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: newMember.id,
+        },
+      },
+    });
+    assert.ok(rejoinedMembership);
+
+    const rejoinedMemberLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      newMember.id,
+    );
+    assert.equal(rejoinedMemberLeave.status, 204);
+
+    const invitationAfterLeave = await prisma.teamInvitation.findUnique({
+      where: {
+        teamId_inviteeId: {
+          teamId,
+          inviteeId: newMember.id,
+        },
+      },
+    });
+    assert.equal(invitationAfterLeave, null);
+
+    const reinvitedAfterLeave = await request(
+      "POST",
+      `/api/teams/${teamId}/invitations`,
+      manager.id,
+      { inviteeId: newMember.id },
+    );
+    assert.equal(reinvitedAfterLeave.status, 201);
+    assert.equal(reinvitedAfterLeave.body.status, "PENDING");
+
+    const acceptedAfterLeave = await request(
+      "PATCH",
+      `/api/team-invitations/${reinvitedAfterLeave.body.id}/accept`,
+      newMember.id,
+    );
+    assert.equal(acceptedAfterLeave.status, 200);
+    assert.equal(acceptedAfterLeave.body.status, "ACCEPTED");
+
+    const membershipAfterRejoining = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: newMember.id,
+        },
+      },
+      select: {
+        role: true,
+        joinedAt: true,
+      },
+    });
+    assert.ok(membershipAfterRejoining);
+    assert.equal(membershipAfterRejoining.role, TeamRole.MEMBER);
+    assert.equal(
+      await prisma.teamMember.count({
+        where: { teamId, userId: newMember.id },
+      }),
+      1,
+    );
+
+    const endedMembershipPeriods =
+      await prisma.teamMembershipHistory.findMany({
+        where: {
+          teamId,
+          userId: newMember.id,
+        },
+        orderBy: { endedAt: "asc" },
+      });
+    assert.deepEqual(
+      endedMembershipPeriods.map((period) => period.endedReason),
+      [
+        TeamMembershipEndReason.REMOVED,
+        TeamMembershipEndReason.LEFT,
+      ],
+    );
+    assert.deepEqual(
+      endedMembershipPeriods.map((period) => period.previousRole),
+      [TeamRole.MEMBER, TeamRole.MEMBER],
+    );
+    assert.deepEqual(
+      endedMembershipPeriods[1]?.joinedAt,
+      rejoinedMembership.joinedAt,
+    );
+
+    const teamsAfterRejoining = await request(
+      "GET",
+      "/api/teams",
+      newMember.id,
+    );
+    assert.equal(teamsAfterRejoining.status, 200);
+    assert.equal(
+      teamsAfterRejoining.body.teams.filter(
+        (currentTeam: { id: string }) => currentTeam.id === teamId,
+      ).length,
+      1,
+    );
+
+    const historyAfterRejoining = await request(
+      "GET",
+      "/api/teams/history",
+      newMember.id,
+    );
+    assert.equal(historyAfterRejoining.status, 200);
+    assert.deepEqual(
+      historyAfterRejoining.body.history
+        .filter(
+          (period: { team: { id: string } }) => period.team.id === teamId,
+        )
+        .map((period: { endedReason: TeamMembershipEndReason }) =>
+          period.endedReason
+        )
+        .sort(),
+      [
+        TeamMembershipEndReason.LEFT,
+        TeamMembershipEndReason.REMOVED,
+      ].sort(),
+    );
+
+    const acceptLatestInvitationTwice = await request(
+      "PATCH",
+      `/api/team-invitations/${reinvitedAfterLeave.body.id}/accept`,
+      newMember.id,
+    );
+    assert.equal(acceptLatestInvitationTwice.status, 409);
+    assert.equal(
+      await prisma.teamMember.count({
+        where: { teamId, userId: newMember.id },
+      }),
+      1,
+    );
+
+    const adminLeave = await request(
+      "DELETE",
+      `${membersPath}/me`,
+      teamAdmin.id,
+    );
+    assert.equal(adminLeave.status, 403);
+
+    const removedLegacyAdminRoute = await request(
+      "PATCH",
+      `/api/teams/${teamId}/owner`,
+      teamAdmin.id,
+      { userId: manager.id },
+    );
+    assert.equal(removedLegacyAdminRoute.status, 404);
+
+    const membershipsBeforeLeaving = await prisma.teamMember.findMany({
+      where: {
+        teamId,
+        userId: { in: [manager.id, member.id, guest.id] },
+      },
+      select: {
+        userId: true,
+        role: true,
+        joinedAt: true,
+      },
+    });
+    const membershipBeforeLeavingByUserId = new Map(
+      membershipsBeforeLeaving.map((currentMembership) => [
+        currentMembership.userId,
+        currentMembership,
       ]),
     );
-    assert.equal(transferredRoles.get(owner.id), TeamRole.MANAGER);
-    assert.equal(transferredRoles.get(manager.id), TeamRole.OWNER);
 
-    const newOwnerLeave = await request(
+    const leaveStartedAt = new Date();
+
+    const managerLeave = await request(
       "DELETE",
       `${membersPath}/me`,
       manager.id,
     );
-    assert.equal(newOwnerLeave.status, 400);
+    assert.equal(managerLeave.status, 204);
 
     const memberLeave = await request(
       "DELETE",
@@ -391,6 +515,8 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(guestLeave.status, 204);
 
+    const leaveEndedAt = new Date();
+
     const membership = await prisma.teamMember.findUnique({
       where: {
         teamId_userId: {
@@ -400,8 +526,36 @@ test("team membership API respects team roles", async () => {
       },
     });
     assert.equal(membership, null);
+
+    const leftHistories = await prisma.teamMembershipHistory.findMany({
+      where: {
+        teamId,
+        userId: { in: [manager.id, member.id, guest.id] },
+        endedReason: TeamMembershipEndReason.LEFT,
+      },
+      include: {
+        endedBy: {
+          select: { id: true },
+        },
+      },
+    });
+    assert.equal(leftHistories.length, 3);
+
+    for (const leftHistory of leftHistories) {
+      const previousMembership = membershipBeforeLeavingByUserId.get(
+        leftHistory.userId,
+      );
+      assert.ok(previousMembership);
+      assert.equal(leftHistory.endedById, null);
+      assert.equal(leftHistory.endedBy, null);
+      assert.equal(leftHistory.previousRole, previousMembership.role);
+      assert.deepEqual(leftHistory.joinedAt, previousMembership.joinedAt);
+      assert.ok(leftHistory.endedAt >= leaveStartedAt);
+      assert.ok(leftHistory.endedAt <= leaveEndedAt);
+    }
   } finally {
     if (teamId) {
+      await prisma.teamMembershipHistory.deleteMany({ where: { teamId } });
       await prisma.team.deleteMany({ where: { id: teamId } });
     }
 

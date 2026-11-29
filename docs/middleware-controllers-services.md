@@ -97,8 +97,8 @@ Services accept trusted, validated values and enforce business rules. Examples:
 
 - [`requireConversationAccess()`](../backend/src/services/conversation-access.service.ts) distinguishes direct membership from team membership.
 - [`createDirectConversationService()`](../backend/src/services/conversation.service.ts) rejects self-chat, checks the recipient, builds a stable participant key, and handles concurrent duplicate creation.
-- [`createTaskService()`](../backend/src/services/task.service.ts) requires OWNER/MANAGER and verifies that an assignee belongs to the team.
-- team services enforce ownership, manager permissions, protected owner roles, and transactional ownership transfer.
+- [`createTaskService()`](../backend/src/services/task.service.ts) requires the controlling team admin or a MANAGER and verifies that an assignee belongs to the team.
+- team services enforce controlling-admin permissions, manager permissions, protected team-admin access, and member-removal rules.
 
 Services can still throw domain-specific errors. Controllers translate those to HTTP semantics.
 

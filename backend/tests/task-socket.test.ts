@@ -11,7 +11,7 @@ import {
   type Socket,
 } from "socket.io-client";
 import app from "../src/app";
-import { TeamRole } from "../src/generated/prisma/enums";
+import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
 import { registerTeamSocket } from "../src/sockets/team.socket";
 import { prisma } from "../src/utils/prisma";
 
@@ -161,26 +161,27 @@ test("task events reach authorized team members only", async () => {
 
   try {
     const users = await Promise.all(
-      ["task_owner", "task_member", "task_outsider"].map((label) =>
+      ["task_admin", "task_member", "task_outsider"].map((label) =>
         prisma.user.create({
           data: {
             username: `${label}_${suffix}`,
             email: `${label}_${suffix}@test.local`,
+            ...(label === "task_admin" ? { globalRole: GlobalRole.ADMIN } : {}),
           },
           select: { id: true },
         }),
       ),
     );
-    const [owner, member, outsider] = users;
+    const [admin, member, outsider] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
       data: {
         name: `Task socket test ${suffix}`,
-        createdById: owner.id,
+        createdById: admin.id,
+        adminId: admin.id,
         members: {
           create: [
-            { userId: owner.id, role: TeamRole.OWNER },
             { userId: member.id, role: TeamRole.MEMBER },
           ],
         },
@@ -189,12 +190,12 @@ test("task events reach authorized team members only", async () => {
     });
     teamId = team.id;
 
-    const ownerSocket = await connectSocket(baseUrl, owner.id);
+    const adminSocket = await connectSocket(baseUrl, admin.id);
     const memberSocket = await connectSocket(baseUrl, member.id);
     const outsiderSocket = await connectSocket(baseUrl, outsider.id);
-    sockets.push(ownerSocket, memberSocket, outsiderSocket);
+    sockets.push(adminSocket, memberSocket, outsiderSocket);
 
-    assert.deepEqual(await joinTeam(ownerSocket, team.id), { ok: true });
+    assert.deepEqual(await joinTeam(adminSocket, team.id), { ok: true });
     assert.deepEqual(await joinTeam(memberSocket, team.id), { ok: true });
 
     const outsiderJoin = await joinTeam(outsiderSocket, team.id);
@@ -214,12 +215,12 @@ test("task events reach authorized team members only", async () => {
       });
     }
 
-    const ownerCreated = waitForTaskEvent(ownerSocket, "task:created");
+    const adminCreated = waitForTaskEvent(adminSocket, "task:created");
     const memberCreated = waitForTaskEvent(memberSocket, "task:created");
     const createResponse = await fetch(`${baseUrl}/api/tasks`, {
       method: "POST",
       headers: {
-        cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+        cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({
@@ -230,22 +231,22 @@ test("task events reach authorized team members only", async () => {
 
     assert.equal(createResponse.status, 201);
     const createdBody = (await createResponse.json()) as { task: TaskEvent };
-    const [ownerCreatedEvent, memberCreatedEvent] = await Promise.all([
-      ownerCreated,
+    const [adminCreatedEvent, memberCreatedEvent] = await Promise.all([
+      adminCreated,
       memberCreated,
     ]);
-    assert.equal(ownerCreatedEvent.id, createdBody.task.id);
+    assert.equal(adminCreatedEvent.id, createdBody.task.id);
     assert.equal(memberCreatedEvent.id, createdBody.task.id);
     assert.equal(memberCreatedEvent.teamId, team.id);
 
-    const ownerUpdated = waitForTaskEvent(ownerSocket, "task:updated");
+    const adminUpdated = waitForTaskEvent(adminSocket, "task:updated");
     const memberUpdated = waitForTaskEvent(memberSocket, "task:updated");
     const updateResponse = await fetch(
       `${baseUrl}/api/tasks/${createdBody.task.id}`,
       {
         method: "PUT",
         headers: {
-          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({ status: "IN_PROGRESS" }),
@@ -253,31 +254,31 @@ test("task events reach authorized team members only", async () => {
     );
 
     assert.equal(updateResponse.status, 200);
-    const [ownerUpdatedEvent, memberUpdatedEvent] = await Promise.all([
-      ownerUpdated,
+    const [adminUpdatedEvent, memberUpdatedEvent] = await Promise.all([
+      adminUpdated,
       memberUpdated,
     ]);
-    assert.equal(ownerUpdatedEvent.status, "IN_PROGRESS");
+    assert.equal(adminUpdatedEvent.status, "IN_PROGRESS");
     assert.equal(memberUpdatedEvent.status, "IN_PROGRESS");
 
-    const ownerDeleted = waitForTaskEvent(ownerSocket, "task:deleted");
+    const adminDeleted = waitForTaskEvent(adminSocket, "task:deleted");
     const memberDeleted = waitForTaskEvent(memberSocket, "task:deleted");
     const deleteResponse = await fetch(
       `${baseUrl}/api/tasks/${createdBody.task.id}`,
       {
         method: "DELETE",
         headers: {
-          cookie: `token=${jwt.sign({ userId: owner.id }, jwtSecret)}`,
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
         },
       },
     );
 
     assert.equal(deleteResponse.status, 200);
-    const [ownerDeletedEvent, memberDeletedEvent] = await Promise.all([
-      ownerDeleted,
+    const [adminDeletedEvent, memberDeletedEvent] = await Promise.all([
+      adminDeleted,
       memberDeleted,
     ]);
-    assert.equal(ownerDeletedEvent.id, createdBody.task.id);
+    assert.equal(adminDeletedEvent.id, createdBody.task.id);
     assert.equal(memberDeletedEvent.id, createdBody.task.id);
 
     const deletedTask = await prisma.task.findUnique({

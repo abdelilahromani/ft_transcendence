@@ -1,10 +1,11 @@
-import type { Socket } from "socket.io";
+import type { Server, Socket } from "socket.io";
 import { z } from "zod";
 import {
   getTeamService,
   TeamAccessDeniedError,
   TeamNotFoundError,
 } from "../services/team.service";
+import { userRoom } from "./presence.socket";
 
 const teamRoomValidator = z.strictObject({
   teamId: z.uuid(),
@@ -20,6 +21,39 @@ type TeamRoomAcknowledgement = (
 
 export function teamRoom(teamId: string) {
   return `team:${teamId}`;
+}
+
+function teamEventRooms(teamId: string, userIds: string[]) {
+  return [
+    teamRoom(teamId),
+    ...userIds.map((userId) => userRoom(userId)),
+  ];
+}
+
+export function emitTeamUpdated(io: Server, teamId: string) {
+  io.to(teamRoom(teamId)).emit("team:updated", { teamId });
+}
+
+export function emitTeamMembershipChanged(
+  io: Server,
+  teamId: string,
+  affectedUserIds: string[] = [],
+) {
+  io.to(teamEventRooms(teamId, affectedUserIds)).emit(
+    "team:membership-changed",
+    { teamId },
+  );
+}
+
+export function emitTeamInvitationChanged(
+  io: Server,
+  teamId: string,
+  inviteeId: string,
+) {
+  io.to(teamEventRooms(teamId, [inviteeId])).emit(
+    "team:invitation-changed",
+    { teamId },
+  );
 }
 
 export function registerTeamSocket(socket: Socket) {

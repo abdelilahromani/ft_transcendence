@@ -4,6 +4,7 @@ const API_KEYS = {
   ayoub: "tr_test_ayoub_123456789",
   sara: "tr_test_sara_123456789",
   adam: "tr_test_adam_123456789",
+  nour: "tr_test_nour_123456789",
 };
 
 const TEAMROOM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -408,11 +409,11 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER can create task",
+    name: "ADMIN can create task",
     run: async (ctx) => {
       const res = await api("/api/public/tasks", {
         method: "POST",
-        headers: authHeaders(),
+        headers: authHeaders(API_KEYS.nour),
         body: JSON.stringify({
           title: "Moulinette permission test task",
           description: "Temporary task created by test-api.ts",
@@ -720,13 +721,13 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER cannot assign task to non-member",
+    name: "ADMIN cannot assign task to non-member",
     run: async (ctx) => {
       expect(ctx.teamRoomTaskId !== null, "No task was created");
 
       const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
         method: "PUT",
-        headers: authHeaders(),
+        headers: authHeaders(API_KEYS.nour),
         body: JSON.stringify({
           assigneeId: FAKE_USER_ID,
         }),
@@ -736,13 +737,13 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER can update task",
+    name: "ADMIN can update task",
     run: async (ctx) => {
       expect(ctx.teamRoomTaskId !== null, "No task was created");
 
       const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
         method: "PUT",
-        headers: authHeaders(),
+        headers: authHeaders(API_KEYS.nour),
         body: JSON.stringify({
           title: "Updated moulinette task",
           status: "IN_PROGRESS",
@@ -779,11 +780,11 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER can create task in isolated team",
+    name: "ADMIN can create task in isolated team",
     run: async (ctx) => {
       const res = await api("/api/public/tasks", {
         method: "POST",
-        headers: authHeaders(API_KEYS.adam),
+        headers: authHeaders(API_KEYS.nour),
         body: JSON.stringify({
           title: "Private Side Project task",
           teamId: SIDE_PROJECT_ID,
@@ -904,13 +905,13 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER can delete task",
+    name: "ADMIN can delete task",
     run: async (ctx) => {
       expect(ctx.teamRoomTaskId !== null, "No task was created");
 
       const res = await api(`/api/public/tasks/${ctx.teamRoomTaskId}`, {
         method: "DELETE",
-        headers: authHeaders(),
+        headers: authHeaders(API_KEYS.nour),
       });
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);
@@ -931,7 +932,7 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: "OWNER can clean up isolated team task",
+    name: "ADMIN can clean up isolated team task",
     run: async (ctx) => {
       expect(
         ctx.sideProjectTaskId !== null,
@@ -940,7 +941,7 @@ const tests: TestCase[] = [
 
       const res = await api(`/api/public/tasks/${ctx.sideProjectTaskId}`, {
         method: "DELETE",
-        headers: authHeaders(API_KEYS.adam),
+        headers: authHeaders(API_KEYS.nour),
       });
 
       expect(res.status === 200, `Expected 200, got ${res.status}`);

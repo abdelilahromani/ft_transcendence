@@ -4,6 +4,7 @@ import type {
   TasksQueryInput,
   UpdateTaskInput,
 } from "../validators/task.validator";
+import { getTeamAccessContext } from "./team-permission.service";
 
 async function isTeamMember(userId: string, teamId: string) {
   const membership = await prisma.teamMember.findUnique({
@@ -19,16 +20,8 @@ async function isTeamMember(userId: string, teamId: string) {
 }
 
 async function canManageTasks(userId: string, teamId: string) {
-  const membership = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId,
-      },
-    },
-  });
-
-  return membership?.role === "OWNER" || membership?.role === "MANAGER";
+  const access = await getTeamAccessContext(teamId, userId);
+  return access?.isTeamAdmin || access?.role === "MANAGER";
 }
 
 async function getAccessibleTask(id: string, userId: string) {
@@ -36,11 +29,16 @@ async function getAccessibleTask(id: string, userId: string) {
     where: {
       id,
       team: {
-        members: {
-          some: {
-            userId,
+        OR: [
+          { adminId: userId },
+          {
+            members: {
+              some: {
+                userId,
+              },
+            },
           },
-        },
+        ],
       },
     },
     include: {
@@ -107,11 +105,16 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
 
   const where = {
     team: {
-      members: {
-        some: {
-          userId,
+      OR: [
+        { adminId: userId },
+        {
+          members: {
+            some: {
+              userId,
+            },
+          },
         },
-      },
+      ],
     },
     status: query.status,
     teamId: query.teamId,
@@ -138,7 +141,7 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       : undefined,
   };
 
-  const [tasks, total, memberships] = await Promise.all([
+  const [tasks, total, teamAccess] = await Promise.all([
     prisma.task.findMany({
       where,
       orderBy: query.sort
@@ -163,25 +166,49 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
       },
     }),
     prisma.task.count({ where }),
-    prisma.teamMember.findMany({
-      where: { userId },
+    prisma.user.findUnique({
+      where: { id: userId },
       select: {
-        role: true,
-        team: {
+        administeredTeams: {
           select: {
             id: true,
             name: true,
+          },
+        },
+        memberships: {
+          select: {
+            role: true,
+            team: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
           },
         },
       },
     }),
   ]);
 
-  const teams = memberships.map((member) => ({
-    id: member.team.id,
-    name: member.team.name,
-    role: member.role,
-  }));
+  const administeredTeamIds = new Set(
+    (teamAccess?.administeredTeams ?? []).map((team) => team.id),
+  );
+  const teams = [
+    ...(teamAccess?.administeredTeams ?? []).map((team) => ({
+      id: team.id,
+      name: team.name,
+      role: null,
+      isTeamAdmin: true,
+    })),
+    ...(teamAccess?.memberships ?? [])
+      .filter((membership) => !administeredTeamIds.has(membership.team.id))
+      .map((membership) => ({
+        id: membership.team.id,
+        name: membership.team.name,
+        role: membership.role,
+        isTeamAdmin: false,
+      })),
+  ];
 
   const assignees = await prisma.user.findMany({
     where: {

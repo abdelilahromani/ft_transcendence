@@ -147,7 +147,7 @@ export default function Dashboard() {
     todoQuery.data.pagination.total + progressQuery.data.pagination.total;
   const featuredTask = progressTasks[0] ?? todoTasks[0];
   const canCreate = todoQuery.data.filters.teams.some(
-    (team) => team.role === "OWNER" || team.role === "MANAGER",
+    (team) => team.isTeamAdmin || team.role === "MANAGER",
   );
   const recentConversations = (conversationsQuery.data ?? [])
     .filter((conversation) => conversation.lastMessage)

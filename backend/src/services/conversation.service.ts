@@ -9,6 +9,7 @@ import {
   TeamAccessDeniedError,
   TeamNotFoundError,
 } from "./team.service";
+import { getTeamAccessContext } from "./team-permission.service";
 
 export class DirectConversationSelfError extends Error {
   constructor() {
@@ -37,9 +38,10 @@ export async function listConversationsService(userId: string) {
         {
           type: ConversationType.TEAM,
           team: {
-            members: {
-              some: { userId },
-            },
+            OR: [
+              { adminId: userId },
+              { members: { some: { userId } } },
+            ],
           },
         },
       ],
@@ -208,15 +210,6 @@ export async function createTeamConversationService(
     select: {
       id: true,
       name: true,
-      members: {
-        where: {
-          userId: currentUserId,
-        },
-        select: {
-          userId: true,
-        },
-        take: 1,
-      },
       conversation: true,
     },
   });
@@ -225,7 +218,9 @@ export async function createTeamConversationService(
     throw new TeamNotFoundError();
   }
 
-  if (team.members.length === 0) {
+  const access = await getTeamAccessContext(team.id, currentUserId);
+
+  if (!access?.canAccess) {
     throw new TeamAccessDeniedError();
   }
 

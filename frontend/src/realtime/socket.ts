@@ -11,6 +11,10 @@ type TaskEvent = {
   teamId: string;
 };
 
+type TeamCacheEvent = {
+  teamId: string;
+};
+
 type ServerToClientEvents = {
   "message:created": (message: Message) => void;
   "conversation:created": (conversation: Conversation) => void;
@@ -27,6 +31,9 @@ type ServerToClientEvents = {
   "task:updated": (task: TaskEvent) => void;
   "task:deleted": (task: TaskEvent) => void;
   "team:deleted": (data: { teamId: string }) => void;
+  "team:updated": (data: TeamCacheEvent) => void;
+  "team:membership-changed": (data: TeamCacheEvent) => void;
+  "team:invitation-changed": (data: TeamCacheEvent) => void;
 };
 
 type ClientToServerEvents = {

@@ -35,7 +35,11 @@ import {
 } from "../services/team.service";
 import { conversationRoom } from "../sockets/conversation.socket";
 import { userRoom } from "../sockets/presence.socket";
-import { teamRoom } from "../sockets/team.socket";
+import {
+  emitTeamInvitationChanged,
+  emitTeamMembershipChanged,
+  teamRoom,
+} from "../sockets/team.socket";
 
 function getAuthenticatedUserId(
   req: Request,
@@ -124,6 +128,16 @@ export async function sendTeamInvitation(
       userId,
       dataResult.data,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamInvitationChanged(
+        io,
+        invitation.teamId,
+        invitation.inviteeId,
+      );
+    }
+
     res.status(201).json(invitation);
   } catch (error) {
     handleTeamInvitationError(error, res, next);
@@ -215,6 +229,12 @@ export async function acceptTeamInvitation(
       }
 
       io.in(userRoom(userId)).socketsJoin(membershipRooms);
+      emitTeamInvitationChanged(
+        io,
+        invitation.teamId,
+        invitation.inviteeId,
+      );
+      emitTeamMembershipChanged(io, invitation.teamId, [userId]);
     }
 
     res.status(200).json(invitation);
@@ -248,6 +268,16 @@ export async function refuseTeamInvitation(
       invitationIdResult.data,
       userId,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamInvitationChanged(
+        io,
+        invitation.teamId,
+        invitation.inviteeId,
+      );
+    }
+
     res.status(200).json(invitation);
   } catch (error) {
     handleTeamInvitationError(error, res, next);
@@ -279,6 +309,16 @@ export async function resendTeamInvitation(
       invitationIdResult.data,
       userId,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamInvitationChanged(
+        io,
+        invitation.teamId,
+        invitation.inviteeId,
+      );
+    }
+
     res.status(200).json(invitation);
   } catch (error) {
     handleTeamInvitationError(error, res, next);
@@ -306,10 +346,20 @@ export async function cancelTeamInvitation(
   }
 
   try {
-    await cancelTeamInvitationService(
+    const invitation = await cancelTeamInvitationService(
       invitationIdResult.data,
       userId,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    if (io) {
+      emitTeamInvitationChanged(
+        io,
+        invitation.teamId,
+        invitation.inviteeId,
+      );
+    }
+
     res.status(204).send();
   } catch (error) {
     handleTeamInvitationError(error, res, next);
