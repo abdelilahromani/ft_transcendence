@@ -1,3 +1,5 @@
+import type { Message } from "./message";
+
 export type ConversationType = "DIRECT" | "TEAM";
 
 export type ConversationUser = {
@@ -28,6 +30,7 @@ export type Conversation = {
   directKey: string | null;
   members?: ConversationMember[];
   team?: ConversationTeam | null;
+  lastMessage?: Message | null;
 };
 
 export type ConversationListResponse = {

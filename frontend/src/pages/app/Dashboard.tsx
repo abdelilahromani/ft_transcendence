@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, MessageSquare, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import TaskStatus from "../../components/tasks/TaskStatus";
 import TaskModal from "../../components/tasks/TaskModal";
+import { useConversations } from "../../hooks/useConversations";
+import type { Conversation } from "../../types/conversation";
 import type { Task } from "../../types/task";
 import { getCurrentUser } from "../../utils/authApi";
 import { getTasks } from "../../utils/taskApi";
@@ -23,6 +25,32 @@ function formatDeadline(deadline: string | null) {
   }).format(new Date(deadline))}`;
 }
 
+function formatMessageTime(createdAt: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(createdAt));
+}
+
+function getConversationName(conversation: Conversation, currentUserId: string) {
+  if (conversation.type === "TEAM") {
+    return conversation.team?.name ?? conversation.name ?? "Team chat";
+  }
+
+  return (
+    conversation.members?.find((member) => member.userId !== currentUserId)
+      ?.user.username ?? "Direct message"
+  );
+}
+
+function getConversationPath(conversation: Conversation) {
+  return conversation.type === "TEAM" && conversation.teamId
+    ? `/app/teams/${conversation.teamId}/chat`
+    : `/app/messages/${conversation.id}`;
+}
+
 function TaskRow({ task }: { task: Task }) {
   return (
     <li className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
@@ -36,6 +64,18 @@ function TaskRow({ task }: { task: Task }) {
           {formatDeadline(task.deadline)}
         </span>
       </div>
+    </li>
+  );
+}
+
+function WorkCard({ task }: { task: Task }) {
+  return (
+    <li className="min-w-0 border-t border-slate-200 p-4 sm:odd:border-r">
+      <p className="truncate text-xs text-slate-500">{task.team.name}</p>
+      <p className="mt-2 font-semibold text-slate-950">{task.title}</p>
+      <p className="mt-3 text-xs text-slate-500">
+        {task.assignee?.username ?? "Unassigned"} · {formatDeadline(task.deadline)}
+      </p>
     </li>
   );
 }
@@ -75,6 +115,18 @@ export default function Dashboard() {
         order: "asc",
       }),
   });
+  const teamProgressQuery = useQuery({
+    queryKey: ["tasks", "dashboard", "team-progress"],
+    queryFn: () =>
+      getTasks({
+        status: "IN_PROGRESS",
+        page: 1,
+        limit: 4,
+        sort: "updatedAt",
+        order: "desc",
+      }),
+  });
+  const conversationsQuery = useConversations();
 
   if (userQuery.isError || todoQuery.isError || progressQuery.isError) {
     return (
@@ -90,12 +142,23 @@ export default function Dashboard() {
 
   const todoTasks = todoQuery.data.tasks;
   const progressTasks = progressQuery.data.tasks;
+  const assignedTasks = [...progressTasks, ...todoTasks].slice(0, 4);
   const openCount =
     todoQuery.data.pagination.total + progressQuery.data.pagination.total;
   const featuredTask = progressTasks[0] ?? todoTasks[0];
   const canCreate = todoQuery.data.filters.teams.some(
     (team) => team.role === "OWNER" || team.role === "MANAGER",
   );
+  const recentConversations = (conversationsQuery.data ?? [])
+    .filter((conversation) => conversation.lastMessage)
+    .slice(0, 7);
+  const featuredTeamChat =
+    recentConversations.find(
+      (conversation) =>
+        conversation.type === "TEAM" &&
+        conversation.teamId === featuredTask?.teamId,
+    ) ??
+    recentConversations.find((conversation) => conversation.type === "TEAM");
   const today = new Intl.DateTimeFormat("en", {
     weekday: "long",
     day: "numeric",
@@ -132,60 +195,177 @@ export default function Dashboard() {
         )}
       </header>
 
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
-        <p className="text-xs font-semibold uppercase tracking-widest text-orange-600">
-          Your next task
-        </p>
-        {featuredTask ? (
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-slate-950">
+      <section className="mt-6 grid overflow-hidden rounded-lg border border-slate-200 bg-white lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="min-w-0 p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-600">
+            Next up
+          </p>
+          {featuredTask ? (
+            <>
+              <h2 className="mt-3 text-xl font-bold text-slate-950">
                 {featuredTask.title}
               </h2>
-              <p className="mt-2 text-sm text-slate-600">
-                {featuredTask.team.name} · {formatDeadline(featuredTask.deadline)}
-              </p>
-              <div className="mt-3 w-fit">
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                <span>{featuredTask.team.name}</span>
                 <TaskStatus status={featuredTask.status} />
+                <span>{formatDeadline(featuredTask.deadline)}</span>
               </div>
-            </div>
-            <Link
-              to="/app/tasks"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-orange-700 hover:underline"
-            >
-              View tasks <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-slate-600">
-            No open tasks assigned to you right now.
+              <div className="mt-6 grid gap-4 border-t border-slate-200 pt-4 text-sm sm:grid-cols-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Assigned to</p>
+                  <p className="mt-1 font-semibold text-slate-950">
+                    {featuredTask.assignee?.username ?? "Unassigned"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
+                  <p className="mt-1 font-semibold text-slate-950">
+                    {featuredTask.status === "IN_PROGRESS" ? "In progress" : "To do"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Team</p>
+                  <p className="mt-1 font-semibold text-slate-950">{featuredTask.team.name}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="mt-4 text-sm text-slate-600">
+              No open tasks assigned to you right now.
+            </p>
+          )}
+        </div>
+        <div className="flex min-h-56 min-w-0 flex-col bg-[#07518b] p-5 text-white sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">
+            {featuredTeamChat
+              ? `From ${getConversationName(featuredTeamChat, userQuery.data.id)} chat`
+              : "Team chat"}
           </p>
-        )}
+          {featuredTeamChat?.lastMessage ? (
+            <>
+              <p className="mt-4 line-clamp-3 text-lg font-bold leading-snug">
+                “{featuredTeamChat.lastMessage.content}”
+              </p>
+              <p className="mt-2 text-sm text-blue-100">
+                — {featuredTeamChat.lastMessage.sender.username},{" "}
+                {formatMessageTime(featuredTeamChat.lastMessage.createdAt)}
+              </p>
+              <Link
+                to={getConversationPath(featuredTeamChat)}
+                className="mt-auto inline-flex w-fit items-center gap-2 pt-6 text-sm font-semibold text-orange-200 hover:text-white"
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+                Open team chat <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="mt-4 text-lg font-semibold">
+                Team conversations will appear here when messages arrive.
+              </p>
+              <Link to="/app/messages" className="mt-auto pt-6 text-sm font-semibold text-orange-200 hover:text-white">
+                Open messages →
+              </Link>
+            </>
+          )}
+        </div>
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="min-w-0 space-y-6">
+          {featuredTask && (
+            <section className="border-l-4 border-orange-500 py-1 pl-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Focus · {featuredTask.team.name}
+              </p>
+              <p className="mt-2 font-semibold text-slate-950">
+                {featuredTask.description?.trim() || featuredTask.title}
+              </p>
+            </section>
+          )}
+
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold text-slate-950">Assigned to you</h2>
+              <Link to="/app/tasks" className="text-sm font-semibold text-orange-700 hover:underline">
+                All my tasks
+              </Link>
+            </div>
+            {assignedTasks.length > 0 ? (
+              <ul>{assignedTasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
+            ) : (
+              <p className="p-4 text-sm text-slate-600">No open tasks assigned to you.</p>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold text-slate-950">Work moving forward</h2>
+            </div>
+            {teamProgressQuery.isPending ? (
+              <p className="p-4 text-sm text-slate-600">Loading team work...</p>
+            ) : teamProgressQuery.isError ? (
+              <p role="alert" className="p-4 text-sm text-red-700">
+                Could not load team work.
+              </p>
+            ) : teamProgressQuery.data.tasks.length > 0 ? (
+              <ul className="grid sm:grid-cols-2">
+                {teamProgressQuery.data.tasks.map((task) => (
+                  <WorkCard key={task.id} task={task} />
+                ))}
+              </ul>
+            ) : (
+              <p className="p-4 text-sm text-slate-600">No team tasks in progress.</p>
+            )}
+          </section>
+        </div>
+
+        <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="font-semibold text-slate-950">Assigned to you</h2>
-            <Link to="/app/tasks" className="text-sm font-semibold text-orange-700 hover:underline">
-              All my tasks
+            <h2 className="font-semibold text-slate-950">Recent messages</h2>
+            <Link to="/app/messages" className="text-sm font-semibold text-orange-700 hover:underline">
+              All messages
             </Link>
           </div>
-          {todoTasks.length > 0 ? (
-            <ul>{todoTasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
+          {conversationsQuery.isPending ? (
+            <p className="p-4 text-sm text-slate-600">Loading messages...</p>
+          ) : conversationsQuery.isError ? (
+            <p role="alert" className="p-4 text-sm text-red-700">
+              Could not load recent messages.
+            </p>
+          ) : recentConversations.length === 0 ? (
+            <p className="p-4 text-sm text-slate-600">No messages yet.</p>
           ) : (
-            <p className="p-4 text-sm text-slate-600">No tasks to start.</p>
-          )}
-        </section>
-
-        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-4 py-3">
-            <h2 className="font-semibold text-slate-950">Work moving forward</h2>
-          </div>
-          {progressTasks.length > 0 ? (
-            <ul>{progressTasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
-          ) : (
-            <p className="p-4 text-sm text-slate-600">No tasks in progress.</p>
+            <ul>
+              {recentConversations.map((conversation) => {
+                const message = conversation.lastMessage!;
+                return (
+                  <li key={conversation.id} className="border-t border-slate-200 first:border-t-0">
+                    <Link
+                      to={getConversationPath(conversation)}
+                      className="flex min-w-0 gap-3 px-4 py-3 hover:bg-orange-50"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
+                        {message.sender.username.slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-slate-950">
+                          {message.senderId === userQuery.data.id ? "You" : message.sender.username}
+                          {" in "}
+                          {getConversationName(conversation, userQuery.data.id)}
+                        </span>
+                        <span className="mt-1 block truncate text-sm text-slate-600">
+                          {message.content}
+                        </span>
+                        <time dateTime={message.createdAt} className="mt-1 block text-xs text-slate-500">
+                          {formatMessageTime(message.createdAt)}
+                        </time>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
       </div>
