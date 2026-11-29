@@ -1,8 +1,8 @@
 # Member D — Socket.IO and Real-Time Backend
 
-This guide explains the real-time backend currently implemented in TeamRoom. It follows the code as it exists now and separates completed behavior from work that still belongs to the frontend.
+This guide explains the real-time backend currently implemented in TeamRoom and how the React client consumes its events.
 
-For commands, containers, ports, and startup troubleshooting, see [`makefile.md`](makefile.md).
+For commands, containers, ports, and startup troubleshooting, see the [Makefile guide](../../docs/makefile.md).
 
 ## 1. What is implemented
 
@@ -17,6 +17,7 @@ The backend currently provides:
 - Presence refresh after accepting or removing a friend.
 - Real-time direct and team conversation creation.
 - Persistent messages followed by `message:created` broadcasts.
+- The latest saved message in each authorized conversation-list entry for dashboard previews.
 - Cursor-based message-history pagination.
 - Real-time `task:created`, `task:updated`, and `task:deleted` events.
 - Immediate room synchronization when team membership changes.
@@ -25,7 +26,9 @@ The backend currently provides:
 - Nginx proxy support for Socket.IO/WebSocket traffic.
 - Unit, integration, authorization, reconnection, and real-stack tests.
 
-The frontend Socket.IO client and UI state synchronization are not implemented in the current frontend source yet. The backend foundation is ready for that integration.
+The React client now connects once inside `RealtimeProvider`, updates message history, refreshes conversation and task queries, and tracks friend presence. The dashboard uses those same queries for live task and message previews.
+
+**Latest dashboard flow in a nutshell:** the browser reads assigned and team tasks through `GET /api/tasks` and reads authorized conversations through `GET /api/conversations`, whose entries include `lastMessage`. A successful REST write saves data first; Socket.IO then emits a message or task event. The React provider refreshes the affected query, so the dashboard changes without a page reload. After reconnect, REST refetch recovers missed events. The backend does not yet store a review queue, handoff timeline, or complete activity feed.
 
 ## 2. The main design: REST writes, Socket.IO announces
 
@@ -357,6 +360,14 @@ Response shape:
 
 REST retrieves durable history. Socket.IO delivers new messages after the page has loaded.
 
+### Conversation list and dashboard previews
+
+`GET /api/conversations` returns only DIRECT conversations with a `ConversationMember` row for the caller and TEAM conversations whose team still contains the caller. Each entry now includes `lastMessage`: the newest saved message, or `null` when the conversation is empty. It contains message content, IDs, timestamps, and the sender's ID, username, and avatar URL. The service selects one message per conversation with `createdAt` and `id` descending, while conversations are ordered by `updatedAt` descending. This is an additive response field; it needs no Prisma migration.
+
+The dashboard shows the latest message from up to seven accessible conversations and can feature a team-chat message beside a task. It is a **conversation preview**, not a complete cross-conversation activity feed. The task review count, handoff timeline, and task-change authors shown in the design reference are not stored by the current backend.
+
+When `message:created` arrives, `RealtimeProvider` adds the message to an open history cache and invalidates the conversation list. The active list query refetches, refreshing dashboard snippets and ordering without a page reload. `task:created`, `task:updated`, and `task:deleted` invalidate task queries, including the dashboard's assigned-task counts and team-progress cards. Reconnection invalidates both message and task data to recover missed events.
+
 ## 10. Real-time tasks
 
 Task business rules belong to the task module. Member D's real-time layer publishes successful results.
@@ -399,7 +410,7 @@ Unexpected network loss also triggers the standard Socket.IO `disconnect` handle
 
 ## 13. Nginx and WebSocket traffic
 
-The production entry point is `http://localhost:8080`. Nginx proxies `/socket.io/` to `backend:3000`.
+The Docker site is `https://localhost:8443`; `http://localhost:8080` redirects there. Nginx proxies `/socket.io/` to `backend:3000` with WebSocket upgrade headers.
 
 Important directives in [`nginx/nginx.conf`](../../nginx/nginx.conf):
 
@@ -445,17 +456,14 @@ Using one public origin simplifies cookies and browser integration.
 
 ## 15. Testing
 
-Run the normal backend suite through the root Makefile:
+Run the backend suite from `backend/` with the required local services and environment configured:
 
 ```bash
-make test
+cd backend
+npm test
 ```
 
-Run the full Docker/Nginx flow:
-
-```bash
-make test-e2e
-```
+The Nginx stack test is [`tests/nginx-stack.test.ts`](../tests/nginx-stack.test.ts). The root Makefile currently has no `test` or `test-e2e` target. That test needs a running stack and a reachable `NGINX_BASE_URL`; account for the local self-signed HTTPS certificate when configuring its Node test process.
 
 Important tests include:
 
@@ -472,7 +480,7 @@ Important tests include:
 - `logout-socket.test.ts`: all sockets disconnect on logout.
 - `nginx-stack.test.ts`: real REST, Socket.IO, presence, reconnection, task, and logout flow through Nginx.
 
-## 16. Current limits and next frontend work
+## 16. Current limits and client behavior
 
 Verified backend limits:
 
@@ -480,16 +488,9 @@ Verified backend limits:
 - Socket.IO events are not a durable event queue.
 - Missed task/message events must be recovered through REST.
 - There is no client-generated idempotency key for retrying message creation.
-- The current frontend source has the Socket.IO client package but no implemented connection/state layer.
+- Dashboard `lastMessage` is one message per conversation; a complete activity feed would need its own authorized query and task activity records.
 
-Recommended frontend sequence:
-
-1. Create one authenticated Socket.IO client after session restoration.
-2. Subscribe once to presence, conversation, message, task, and team events.
-3. Update React Query caches or application state from those events.
-4. Remove listeners and close the socket during logout/unmount.
-5. Reload durable REST state after reconnect.
-6. Test identical flows in Firefox and Edge through `http://localhost:8080`.
+The current frontend creates one Socket.IO client for the signed-in app, subscribes in `RealtimeProvider`, removes listeners on unmount, and refetches durable data after reconnect. Browser compatibility testing is deferred.
 
 ## 17. Evaluation explanation
 
