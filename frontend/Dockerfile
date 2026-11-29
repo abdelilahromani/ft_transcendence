@@ -5,10 +5,14 @@ WORKDIR /app
 
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci \
+    --no-update-notifier \
+    --no-fund \
     --fetch-retries=5 \
     --fetch-retry-mintimeout=20000 \
     --fetch-retry-maxtimeout=120000 \
     --fetch-timeout=300000
+
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 COPY frontend/ .
 RUN npm run build
