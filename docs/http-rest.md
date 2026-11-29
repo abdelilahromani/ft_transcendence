@@ -23,7 +23,7 @@ sequenceDiagram
     Nginx-->>Browser: 200 JSON
 ```
 
-In Docker, the browser normally calls `http://localhost:8080`. Nginx routes `/api/` to `backend:3000`. During Vite development, [`frontend/vite.config.ts`](../frontend/vite.config.ts) proxies `/api` to `localhost:3000`.
+In Docker, the browser calls `https://localhost:8443`; port 8080 redirects there. Nginx routes `/api/` to `backend:3000`. During Vite development, [`frontend/vite.config.ts`](../frontend/vite.config.ts) proxies `/api` to `localhost:3000`.
 
 ## Methods used by TeamRoom
 
@@ -108,7 +108,7 @@ All paths below are prefixed by `/api`.
 | `DELETE /friends/requests/:friendshipId` | Reject request |
 | `GET /friends` | List accepted friends |
 | `DELETE /friends/:userId` | Remove friendship |
-| `GET /conversations` | List accessible conversations |
+| `GET /conversations` | List accessible conversations with a `lastMessage` preview (`null` if empty) |
 | `POST /conversations/direct` | Create/reuse direct conversation |
 | `POST /conversations/team` | Create/reuse team conversation |
 | `GET /conversations/:conversationId/messages` | Cursor-paginated history |
@@ -126,7 +126,7 @@ Task operations are `GET/POST /tasks`, then `GET/PUT/DELETE /tasks/:id`. Query f
 
 Admin user routes require JWT, user loading, and ADMIN/MODERATOR role; mutations are further restricted as declared in [`admin.routes.ts`](../backend/src/routes/admin.routes.ts).
 
-API-key management paths exist at `/api-key`, but their controller currently hard-codes `userId = "user123"` and does not mount authentication. They are **partial placeholder behavior**, not safe completed endpoints. Public task API-key verification at `/public/tasks` is implemented.
+API-key management at `/api-key` requires the JWT session and uses `req.auth.userId` to get, create, regenerate, or revoke the current user's key. Public task API-key verification at `/public/tasks` uses a Bearer key and rate limiting.
 
 ## Headers and proxy headers
 

@@ -26,7 +26,7 @@ export class ConversationRecipientNotFoundError extends Error {
 }
 
 export async function listConversationsService(userId: string) {
-  return prisma.conversation.findMany({
+  const conversations = await prisma.conversation.findMany({
     where: {
       OR: [
         {
@@ -68,8 +68,32 @@ export async function listConversationsService(userId: string) {
           name: true,
         },
       },
+      messages: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 1,
+        select: {
+          id: true,
+          content: true,
+          conversationId: true,
+          senderId: true,
+          createdAt: true,
+          updatedAt: true,
+          sender: {
+            select: {
+              id: true,
+              username: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      },
     },
   });
+
+  return conversations.map(({ messages, ...conversation }) => ({
+    ...conversation,
+    lastMessage: messages[0] ?? null,
+  }));
 }
 
 function buildDirectConversationKey(userIdA: string, userIdB: string) {

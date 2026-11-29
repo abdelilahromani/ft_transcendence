@@ -114,7 +114,7 @@ flowchart TB
     Proxy --> UP
 ```
 
-The current frontend contains team-oriented HTTP code, but no socket initialization or live chat UI in `frontend/src`. The backend real-time infrastructure is implemented and exercised by integration tests; the browser client integration remains a separate step.
+The React frontend includes direct/team chat screens and a Socket.IO client in `frontend/src/realtime`. Its provider applies live message and presence changes and refreshes conversation/task queries; the backend real-time infrastructure is also covered by integration tests.
 
 ## Module relationships
 
@@ -135,8 +135,8 @@ A monolithic server-rendered application could generate HTML instead of serving 
 ## Limitations to understand
 
 - A single backend instance owns in-memory presence. Multiple replicas would need a shared Socket.IO adapter and shared presence state.
-- Docker Nginx serves HTTP, not HTTPS, in the current configuration.
-- The backend implements chat, but the current frontend has not yet connected `socket.io-client` in its source.
+- Docker Nginx redirects HTTP on port 8080 to HTTPS on port 8443 using a local self-signed certificate.
+- The browser client depends on REST refetching after reconnect because Socket.IO does not replay missed events.
 - Socket events are notifications, not a substitute for database history. Clients should refetch after gaps or reconnection.
 
 ## Summary

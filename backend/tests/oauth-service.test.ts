@@ -135,7 +135,7 @@ test("new 42 accounts always store the USER role", async () => {
     };
     intraIds.push(String(intraId));
 
-    const created = await findOrCreate42User(profile);
+    const created = await findOrCreate42User(profile, "test-access-token");
 
     assert.equal(created.intraId, String(intraId));
     assert.equal(created.globalRole, GlobalRole.USER);
@@ -173,7 +173,7 @@ test("existing 42 accounts preserve their stored role", async () => {
       },
     });
 
-    const userLogin = await findOrCreate42User(profile);
+    const userLogin = await findOrCreate42User(profile, "test-access-token");
     assert.equal(userLogin.globalRole, GlobalRole.USER);
 
     await prisma.user.update({
@@ -181,7 +181,7 @@ test("existing 42 accounts preserve their stored role", async () => {
       data: { globalRole: GlobalRole.ADMIN },
     });
 
-    const adminLogin = await findOrCreate42User(profile);
+    const adminLogin = await findOrCreate42User(profile, "test-access-token");
     assert.equal(adminLogin.globalRole, GlobalRole.ADMIN);
 
     const stored = await prisma.user.findUnique({

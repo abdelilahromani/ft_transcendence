@@ -3,8 +3,9 @@ import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from "lucide-react";
 import ConfirmModal from "../../components/ConfirmModal";
 import EndpointCard from "../../components/EndpointCard";
 import { useState } from "react";
+import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 
-const API_KEY_URL = "/api/api-key";
+const API_KEY_URL = "/api-key";
 
 const BASE_URL = window.location.origin;
 
@@ -165,33 +166,21 @@ export default function Developer() {
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState<"regenerate" | "revoke" | null>(null);
 
-  const { data, isPending, isError } = useQuery<{ hasKey: boolean }>({
+  const {
+    data,
+    isPending,
+    isError,
+    error: keyError,
+  } = useQuery<{
+    hasKey: boolean;
+  }>({
     queryKey: ["api-key"],
-    queryFn: async () => {
-      const res = await fetch(API_KEY_URL, {
-        credentials: "include",
-      });
-
-      if (!res.ok) throw new Error("Failed to load API key");
-      return res.json();
-    },
+    queryFn: () => apiRequest<{ hasKey: boolean }>(API_KEY_URL),
   });
 
   const saveKey = useMutation({
-    mutationFn: async (method: "POST" | "PUT") => {
-      const res = await fetch(API_KEY_URL, {
-        method,
-        credentials: "include",
-      });
-
-      const result = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        throw new Error(result?.error || "Failed to save API key");
-      }
-
-      return result as { apiKey: string };
-    },
+    mutationFn: (method: "POST" | "PUT") =>
+      apiRequest<{ apiKey: string }>(API_KEY_URL, { method }),
     onSuccess: (result) => {
       setNewKey(result.apiKey);
       setCopied(false);
@@ -201,17 +190,7 @@ export default function Developer() {
   });
 
   const revokeKey = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(API_KEY_URL, {
-        method: "DELETE",
-        credentials: "include",
-      });
-
-      if (!res.ok) {
-        const result = await res.json().catch(() => null);
-        throw new Error(result?.error || "Failed to revoke API key");
-      }
-    },
+    mutationFn: () => apiRequest<void>(API_KEY_URL, { method: "DELETE" }),
     onSuccess: () => {
       setNewKey("");
       setCopied(false);
@@ -270,7 +249,10 @@ export default function Developer() {
               <p className="text-sm text-gray-500">Loading...</p>
             ) : isError ? (
               <p className="text-sm text-red-600">
-                Failed to load API key information.
+                {getApiErrorMessage(
+                  keyError,
+                  "Failed to load API key information",
+                )}
               </p>
             ) : (
               <div className="space-y-4">
@@ -296,7 +278,10 @@ export default function Developer() {
 
                 {!data?.hasKey ? (
                   <button
-                    onClick={() => saveKey.mutate("POST")}
+                    onClick={() => {
+                      saveKey.reset();
+                      saveKey.mutate("POST");
+                    }}
                     disabled={busy}
                     className="flex cursor-pointer items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   >
@@ -355,7 +340,10 @@ export default function Developer() {
 
             {(saveKey.isError || revokeKey.isError) && !confirm && (
               <p className="text-sm text-red-600">
-                {saveKey.error?.message || revokeKey.error?.message}
+                {getApiErrorMessage(
+                  saveKey.error || revokeKey.error,
+                  "Failed to update API key",
+                )}
               </p>
             )}
           </div>
@@ -455,7 +443,11 @@ export default function Developer() {
           confirmText={confirm === "regenerate" ? "Regenerate" : "Revoke"}
           danger={confirm === "revoke"}
           loading={busy}
-          error={saveKey.error?.message || revokeKey.error?.message}
+          error={
+            saveKey.isError || revokeKey.isError
+              ? getApiErrorMessage(saveKey.error || revokeKey.error)
+              : undefined
+          }
           onConfirm={confirmAction}
           onClose={() => setConfirm(null)}
         />

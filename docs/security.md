@@ -34,7 +34,7 @@ Limitations:
 
 - JWTs have a seven-day lifetime and no refresh or server-side revocation list.
 - A stolen JWT remains valid until expiration even after the original browser logs out.
-- OAuth/42 authentication is absent despite schema/type placeholders.
+- 42 OAuth requires provider credentials and a correctly configured redirect URI; its current flow uses a state cookie but not PKCE.
 - `JWT_SECRET` is checked at startup, but its strength/rotation is an operational responsibility.
 
 ## Authorization boundaries
@@ -72,9 +72,9 @@ Using generated filenames avoids trusting user-supplied paths. File size and ima
 
 CORS is a browser policy for JavaScript reading cross-origin responses. It is not authentication and does not stop curl or another server.
 
-TeamRoom applies permissive `origin: "*"` CORS only to `/api/public`. Browser session routes do not install CORS middleware. In the integrated Docker flow this is appropriate because Nginx exposes frontend, API, uploads, and Socket.IO from the same origin (`localhost:8080`).
+TeamRoom applies permissive `origin: "*"` CORS only to `/api/public`. Browser session routes do not install CORS middleware. In the integrated Docker flow Nginx exposes frontend, API, uploads, and Socket.IO from the same HTTPS origin (`https://localhost:8443`).
 
-Vite development proxies `/api` to the backend, also making API calls same-origin from the page's perspective. Its proxy currently does not list `/socket.io` or `/uploads`, so local Vite real-time/avatar integration may need an explicit origin/proxy strategy when the frontend implements those features.
+Vite development proxies `/api`, `/uploads`, and `/socket.io` to the backend, making those calls same-origin from the page's perspective. Its Socket.IO proxy supports WebSocket upgrades.
 
 Credentialed CORS cannot use wildcard origin. The current public API does not rely on session cookies for authentication; it uses Bearer API keys.
 
@@ -88,7 +88,7 @@ The cookie has no explicit `path` or `domain`, so browser defaults apply. Clear-
 
 ## Rate limiting and abuse controls
 
-Only `/api/public/tasks` has an Express rate limit: 60 requests per minute. Login, registration, message creation, uploads, and Socket.IO join events have no dedicated application rate limits in current code.
+`/api/public/tasks` has a rate limit, and the email-verification resend, forgot-password, and reset-password routes have their own limiters. Login, registration, message creation, uploads, and Socket.IO join events have no dedicated application rate limits in current code.
 
 This is a potential abuse risk rather than proof of exploitation. Production-facing authentication and write endpoints commonly need per-IP/account throttles, and chat may need message-rate/size policies.
 
@@ -96,13 +96,7 @@ The limiter's client identity can be affected by reverse proxies. Nginx forwards
 
 ## API-key security status
 
-Public API verification is implemented: Bearer syntax, SHA-256 hashing, database lookup, and rate limiting. However:
-
-- management routes are unauthenticated;
-- their controller hard-codes `userId = "user123"`;
-- `lastUsedAt` is never updated.
-
-The management interface is a **confirmed incomplete feature** and should not be exposed or claimed as complete. Hashing a high-entropy random key with SHA-256 is suitable for lookup; unlike passwords, generated keys already have high entropy.
+Public API verification uses Bearer syntax, SHA-256 hashing, database lookup, and rate limiting. Management routes require the JWT session and use `req.auth.userId` to manage the caller's key. `lastUsedAt` is still not updated, so it should not be presented as a reliable usage timestamp. Hashing a high-entropy random key with SHA-256 is suitable for lookup; unlike passwords, generated keys already have high entropy.
 
 ## Error handling and logging
 
@@ -126,18 +120,18 @@ Database credentials appear directly in `docker-compose.yml` for the local Postg
 
 ## Transport security
 
-Nginx currently listens on HTTP port 80 and the host exposes it as port 8080. No certificate, TLS listener, HSTS, or HTTP-to-HTTPS redirect is configured. This is acceptable for local development, but production authentication requires HTTPS so cookies and WebSocket traffic are encrypted and `Secure` cookies work.
+Nginx redirects host port 8080 to HTTPS on 8443 and terminates TLS with a locally generated self-signed certificate. A trusted certificate and deployment-specific transport policy are still needed for an Internet-facing service; HSTS is not configured.
 
 ## Confirmed limitations and risks
 
 | Classification | Severity | Evidence and impact |
 |---|---:|---|
-| Incomplete feature | High if exposed | API-key management trusts placeholder `user123` and has no route auth |
-| Missing production control | High for Internet deployment | No HTTPS termination in current Nginx configuration |
-| Missing feature | Requirement-dependent | OAuth/42 flow not present |
+| Missing production control | High for Internet deployment | Local TLS uses a self-signed certificate; a trusted deployment certificate is needed |
+| OAuth hardening | Requirement-dependent | 42 flow uses state but no PKCE |
 | Scaling limitation | Medium | Presence and default Socket.IO rooms are process-local |
 | Delivery limitation | Medium | No durable event outbox or replay; crash can occur after DB commit before emit |
-| Abuse risk | Medium | Rate limiting exists only on the public task API |
+| Abuse risk | Medium | Login, registration, message creation, uploads, and socket join events have no dedicated limiters |
+| Usage visibility | Low | API-key `lastUsedAt` is not updated |
 | Consistency issue | Low/medium | Task identifier validators use non-empty strings rather than UUID schemas |
 | Maintainability | Low | Error response formats vary across controllers |
 | Development integration gap | Low | Vite only proxies `/api`, not Socket.IO/uploads |

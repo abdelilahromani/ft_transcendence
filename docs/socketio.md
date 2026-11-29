@@ -198,7 +198,7 @@ The Socket.IO client library can reconnect automatically, but server state is re
 
 ## Client implementation status
 
-`socket.io-client` is listed in the frontend dependencies, but no socket initialization, listener, or emitter appears in `frontend/src` at inspection time. Backend integration tests use the client library and cover authentication, rooms, messages, tasks, presence, logout, and reconnect. Browser UI integration is still absent from current frontend source.
+`frontend/src/realtime/socket.ts` creates the authenticated client with `autoConnect: false`; `RealtimeProvider.tsx` registers listeners before connecting and removes them on unmount. It updates cached message history, invalidates conversation/task queries, and tracks presence from snapshot and change events. The dashboard reads those queries for live task and latest-message previews. Backend integration tests cover authentication, rooms, messages, tasks, presence, logout, and reconnect.
 
 ## Summary
 

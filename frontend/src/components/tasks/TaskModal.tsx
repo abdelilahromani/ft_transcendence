@@ -136,7 +136,6 @@ export default function TaskModal({
             <label className="mb-1 block text-sm font-medium">Title</label>
             <input
               required
-              maxLength={200}
               disabled={isEdit && !canManage}
               className={fieldClass("title")}
               value={title}

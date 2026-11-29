@@ -60,7 +60,7 @@ model User {
   id                        String                  @id @default(uuid()) @db.Uuid
   username                  String                  @unique
   email                     String                  @unique
-  avatarUrl                 String?                 @map("avatar_url")
+  avatarUrl                 String?                 @default("/avatars/default.svg") @map("avatar_url")
   passwordHash              String?                 @map("password_hash")
   intraId                   String?                 @unique @map("intra_id")
   globalRole                GlobalRole              @default(USER) @map("global_role")

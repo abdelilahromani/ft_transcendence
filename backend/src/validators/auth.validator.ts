@@ -22,7 +22,11 @@ export const tokenResponseSchema = z.object({
 export const user42ProfileSchema = z.object({
   id: z.number().int().positive(),
   login: z.string().min(1),
-  email: z.email()
+  email: z.email(),
+  image: z.object({
+    link: z.url({ protocol: /^https$/ }).nullish().catch(undefined),
+  }).nullish().catch(undefined),
+  image_url: z.url({ protocol: /^https$/ }).nullish().catch(undefined),
 });
 
 export type OAuthRegistrationContext = z.infer<

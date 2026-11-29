@@ -49,7 +49,7 @@ export default function SidebarLink({
           {badge !== undefined && badge > 0 && (
             <span
               className={`flex min-w-5 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[10px] font-bold text-[#c54c25] ${compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}`}
-              aria-label={badgeLabel ?? `${badge} notifications`}
+              aria-label={`${badge} ${badgeLabel ?? "notifications"}`}
             >
               {badge > 99 ? "99+" : badge}
             </span>

@@ -131,6 +131,14 @@ flowchart LR
 
 A client prepends older pages above existing messages. New live events append at the bottom. After reconnection, it should fetch current history and deduplicate by message ID.
 
+## Conversation previews and the dashboard
+
+`GET /api/conversations` lists only conversations the caller may access. Each entry includes `lastMessage`, the newest saved message with sender display data, or `null` for an empty conversation. This adds no database field or migration: the service selects one existing message per conversation. Conversation ordering uses `updatedAt`, which the message transaction updates after a send.
+
+The signed-in dashboard uses this list for one snippet per recent conversation and a featured team-chat quote. Assigned/open task counts and work-in-progress cards come from the existing filtered task endpoint. This is not a full activity feed: the backend has no task-change actor history, review queue, or handoff timeline.
+
+The React `RealtimeProvider` handles `message:created` by updating any open message history and invalidating the conversation list, so active dashboard previews refetch. Task events invalidate `tasks` queries. On reconnect, the client invalidates conversation, message, and task data to recover changes missed while offline.
+
 ## Online/offline presence
 
 Presence is connection state, not a User column. One user can have several sockets:
@@ -216,9 +224,9 @@ If another service rejects or fails, its controller does not emit the correspond
 
 ## Current client and browser status
 
-The backend flows are implemented and covered by backend integration tests, including an Nginx-stack test. The current React source does not initialize Socket.IO or implement chat/presence listeners. Therefore a complete end-user chat flow is not yet present in the inspected frontend even though the backend supports it.
+The backend flows are implemented and covered by backend integration tests, including an Nginx-stack test. The React app connects through Socket.IO, updates chat history from message events, and shows friend presence from snapshot and change events.
 
-Socket.IO supports current Firefox and Edge. Real compatibility also depends on cookie policy, proxy upgrade handling, reconnection UI, and every frontend API used. The repository has Playwright as a frontend dev dependency, but no inspected cross-browser application tests proving all features in the unfinished UI.
+Firefox and Edge compatibility testing is deferred. It will require checking cookie policy, proxy upgrade handling, reconnection behavior, and the full UI in both browsers.
 
 ## Consistency and race considerations
 

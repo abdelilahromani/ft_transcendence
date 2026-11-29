@@ -16,13 +16,18 @@ import { useParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
-import { apiRequest, getApiErrorMessage } from "../../../utils/apiClient";
+import {
+  apiRequest,
+  getApiErrorMessage,
+  getApiFieldError,
+  getApiFormError,
+} from "../../../utils/apiClient";
 
 export default function TeamTasks() {
   const { teamId } = useParams<{ teamId: string }>();
   const queryClient = useQueryClient();
 
-  const { data: user } = useCurrentUser();
+  const { data: user, error: userError } = useCurrentUser();
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -54,7 +59,13 @@ export default function TeamTasks() {
     order: sort === "updatedAt" ? "desc" : "asc",
   };
 
-  const { data, isPending, isError, isFetching, error } = useTasks(filters);
+  const {
+    data,
+    isPending,
+    isError,
+    isFetching,
+    error: tasksError,
+  } = useTasks(filters);
 
   const tasks = data?.tasks ?? [];
   const currentTeam = data?.filters.teams.find((team) => team.id === teamId);
@@ -158,6 +169,12 @@ export default function TeamTasks() {
 
       <Divider className="my-4" />
 
+      {userError && (
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          {getApiErrorMessage(userError, "Failed to load your account.")}
+        </p>
+      )}
+
       <div className="mb-5 flex flex-col gap-4 rounded-md border border-gray-200 bg-white p-3">
         <div className="relative">
           <input
@@ -248,10 +265,8 @@ export default function TeamTasks() {
 
       {updateTask.isError && (
         <p role="alert" className="mb-3 text-sm text-red-600">
-          {getApiErrorMessage(
-            updateTask.error,
-            "Failed to update task status.",
-          )}
+          {getApiFieldError(updateTask.error, "status") ||
+            getApiFormError(updateTask.error, "Failed to update task status.")}
         </p>
       )}
 
@@ -260,7 +275,7 @@ export default function TeamTasks() {
           <p className="p-5 text-sm text-gray-500">Loading tasks...</p>
         ) : isError ? (
           <p role="alert" className="p-5 text-sm text-red-600">
-            {getApiErrorMessage(error, "Failed to load tasks.")}
+            {getApiErrorMessage(tasksError, "Failed to load tasks.")}
           </p>
         ) : (
           <div

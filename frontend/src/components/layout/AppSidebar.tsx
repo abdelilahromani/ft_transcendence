@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import SidebarLink from "./SidebarLink";
+import { useQuery } from "@tanstack/react-query";
+import { getPendingFriendRequests } from "../../utils/friendsApi";
 import {
   CodeXml,
   Home,
@@ -52,6 +54,13 @@ export default function AppSidebar({
     globalPermissions.canReviewAdminAccessRequests,
   );
 
+  const { data: friendRequests = [] } = useQuery({
+    queryKey: ["friendRequests"],
+    queryFn: getPendingFriendRequests,
+    refetchInterval: 5000,
+  });
+
+  const pendingFriendRequestCount = friendRequests.length;
   return (
     <aside
       id="app-sidebar"
@@ -72,7 +81,7 @@ export default function AppSidebar({
       }}
     >
       <div className={`flex items-center justify-between gap-1 border-b border-gray-200 px-3 py-2.5 ${desktopCollapsed ? "lg:flex-col lg:px-1 lg:py-2" : ""}`}>
-        <Link to="/" className="flex items-center gap-3">
+        <Link to="/app" className="flex items-center gap-3">
           <div className="relative h-7 w-7 shrink-0">
             <svg
               width="100%"
@@ -119,24 +128,22 @@ export default function AppSidebar({
           >
             <X className="size-5" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!desktopCollapsed}
-            onClick={onToggleDesktop}
-            title={desktopCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
-          >
-            {desktopCollapsed ? (
-              <PanelLeftOpen className="size-4" aria-hidden="true" />
-            ) : (
+          {!desktopCollapsed && (
+            <button
+              type="button"
+              aria-label="Collapse sidebar"
+              aria-expanded={true}
+              onClick={onToggleDesktop}
+              title="Collapse sidebar"
+              className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
+            >
               <PanelLeftClose className="size-4" aria-hidden="true" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </div>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-y-1 overflow-y-auto p-2.5 text-gray-600">
+      <nav className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-1 overflow-x-hidden overflow-y-auto p-2.5 text-gray-600">
         <SidebarLink to="/app" icon={Home} label="Home" end compact={desktopCollapsed} />
         <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" compact={desktopCollapsed} />
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end compact={desktopCollapsed} />
@@ -151,11 +158,18 @@ export default function AppSidebar({
           icon={Inbox}
           label="Invitations"
           badge={pendingInvitationCount}
-          badgeLabel={`${pendingInvitationCount} pending team invitations`}
+          badgeLabel="pending team invitations"
           compact={desktopCollapsed}
         />
         <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
-        <SidebarLink to="/app/people" icon={UsersRound} label="People" compact={desktopCollapsed} />
+        <SidebarLink
+          to="/app/people"
+          icon={UsersRound}
+          label="People"
+          badge={pendingFriendRequestCount}
+          badgeLabel="pending friend requests"
+          compact={desktopCollapsed}
+        />
         {globalPermissions.canAccessAdminConsole && (
           <SidebarLink
             to="/app/admin"
@@ -166,7 +180,7 @@ export default function AppSidebar({
                 ? pendingAdminRequests?.pagination.total
                 : undefined
             }
-            badgeLabel={`${pendingAdminRequests?.pagination.total ?? 0} pending Admin access requests`}
+            badgeLabel="pending Admin access requests"
             compact={desktopCollapsed}
           />
         )}
@@ -179,6 +193,20 @@ export default function AppSidebar({
         />
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" compact={desktopCollapsed} />
       </nav>
+      {desktopCollapsed && (
+        <div className="hidden justify-center border-t border-gray-200 p-2 lg:flex">
+          <button
+            type="button"
+            aria-label="Expand sidebar"
+            aria-expanded={false}
+            onClick={onToggleDesktop}
+            title="Expand sidebar"
+            className="rounded-lg p-2 hover:bg-gray-100"
+          >
+            <PanelLeftOpen className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <AccountMenu compact={desktopCollapsed} onNavigate={onCloseMobile} />
     </aside>
   );
