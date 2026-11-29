@@ -5,10 +5,18 @@ import { Link } from "react-router-dom";
 import TaskStatus from "../../components/tasks/TaskStatus";
 import TaskModal from "../../components/tasks/TaskModal";
 import { useConversations } from "../../hooks/useConversations";
+import { useTeams } from "../../hooks/useTeams";
 import type { Conversation } from "../../types/conversation";
 import type { Task } from "../../types/task";
+import type { Team } from "../../types/team";
 import { getCurrentUser } from "../../utils/authApi";
 import { getTasks } from "../../utils/taskApi";
+import {
+  getAvatarColor,
+  getTeamColor,
+  getTeamInitials,
+  getTeamRoleStyle,
+} from "../../utils/teamDisplay";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -80,6 +88,89 @@ function WorkCard({ task }: { task: Task }) {
   );
 }
 
+function DashboardTeamRow({ team }: { team: Team }) {
+  const role = team.isTeamAdmin ? "ADMIN" : team.role;
+
+  return (
+    <li className="border-t border-slate-200 first:border-t-0">
+      <Link
+        to={`/app/teams/${team.id}`}
+        className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+      >
+        <span
+          className="flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+          style={{ backgroundColor: getTeamColor(team.id) }}
+          aria-hidden="true"
+        >
+          {getTeamInitials(team.name)}
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-slate-950 transition-colors group-hover:text-orange-700">
+            {team.name}
+          </span>
+          <span className="mt-1 flex items-center gap-2">
+            <DashboardMemberAvatarStack team={team} />
+            <span className="whitespace-nowrap text-xs text-slate-500">
+              {team.memberCount} {team.memberCount === 1 ? "person" : "people"}
+            </span>
+          </span>
+        </span>
+
+        {role && (
+          <span
+            className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] ${getTeamRoleStyle(role)}`}
+          >
+            {role}
+          </span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+function DashboardMemberAvatarStack({ team }: { team: Team }) {
+  const visibleMembers = team.memberPreviews.slice(0, 3);
+  const overflowCount = Math.max(team.memberCount - visibleMembers.length, 0);
+
+  return (
+    <span
+      className="flex -space-x-1.5"
+      aria-label={`${team.memberCount} ${team.memberCount === 1 ? "person" : "people"} in ${team.name}`}
+    >
+      {visibleMembers.map((member) => {
+        const initial = member.username.trim().charAt(0).toUpperCase() || "?";
+
+        return member.avatarUrl ? (
+          <img
+            key={member.userId}
+            src={member.avatarUrl}
+            alt=""
+            title={member.username}
+            className="size-6 rounded-full border-2 border-white object-cover"
+          />
+        ) : (
+          <span
+            key={member.userId}
+            title={member.username}
+            className="flex size-6 items-center justify-center rounded-full border-2 border-white text-[8px] font-bold text-white"
+            style={{ backgroundColor: getAvatarColor(member.userId) }}
+            aria-hidden="true"
+          >
+            {initial}
+          </span>
+        );
+      })}
+
+      {overflowCount > 0 && (
+        <span className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[8px] font-bold text-slate-600">
+          +{overflowCount}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function Dashboard() {
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const userQuery = useQuery({
@@ -127,6 +218,7 @@ export default function Dashboard() {
       }),
   });
   const conversationsQuery = useConversations();
+  const teamsQuery = useTeams();
 
   if (userQuery.isError || todoQuery.isError || progressQuery.isError) {
     return (
@@ -152,6 +244,7 @@ export default function Dashboard() {
   const recentConversations = (conversationsQuery.data ?? [])
     .filter((conversation) => conversation.lastMessage)
     .slice(0, 7);
+  const dashboardTeams = (teamsQuery.data ?? []).slice(0, 4);
   const featuredTeamChat =
     recentConversations.find(
       (conversation) =>
@@ -320,54 +413,106 @@ export default function Dashboard() {
           </section>
         </div>
 
-        <section className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="font-semibold text-slate-950">Recent messages</h2>
-            <Link to="/app/messages" className="text-sm font-semibold text-orange-700 hover:underline">
-              All messages
-            </Link>
-          </div>
-          {conversationsQuery.isPending ? (
-            <p className="p-4 text-sm text-slate-600">Loading messages...</p>
-          ) : conversationsQuery.isError ? (
-            <p role="alert" className="p-4 text-sm text-red-700">
-              Could not load recent messages.
-            </p>
-          ) : recentConversations.length === 0 ? (
-            <p className="p-4 text-sm text-slate-600">No messages yet.</p>
-          ) : (
-            <ul>
-              {recentConversations.map((conversation) => {
-                const message = conversation.lastMessage!;
-                return (
-                  <li key={conversation.id} className="border-t border-slate-200 first:border-t-0">
-                    <Link
-                      to={getConversationPath(conversation)}
-                      className="flex min-w-0 gap-3 px-4 py-3 hover:bg-orange-50"
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
-                        {message.sender.username.slice(0, 2).toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-slate-950">
-                          {message.senderId === userQuery.data.id ? "You" : message.sender.username}
-                          {" in "}
-                          {getConversationName(conversation, userQuery.data.id)}
+        <div className="min-w-0 space-y-6">
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold text-slate-950">Recent messages</h2>
+              <Link to="/app/messages" className="text-sm font-semibold text-orange-700 hover:underline">
+                All messages
+              </Link>
+            </div>
+            {conversationsQuery.isPending ? (
+              <p className="p-4 text-sm text-slate-600">Loading messages...</p>
+            ) : conversationsQuery.isError ? (
+              <p role="alert" className="p-4 text-sm text-red-700">
+                Could not load recent messages.
+              </p>
+            ) : recentConversations.length === 0 ? (
+              <p className="p-4 text-sm text-slate-600">No messages yet.</p>
+            ) : (
+              <ul>
+                {recentConversations.map((conversation) => {
+                  const message = conversation.lastMessage!;
+                  return (
+                    <li key={conversation.id} className="border-t border-slate-200 first:border-t-0">
+                      <Link
+                        to={getConversationPath(conversation)}
+                        className="flex min-w-0 gap-3 px-4 py-3 hover:bg-orange-50"
+                      >
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
+                          {message.sender.username.slice(0, 2).toUpperCase()}
                         </span>
-                        <span className="mt-1 block truncate text-sm text-slate-600">
-                          {message.content}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-slate-950">
+                            {message.senderId === userQuery.data.id ? "You" : message.sender.username}
+                            {" in "}
+                            {getConversationName(conversation, userQuery.data.id)}
+                          </span>
+                          <span className="mt-1 block truncate text-sm text-slate-600">
+                            {message.content}
+                          </span>
+                          <time dateTime={message.createdAt} className="mt-1 block text-xs text-slate-500">
+                            {formatMessageTime(message.createdAt)}
+                          </time>
                         </span>
-                        <time dateTime={message.createdAt} className="mt-1 block text-xs text-slate-500">
-                          {formatMessageTime(message.createdAt)}
-                        </time>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <div>
+                <h2 className="font-semibold text-slate-950">Your teams</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Workspaces you can access now
+                </p>
+              </div>
+              <Link to="/app/teams" className="text-sm font-semibold text-orange-700 hover:underline">
+                All teams
+              </Link>
+            </div>
+            {teamsQuery.isPending ? (
+              <div className="space-y-3 p-4" aria-label="Loading teams">
+                {[1, 2].map((item) => (
+                  <div key={item} className="flex animate-pulse items-center gap-3">
+                    <span className="size-10 rounded-xl bg-slate-200" />
+                    <span className="h-4 flex-1 rounded bg-slate-200" />
+                  </div>
+                ))}
+              </div>
+            ) : teamsQuery.isError ? (
+              <div className="flex items-center justify-between gap-4 p-4">
+                <p role="alert" className="text-sm text-red-700">
+                  Could not load your teams.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void teamsQuery.refetch()}
+                  className="shrink-0 text-sm font-semibold text-orange-700 hover:underline"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : dashboardTeams.length === 0 ? (
+              <div className="p-4">
+                <p className="text-sm font-medium text-slate-700">No teams yet.</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Teams appear here after you create one or accept an invitation.
+                </p>
+              </div>
+            ) : (
+              <ul>
+                {dashboardTeams.map((team) => (
+                  <DashboardTeamRow key={team.id} team={team} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
       {createTaskOpen && (
