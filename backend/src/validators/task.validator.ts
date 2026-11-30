@@ -2,13 +2,23 @@ import { z } from "zod";
 
 export const taskStatusEnum = ["TODO", "IN_PROGRESS", "DONE"] as const;
 
+// compare dates
+const deadlineSchema = z.iso
+  .datetime()
+  .refine(
+    (value) => value.slice(0, 10) >= new Date().toISOString().slice(0, 10),
+    { message: "Deadline cannot be in the past" },
+  );
+
+export const taskIdSchema = z.uuid();
+
 // create
 export const createTaskSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
-  deadline: z.iso.datetime().nullable().optional(),
-  teamId: z.string().min(1),
+  deadline: deadlineSchema.nullable().optional(),
+  teamId: z.uuid(),
   assigneeId: z.uuid().nullable().optional(),
 });
 
@@ -19,7 +29,7 @@ export const updateTaskSchema = z.strictObject({
   title: z.string().min(1).max(100).optional(),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
-  deadline: z.iso.datetime().nullable().optional(),
+  deadline: deadlineSchema.nullable().optional(),
   assigneeId: z.uuid().nullable().optional(),
 });
 
@@ -28,8 +38,8 @@ export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 // search queries
 export const taskQuerySchema = z.object({
   status: z.enum(taskStatusEnum).optional(),
-  teamId: z.string().min(1).optional(),
-  assigneeId: z.string().min(1).optional(),
+  teamId: z.uuid().optional(),
+  assigneeId: z.uuid().optional(),
   deadlineFrom: z.iso.datetime().optional(),
   deadlineTo: z.iso.datetime().optional(),
   search: z.string().min(1).optional(),

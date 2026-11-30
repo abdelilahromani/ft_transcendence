@@ -60,6 +60,18 @@ async function getAccessibleTask(id: string, userId: string) {
 }
 
 export async function createTaskService(userId: string, data: CreateTaskInput) {
+  const team = await prisma.team.findUnique({
+    where: { id: data.teamId },
+    select: { id: true },
+  });
+
+  if (!team) {
+    return {
+      success: false as const,
+      reason: "TEAM_NOT_FOUND" as const,
+    };
+  }
+
   const canManage = await canManageTasks(userId, data.teamId);
 
   if (!canManage) {
@@ -70,6 +82,18 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
   }
 
   if (data.assigneeId) {
+    const assignee = await prisma.user.findUnique({
+      where: { id: data.assigneeId },
+      select: { id: true },
+    });
+
+    if (!assignee) {
+      return {
+        success: false as const,
+        reason: "ASSIGNEE_NOT_FOUND" as const,
+      };
+    }
+
     const assigneeIsMember = await isTeamMember(data.assigneeId, data.teamId);
 
     if (!assigneeIsMember) {
@@ -301,6 +325,18 @@ export async function updateTaskService(
     data.assigneeId === undefined ? existingTask.assigneeId : data.assigneeId;
 
   if (targetAssigneeId) {
+    const assignee = await prisma.user.findUnique({
+      where: { id: targetAssigneeId },
+      select: { id: true },
+    });
+
+    if (!assignee) {
+      return {
+        success: false as const,
+        reason: "ASSIGNEE_NOT_FOUND" as const,
+      };
+    }
+
     const assigneeIsMember = await isTeamMember(
       targetAssigneeId,
       existingTask.teamId,
