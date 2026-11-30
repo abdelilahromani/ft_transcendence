@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   createTaskSchema,
+  taskIdSchema,
   taskQuerySchema,
   updateTaskSchema,
 } from "../validators/task.validator";
@@ -43,9 +44,21 @@ export async function createTask(
     const serviceResult = await createTaskService(userId, result.data);
 
     if (!serviceResult.success) {
+      if (serviceResult.reason === "TEAM_NOT_FOUND") {
+        return res.status(404).json({
+          error: "Team not found",
+        });
+      }
+
       if (serviceResult.reason === "NO_TASK_PERMISSION") {
         return res.status(403).json({
           error: "You do not have permission to create tasks",
+        });
+      }
+
+      if (serviceResult.reason === "ASSIGNEE_NOT_FOUND") {
+        return res.status(404).json({
+          error: "Assignee not found",
         });
       }
 
@@ -116,6 +129,15 @@ export async function getTask(
       });
     }
 
+    const idResult = taskIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return res.status(400).json({
+        error: "Invalid task ID",
+        details: z.flattenError(idResult.error),
+      });
+    }
+
     const serviceResult = await getTaskService(req.params.id, userId);
 
     if (!serviceResult.success) {
@@ -155,6 +177,15 @@ export async function updateTask(
       });
     }
 
+    const idResult = taskIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return res.status(400).json({
+        error: "Invalid task ID",
+        details: z.flattenError(idResult.error),
+      });
+    }
+
     const serviceResult = await updateTaskService(
       req.params.id,
       userId,
@@ -171,6 +202,12 @@ export async function updateTask(
       if (serviceResult.reason === "NO_TASK_PERMISSION") {
         return res.status(403).json({
           error: "You do not have permission to update tasks",
+        });
+      }
+
+      if (serviceResult.reason === "ASSIGNEE_NOT_FOUND") {
+        return res.status(404).json({
+          error: "Assignee not found",
         });
       }
 
@@ -207,6 +244,15 @@ export async function deleteTask(
     if (!userId) {
       return res.status(401).json({
         error: "Unauthorized",
+      });
+    }
+
+    const idResult = taskIdSchema.safeParse(req.params.id);
+
+    if (!idResult.success) {
+      return res.status(400).json({
+        error: "Invalid task ID",
+        details: z.flattenError(idResult.error),
       });
     }
 
