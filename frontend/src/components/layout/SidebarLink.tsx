@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
+import NotificationBadge from "./NotificationBadge";
 
 type Props = {
   to: string;
@@ -46,13 +47,12 @@ export default function SidebarLink({
           <span className={`min-w-0 flex-1 truncate ${compact ? "lg:sr-only" : ""}`}>
             {label}
           </span>
-          {badge !== undefined && badge > 0 && (
-            <span
-              className={`flex min-w-5 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[10px] font-bold text-[#c54c25] ${compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}`}
-              aria-label={`${badge} ${badgeLabel ?? "notifications"}`}
-            >
-              {badge > 99 ? "99+" : badge}
-            </span>
+          {badge !== undefined && (
+            <NotificationBadge
+              count={badge}
+              label={badgeLabel ?? "notifications"}
+              className={compact ? "lg:absolute lg:right-0 lg:top-0 lg:min-w-4 lg:px-1" : ""}
+            />
           )}
         </>
       )}

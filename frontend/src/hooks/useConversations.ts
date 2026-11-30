@@ -7,6 +7,7 @@ import {
   createDirectConversation,
   createTeamConversation,
   getConversations,
+  markConversationRead,
 } from "../utils/conversationApi";
 import type {
   CreateDirectConversationInput,
@@ -22,6 +23,22 @@ export function useConversations() {
   return useQuery({
     queryKey: conversationKeys.list(),
     queryFn: getConversations,
+  });
+}
+
+export function useMarkConversationRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ conversationId, messageId }: {
+      conversationId: string;
+      messageId: string;
+    }) => markConversationRead(conversationId, messageId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: conversationKeys.list(),
+      });
+    },
   });
 }
 

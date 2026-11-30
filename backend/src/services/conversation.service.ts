@@ -53,6 +53,8 @@ export async function listConversationsService(userId: string) {
       members: {
         select: {
           userId: true,
+          joinedAt: true,
+          lastReadAt: true,
           user: {
             select: {
               id: true,
@@ -66,6 +68,11 @@ export async function listConversationsService(userId: string) {
         select: {
           id: true,
           name: true,
+          createdAt: true,
+          members: {
+            where: { userId },
+            select: { joinedAt: true },
+          },
         },
       },
       messages: {
@@ -90,10 +97,71 @@ export async function listConversationsService(userId: string) {
     },
   });
 
-  return conversations.map(({ messages, ...conversation }) => ({
-    ...conversation,
-    lastMessage: messages[0] ?? null,
+  return Promise.all(conversations.map(async ({ messages, ...conversation }) => {
+    const ownReadRecord = conversation.members.find(
+      (member) => member.userId === userId,
+    );
+    const readAt = ownReadRecord?.lastReadAt;
+    const joinedAt = conversation.type === ConversationType.TEAM
+      ? conversation.team?.members[0]?.joinedAt ??
+        conversation.team?.createdAt
+      : ownReadRecord?.joinedAt;
+    const unreadSince = readAt && joinedAt && readAt < joinedAt
+      ? joinedAt
+      : readAt ?? joinedAt ?? conversation.createdAt;
+
+    const unreadCount = await prisma.message.count({
+      where: {
+        conversationId: conversation.id,
+        senderId: { not: userId },
+        createdAt: { gt: unreadSince },
+      },
+    });
+
+    const { team, ...rest } = conversation;
+    return {
+      ...rest,
+      members: conversation.type === ConversationType.TEAM
+        ? []
+        : conversation.members,
+      team: team ? { id: team.id, name: team.name } : null,
+      lastMessage: messages[0] ?? null,
+      unreadCount,
+    };
   }));
+}
+
+export class ConversationMessageNotFoundError extends Error {
+  constructor() {
+    super("Message not found in this conversation");
+    this.name = "ConversationMessageNotFoundError";
+  }
+}
+
+export async function markConversationReadService(
+  conversationId: string,
+  userId: string,
+  messageId: string,
+) {
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, conversationId },
+    select: { createdAt: true },
+  });
+
+  if (!message) {
+    throw new ConversationMessageNotFoundError();
+  }
+
+  // Keep the newest read point when requests from multiple tabs arrive out of order.
+  await prisma.$executeRaw`
+    INSERT INTO conversation_members (conversation_id, user_id, last_read_at)
+    VALUES (${conversationId}::uuid, ${userId}::uuid, ${message.createdAt})
+    ON CONFLICT (conversation_id, user_id)
+    DO UPDATE SET last_read_at = GREATEST(
+      conversation_members.last_read_at,
+      EXCLUDED.last_read_at
+    )
+  `;
 }
 
 function buildDirectConversationKey(userIdA: string, userIdB: string) {

@@ -3,9 +3,11 @@ import { ChevronDown } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import TeamSidebarItem from "./TeamSidebarItem";
 import type { Team } from "../../types/team";
+import type { Conversation } from "../../types/conversation";
 
 type Props = {
   teams: Team[];
+  conversations: Conversation[];
   isLoading?: boolean;
   hasError?: boolean;
   compact?: boolean;
@@ -14,6 +16,7 @@ type Props = {
 
 export default function TeamsSection({
   teams,
+  conversations,
   isLoading = false,
   hasError = false,
   compact = false,
@@ -62,6 +65,9 @@ export default function TeamsSection({
             <TeamSidebarItem
               key={team.id}
               team={team}
+              unreadCount={conversations.find(
+                (conversation) => conversation.type === "TEAM" && conversation.teamId === team.id,
+              )?.unreadCount ?? 0}
               expanded={expandedTeamId === team.id}
               onNavigate={onNavigate}
             />

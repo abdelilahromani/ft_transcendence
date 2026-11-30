@@ -133,6 +133,8 @@ A client prepends older pages above existing messages. New live events append at
 
 ## Conversation previews and the dashboard
 
+For the unread badges beside Messages, direct chats, and team chats, see [Message notifications and unread counts](message-notifications.md). That guide follows the Socket.IO event, the conversation refetch, and the persisted read point.
+
 `GET /api/conversations` lists only conversations the caller may access. Each entry includes `lastMessage`, the newest saved message with sender display data, or `null` for an empty conversation. This adds no database field or migration: the service selects one existing message per conversation. Conversation ordering uses `updatedAt`, which the message transaction updates after a send.
 
 The signed-in dashboard uses this list for one snippet per recent conversation and a featured team-chat quote. Assigned/open task counts and work-in-progress cards come from the existing filtered task endpoint. This is not a full activity feed: the backend has no task-change actor history, review queue, or handoff timeline.

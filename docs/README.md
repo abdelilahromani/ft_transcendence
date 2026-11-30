@@ -34,9 +34,10 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 8. [Prisma and PostgreSQL](prisma-database.md) — models, relationships, queries, transactions, and migrations.
 9. [Socket.IO](socketio.md) — handshake, rooms, events, presence, reconnection, and all implemented events.
 10. [Chat and real-time workflows](chat-realtime.md) — direct/team chat, persistence, history, presence, and tasks.
-11. [Security](security.md) — trust boundaries, current controls, and limitations.
-12. [Docker and Nginx](docker-nginx.md) — containers, reverse proxying, storage, startup, and networking.
-13. [Makefile workflow](makefile.md) — one-command startup, service lifecycle, ports, and operational commands.
+11. [Message notifications and unread counts](message-notifications.md) — why chat badges update without a refresh, how read state is stored, and how direct/team counts work.
+12. [Security](security.md) — trust boundaries, current controls, and limitations.
+13. [Docker and Nginx](docker-nginx.md) — containers, reverse proxying, storage, startup, and networking.
+14. [Makefile workflow](makefile.md) — one-command startup, service lifecycle, ports, and operational commands.
 
 ## Implementation status
 
@@ -52,6 +53,7 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 | Persistent direct and team chat | Implemented on backend | conversation/message controllers, services, and Prisma models |
 | Message-history cursor pagination | Implemented | `listMessagesService()` |
 | Latest-message conversation previews | Implemented | `listConversationsService()` returns `lastMessage` for each accessible conversation |
+| Direct/team unread message badges | Implemented | `listConversationsService()` returns `unreadCount`; read endpoint saves `lastReadAt` |
 | Socket authentication and JWT expiry disconnect | Implemented | `server.ts` |
 | Rooms, presence, reconnect restoration | Implemented | files under `backend/src/sockets/` |
 | Real-time task events | Implemented | `task.controller.ts` |
