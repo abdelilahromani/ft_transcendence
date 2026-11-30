@@ -10,6 +10,7 @@ import {
   useMyTeamInvitations,
   useRefuseTeamInvitation,
 } from "../../hooks/useTeamInvitations";
+import { useTeams } from "../../hooks/useTeams";
 import type { TeamInvitation } from "../../types/teamInvitation";
 import {
   formatTeamDate,
@@ -20,9 +21,13 @@ import { getApiErrorMessage } from "../../utils/apiClient";
 
 export default function Invitations() {
   const invitationsQuery = useMyTeamInvitations();
+  const teamsQuery = useTeams();
   const acceptInvitation = useAcceptTeamInvitation();
   const refuseInvitation = useRefuseTeamInvitation();
   const invitations = invitationsQuery.data ?? [];
+  const accessibleTeamIds = new Set(
+    (teamsQuery.data ?? []).map((team) => team.id),
+  );
   const pendingInvitations = invitations.filter(
     (invitation) => invitation.status === "PENDING",
   );
@@ -189,6 +194,7 @@ export default function Invitations() {
                   <InvitationHistoryRow
                     key={invitation.id}
                     invitation={invitation}
+                    canOpenTeam={accessibleTeamIds.has(invitation.teamId)}
                   />
                 ))}
               </div>
@@ -285,8 +291,10 @@ function PendingInvitationCard({
 
 function InvitationHistoryRow({
   invitation,
+  canOpenTeam,
 }: {
   invitation: TeamInvitation;
+  canOpenTeam: boolean;
 }) {
   const accepted = invitation.status === "ACCEPTED";
 
@@ -316,7 +324,7 @@ function InvitationHistoryRow({
         )}
         {accepted ? "Accepted" : "Refused"}
       </span>
-      {accepted ? (
+      {accepted && canOpenTeam ? (
         <Link
           to={`/app/teams/${invitation.teamId}`}
           className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-[#c54c25] hover:text-[#9e3818]"

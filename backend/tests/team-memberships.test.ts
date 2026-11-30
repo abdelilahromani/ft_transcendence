@@ -305,6 +305,17 @@ test("team membership API respects team roles", async () => {
       },
     });
     assert.equal(removedInvitation, null);
+    assert.equal(
+      await prisma.teamMember.findUnique({
+        where: {
+          teamId_userId: {
+            teamId,
+            userId: newMember.id,
+          },
+        },
+      }),
+      null,
+    );
 
     const reinvited = await request(
       "POST",
@@ -314,6 +325,7 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(reinvited.status, 201);
     assert.equal(reinvited.body.status, "PENDING");
+    assert.notEqual(reinvited.body.id, sentInvitation.body.id);
 
     const acceptedReinvitation = await request(
       "PATCH",
@@ -332,6 +344,25 @@ test("team membership API respects team roles", async () => {
       },
     });
     assert.ok(rejoinedMembership);
+    assert.equal(rejoinedMembership.role, TeamRole.MEMBER);
+
+    const rejoinedTeamAccess = await request(
+      "GET",
+      `/api/teams/${teamId}`,
+      newMember.id,
+    );
+    assert.equal(rejoinedTeamAccess.status, 200);
+
+    assert.equal(
+      await prisma.teamMembershipHistory.count({
+        where: {
+          teamId,
+          userId: newMember.id,
+          endedReason: TeamMembershipEndReason.REMOVED,
+        },
+      }),
+      1,
+    );
 
     const rejoinedMemberLeave = await request(
       "DELETE",

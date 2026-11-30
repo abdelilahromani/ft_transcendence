@@ -45,10 +45,13 @@ export default function TeamMembers() {
 
   const members = membersQuery.data ?? [];
   const invitations = invitationsQuery.data ?? [];
+  const pendingInviteeIds = invitations
+    .filter((invitation) => invitation.status === "PENDING")
+    .map((invitation) => invitation.inviteeId);
   const unavailableUserIds = [
     ...(team ? [team.admin.userId] : []),
     ...members.map((member) => member.userId),
-    ...invitations.map((invitation) => invitation.inviteeId),
+    ...pendingInviteeIds,
   ];
   const isPending = teamQuery.isPending || membersQuery.isPending;
   const isError = teamQuery.isError || membersQuery.isError;

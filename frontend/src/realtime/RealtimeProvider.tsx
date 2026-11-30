@@ -21,6 +21,7 @@ import {
   teamInvitationKeys,
   teamKeys,
 } from "../queryKeys/teamQueryKeys";
+import { authKeys } from "../utils/authApi";
 
 type RealtimeProviderProps = {
   children: ReactNode;
@@ -127,6 +128,10 @@ export function RealtimeProvider({
       });
       void queryClient.invalidateQueries({
         queryKey: ["tasks"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: authKeys.currentUser,
+        exact: true,
       });
     }
 

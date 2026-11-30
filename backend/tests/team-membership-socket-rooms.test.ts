@@ -196,7 +196,7 @@ test("team membership changes synchronize active socket rooms", async () => {
 
   try {
     const users = await Promise.all(
-      ["room_admin", "room_added", "room_leaver"].map((label) =>
+      ["room_admin", "room_manager", "room_added", "room_leaver"].map((label) =>
         prisma.user.create({
           data: {
             username: `${label}_${suffix}`,
@@ -207,7 +207,7 @@ test("team membership changes synchronize active socket rooms", async () => {
         }),
       ),
     );
-    const [admin, addedMember, leavingMember] = users;
+    const [admin, manager, addedMember, leavingMember] = users;
     userIds.push(...users.map((user) => user.id));
 
     const team = await prisma.team.create({
@@ -217,6 +217,7 @@ test("team membership changes synchronize active socket rooms", async () => {
         adminId: admin.id,
         members: {
           create: [
+            { userId: manager.id, role: TeamRole.MANAGER },
             { userId: addedMember.id, role: TeamRole.MEMBER },
             { userId: leavingMember.id, role: TeamRole.MEMBER },
           ],
@@ -236,12 +237,17 @@ test("team membership changes synchronize active socket rooms", async () => {
     });
 
     const adminSocket = await connectSocket(baseUrl, admin.id);
+    const managerSocket = await connectSocket(baseUrl, manager.id);
     const addedSocket = await connectSocket(baseUrl, addedMember.id);
     const leavingSocket = await connectSocket(baseUrl, leavingMember.id);
-    sockets.push(adminSocket, addedSocket, leavingSocket);
+    sockets.push(adminSocket, managerSocket, addedSocket, leavingSocket);
 
     assert.deepEqual(
       await joinRoom(adminSocket, "team:join", { teamId: team.id }),
+      { ok: true },
+    );
+    assert.deepEqual(
+      await joinRoom(managerSocket, "team:join", { teamId: team.id }),
       { ok: true },
     );
 
@@ -285,16 +291,18 @@ test("team membership changes synchronize active socket rooms", async () => {
     const membersPath = `/api/teams/${team.id}/members`;
     const removedUserEvent = waitForMembershipChanged(addedSocket);
     const adminRemovalEvent = waitForMembershipChanged(adminSocket);
+    const managerRemovalEvent = waitForMembershipChanged(managerSocket);
     const removeResponse = await request(
       baseUrl,
       "DELETE",
       `${membersPath}/${addedMember.id}`,
-      admin.id,
+      manager.id,
     );
 
     assert.equal(removeResponse.status, 204);
     assert.deepEqual(await removedUserEvent, { teamId: team.id });
     assert.deepEqual(await adminRemovalEvent, { teamId: team.id });
+    assert.deepEqual(await managerRemovalEvent, { teamId: team.id });
     assert.equal(socketHasRoom(io, addedSocket, teamRoom(team.id)), false);
     assert.equal(
       socketHasRoom(io, addedSocket, conversationRoom(conversation.id)),
@@ -303,6 +311,7 @@ test("team membership changes synchronize active socket rooms", async () => {
 
     const leavingUserEvent = waitForMembershipChanged(leavingSocket);
     const adminLeaveEvent = waitForMembershipChanged(adminSocket);
+    const managerLeaveEvent = waitForMembershipChanged(managerSocket);
     const leaveResponse = await request(
       baseUrl,
       "DELETE",
@@ -313,6 +322,7 @@ test("team membership changes synchronize active socket rooms", async () => {
     assert.equal(leaveResponse.status, 204);
     assert.deepEqual(await leavingUserEvent, { teamId: team.id });
     assert.deepEqual(await adminLeaveEvent, { teamId: team.id });
+    assert.deepEqual(await managerLeaveEvent, { teamId: team.id });
     assert.equal(socketHasRoom(io, leavingSocket, teamRoom(team.id)), false);
     assert.equal(
       socketHasRoom(io, leavingSocket, conversationRoom(conversation.id)),

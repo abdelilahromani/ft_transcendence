@@ -25,6 +25,7 @@ import {
   teamInvitationKeys,
   teamKeys,
 } from "../queryKeys/teamQueryKeys";
+import { authKeys } from "../utils/authApi";
 
 export { teamKeys } from "../queryKeys/teamQueryKeys";
 
@@ -115,10 +116,9 @@ export function useRemoveTeamMember(teamId: string) {
     onSuccess: () =>
       Promise.all([
         invalidateTeamQueries(queryClient, teamId),
-        queryClient.invalidateQueries({
-          queryKey: teamInvitationKeys.team(teamId),
-          exact: true,
-        }),
+        invalidateTeamHistory(queryClient),
+        invalidateAllTeamInvitations(queryClient),
+        invalidateCurrentUser(queryClient),
       ]),
   });
 }
@@ -134,6 +134,7 @@ export function useLeaveTeam(teamId: string) {
         invalidateTeamCollections(queryClient),
         invalidateTeamHistory(queryClient),
         invalidateAllTeamInvitations(queryClient),
+        invalidateCurrentUser(queryClient),
       ]);
     },
   });
@@ -187,6 +188,13 @@ async function invalidateTeamHistory(queryClient: QueryClient) {
 async function invalidateAllTeamInvitations(queryClient: QueryClient) {
   await queryClient.invalidateQueries({
     queryKey: teamInvitationKeys.all,
+  });
+}
+
+async function invalidateCurrentUser(queryClient: QueryClient) {
+  await queryClient.invalidateQueries({
+    queryKey: authKeys.currentUser,
+    exact: true,
   });
 }
 
