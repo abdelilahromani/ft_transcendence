@@ -186,6 +186,28 @@ test("active team lists stay separate from ended membership history", async () =
     );
     assert.equal(removeResponse.status, 204);
 
+    const [membershipAfterRemoval, invitationAfterRemoval] =
+      await prisma.$transaction([
+        prisma.teamMember.findUnique({
+          where: {
+            teamId_userId: {
+              teamId: memberTeam.id,
+              userId: subject.id,
+            },
+          },
+        }),
+        prisma.teamInvitation.findUnique({
+          where: {
+            teamId_inviteeId: {
+              teamId: memberTeam.id,
+              inviteeId: subject.id,
+            },
+          },
+        }),
+      ]);
+    assert.equal(membershipAfterRemoval, null);
+    assert.equal(invitationAfterRemoval, null);
+
     const teamsAfterRemoval = await request("GET", "/api/teams", subject.id);
     assert.equal(teamsAfterRemoval.status, 200);
     assert.deepEqual(
@@ -247,6 +269,28 @@ test("active team lists stay separate from ended membership history", async () =
     );
     assert.equal(leaveResponse.status, 204);
 
+    const [membershipAfterLeave, invitationAfterLeave] =
+      await prisma.$transaction([
+        prisma.teamMember.findUnique({
+          where: {
+            teamId_userId: {
+              teamId: memberTeam.id,
+              userId: subject.id,
+            },
+          },
+        }),
+        prisma.teamInvitation.findUnique({
+          where: {
+            teamId_inviteeId: {
+              teamId: memberTeam.id,
+              inviteeId: subject.id,
+            },
+          },
+        }),
+      ]);
+    assert.equal(membershipAfterLeave, null);
+    assert.equal(invitationAfterLeave, null);
+
     const historyAfterLeave = await request(
       "GET",
       "/api/teams/history",
@@ -274,6 +318,14 @@ test("active team lists stay separate from ended membership history", async () =
       { inviteeId: subject.id },
     );
     assert.equal(secondReinvitation.status, 201);
+    assert.equal(
+      secondReinvitation.body.status,
+      TeamInvitationStatus.PENDING,
+    );
+    assert.notEqual(
+      secondReinvitation.body.id,
+      firstReinvitation.body.id,
+    );
 
     const secondAcceptance = await request(
       "PATCH",
@@ -282,11 +334,26 @@ test("active team lists stay separate from ended membership history", async () =
     );
     assert.equal(secondAcceptance.status, 200);
     assert.equal(
-      await prisma.teamMember.count({
-        where: { teamId: memberTeam.id, userId: subject.id },
-      }),
-      1,
+      secondAcceptance.body.status,
+      TeamInvitationStatus.ACCEPTED,
     );
+
+    const rejoinedMembership = await prisma.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId: memberTeam.id,
+          userId: subject.id,
+        },
+      },
+    });
+    assert.equal(rejoinedMembership?.role, TeamRole.MEMBER);
+
+    const rejoinedTeam = await request(
+      "GET",
+      `/api/teams/${memberTeam.id}`,
+      subject.id,
+    );
+    assert.equal(rejoinedTeam.status, 200);
 
     const finalTeams = await request("GET", "/api/teams", subject.id);
     assert.deepEqual(teamIdsFrom(finalTeams), expectedActiveIds);

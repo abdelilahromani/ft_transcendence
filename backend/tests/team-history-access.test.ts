@@ -13,6 +13,7 @@ import app from "../src/app";
 import {
   ConversationType,
   GlobalRole,
+  TeamInvitationStatus,
   TeamMembershipEndReason,
   TeamRole,
 } from "../src/generated/prisma/enums";
@@ -244,11 +245,40 @@ test("historical membership never grants active team resources or socket rooms",
       },
     });
 
+    const legacyAcceptedInvitation = await prisma.teamInvitation.create({
+      data: {
+        teamId: team.id,
+        inviterId: admin.id,
+        inviteeId: formerMember.id,
+        status: TeamInvitationStatus.ACCEPTED,
+        respondedAt: new Date("2026-01-01T10:00:00.000Z"),
+      },
+    });
+
     assert.equal(
       await prisma.teamMember.count({
         where: { teamId: team.id, userId: formerMember.id },
       }),
       0,
+    );
+
+    const receivedInvitationsResponse = await request(
+      "/api/team-invitations/me",
+      formerMember.id,
+    );
+    assert.equal(receivedInvitationsResponse.status, 200);
+    const receivedInvitations =
+      (await receivedInvitationsResponse.json()) as Array<{
+        id: string;
+        status: TeamInvitationStatus;
+      }>;
+    assert.equal(
+      receivedInvitations.some(
+        ({ id, status }) =>
+          id === legacyAcceptedInvitation.id &&
+          status === TeamInvitationStatus.ACCEPTED,
+      ),
+      true,
     );
 
     const historyResponse = await request(

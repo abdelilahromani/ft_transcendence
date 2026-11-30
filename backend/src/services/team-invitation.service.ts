@@ -90,46 +90,56 @@ export async function sendTeamInvitationService(
     throw new UserNotFoundError();
   }
 
-  const existingMembership = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: data.inviteeId,
-      },
-    },
-    select: { userId: true },
-  });
-
-  if (existingMembership) {
-    throw new UserAlreadyMemberError();
-  }
-
-  const existingInvitation = await prisma.teamInvitation.findUnique({
-    where: {
-      teamId_inviteeId: {
-        teamId,
-        inviteeId: data.inviteeId,
-      },
-    },
-    select: { status: true },
-  });
-
-  if (existingInvitation?.status === TeamInvitationStatus.PENDING) {
-    throw new InvitationAlreadyPendingError();
-  }
-
-  if (existingInvitation) {
-    throw new InvitationAlreadyExistsError();
-  }
-
   try {
-    return await prisma.teamInvitation.create({
-      data: {
-        teamId,
-        inviterId,
-        inviteeId: data.inviteeId,
-      },
-      select: teamInvitationSelect,
+    return await prisma.$transaction(async (transaction) => {
+      const existingMembership = await transaction.teamMember.findUnique({
+        where: {
+          teamId_userId: {
+            teamId,
+            userId: data.inviteeId,
+          },
+        },
+        select: { userId: true },
+      });
+
+      if (existingMembership) {
+        throw new UserAlreadyMemberError();
+      }
+
+      const existingInvitation =
+        await transaction.teamInvitation.findUnique({
+          where: {
+            teamId_inviteeId: {
+              teamId,
+              inviteeId: data.inviteeId,
+            },
+          },
+          select: {
+            id: true,
+            status: true,
+          },
+        });
+
+      if (existingInvitation?.status === TeamInvitationStatus.PENDING) {
+        throw new InvitationAlreadyPendingError();
+      }
+
+      if (existingInvitation?.status === TeamInvitationStatus.ACCEPTED) {
+        await transaction.teamInvitation.delete({
+          where: { id: existingInvitation.id },
+        });
+      } else if (existingInvitation) {
+        throw new InvitationAlreadyExistsError();
+      }
+
+      return transaction.teamInvitation.create({
+        data: {
+          teamId,
+          inviterId,
+          inviteeId: data.inviteeId,
+        },
+        select: teamInvitationSelect,
+      });
     });
   } catch (error) {
     if (
