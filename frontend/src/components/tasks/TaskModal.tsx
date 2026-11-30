@@ -50,10 +50,7 @@ export default function TaskModal({
     user.memberships.some((member) => member.teamId === teamId),
   );
 
-  const now = new Date();
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
 
   const saveTask = useMutation({
     mutationFn: async () => {
@@ -86,9 +83,7 @@ export default function TaskModal({
     },
   });
 
-  const fieldErrors = saveTask.isError
-    ? getApiFieldErrors(saveTask.error)
-    : {};
+  const fieldErrors = saveTask.isError ? getApiFieldErrors(saveTask.error) : {};
   const formError = saveTask.isError
     ? getApiFormError(saveTask.error, "Failed to save task")
     : undefined;
@@ -145,10 +140,16 @@ export default function TaskModal({
               }}
               placeholder="Task title"
               aria-invalid={!!fieldErrors.title}
-              aria-describedby={fieldErrors.title ? "task-title-error" : undefined}
+              aria-describedby={
+                fieldErrors.title ? "task-title-error" : undefined
+              }
             />
             {fieldErrors.title && (
-              <p id="task-title-error" role="alert" className="mt-1 text-sm text-red-600">
+              <p
+                id="task-title-error"
+                role="alert"
+                className="mt-1 text-sm text-red-600"
+              >
                 {fieldErrors.title}
               </p>
             )}
@@ -213,7 +214,11 @@ export default function TaskModal({
                 )}
               </select>
               {fieldErrors.teamId && (
-                <p id="task-team-error" role="alert" className="mt-1 text-sm text-red-600">
+                <p
+                  id="task-team-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600"
+                >
                   {fieldErrors.teamId}
                 </p>
               )}
@@ -239,7 +244,11 @@ export default function TaskModal({
                 <option value="DONE">Done</option>
               </select>
               {fieldErrors.status && (
-                <p id="task-status-error" role="alert" className="mt-1 text-sm text-red-600">
+                <p
+                  id="task-status-error"
+                  role="alert"
+                  className="mt-1 text-sm text-red-600"
+                >
                   {fieldErrors.status}
                 </p>
               )}
