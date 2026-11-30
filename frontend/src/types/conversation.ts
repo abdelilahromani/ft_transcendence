@@ -31,6 +31,7 @@ export type Conversation = {
   members?: ConversationMember[];
   team?: ConversationTeam | null;
   lastMessage?: Message | null;
+  unreadCount?: number;
 };
 
 export type ConversationListResponse = {

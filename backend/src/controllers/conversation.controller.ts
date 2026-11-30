@@ -5,9 +5,16 @@ import {
   ConversationRecipientNotFoundError,
   createDirectConversationService,
   createTeamConversationService,
+  ConversationMessageNotFoundError,
   DirectConversationSelfError,
   listConversationsService,
+  markConversationReadService,
 } from "../services/conversation.service";
+import {
+  ConversationAccessDeniedError,
+  ConversationNotFoundError,
+  requireConversationAccess,
+} from "../services/conversation-access.service";
 import {
   TeamAccessDeniedError,
   TeamNotFoundError,
@@ -19,6 +26,49 @@ import {
 import { conversationRoom } from "../sockets/conversation.socket";
 import { userRoom } from "../sockets/presence.socket";
 import { teamRoom } from "../sockets/team.socket";
+import { conversationIdValidator } from "../validators/message.validator";
+
+export async function markConversationRead(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const userId = req.auth?.userId;
+  if (!userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
+  const conversationId = conversationIdValidator.safeParse(
+    req.params.conversationId,
+  );
+  const messageId = conversationIdValidator.safeParse(req.body?.messageId);
+  if (!conversationId.success || !messageId.success) {
+    res.status(400).json({ message: "Invalid conversation or message ID" });
+    return;
+  }
+
+  try {
+    await requireConversationAccess(conversationId.data, userId);
+    await markConversationReadService(
+      conversationId.data,
+      userId,
+      messageId.data,
+    );
+    res.status(204).end();
+  } catch (error) {
+    if (
+      error instanceof ConversationNotFoundError ||
+      error instanceof ConversationMessageNotFoundError
+    ) {
+      res.status(404).json({ message: error.message });
+    } else if (error instanceof ConversationAccessDeniedError) {
+      res.status(403).json({ message: error.message });
+    } else {
+      next(error);
+    }
+  }
+}
 
 export async function listConversations(
   req: Request,

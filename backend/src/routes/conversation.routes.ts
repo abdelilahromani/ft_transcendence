@@ -5,6 +5,7 @@ import {
   createDirectConversation,
   createTeamConversation,
   listConversations,
+  markConversationRead,
 } from "../controllers/conversation.controller";
 
 const router = Router();
@@ -14,6 +15,7 @@ router.use(requireAuth);
 router.get("/", listConversations);
 router.post("/direct", createDirectConversation);
 router.post("/team", createTeamConversation);
+router.post("/:conversationId/read", markConversationRead);
 
 router.use("/:conversationId/messages", messageRoutes);
 

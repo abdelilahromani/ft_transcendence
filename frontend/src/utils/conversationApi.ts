@@ -14,6 +14,13 @@ export async function getConversations() {
   return result.conversations;
 }
 
+export function markConversationRead(conversationId: string, messageId: string) {
+  return apiRequest<void>(`/conversations/${conversationId}/read`, {
+    method: "POST",
+    body: JSON.stringify({ messageId }),
+  });
+}
+
 // POST /api/conversations/direct
 export function createDirectConversation(
   data: CreateDirectConversationInput,

@@ -6,17 +6,19 @@ import {
   UsersRound,
 } from "lucide-react";
 import SidebarLink from "./SidebarLink";
+import NotificationBadge from "./NotificationBadge";
 import type { Team } from "../../types/team";
 import { getTeamColor, getTeamInitials } from "../../utils/teamDisplay";
 import { useCreateTeamConversation } from "../../hooks/useConversations";
 
 type Props = {
   team: Team;
+  unreadCount: number;
   expanded: boolean;
   onNavigate?: () => void;
 };
 
-export default function TeamSidebarItem({ team, expanded, onNavigate }: Props) {
+export default function TeamSidebarItem({ team, unreadCount, expanded, onNavigate }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const createTeamConversation = useCreateTeamConversation();
@@ -103,11 +105,12 @@ export default function TeamSidebarItem({ team, expanded, onNavigate }: Props) {
               aria-hidden="true"
             />
 
-            <span>
+            <span className="min-w-0 flex-1 truncate text-left">
               {createTeamConversation.isPending
                 ? "Opening chat..."
                 : "Team chat"}
             </span>
+            <NotificationBadge count={unreadCount} label="unread team messages" />
           </button>
           {createTeamConversation.isError && (
             <p

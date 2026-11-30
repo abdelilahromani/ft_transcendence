@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { UserRound, UsersRound } from "lucide-react";
 import type { Conversation } from "../../types/conversation";
 import { useRealtime } from "../../realtime/useRealtime";
+import NotificationBadge from "../layout/NotificationBadge";
 
 type ConversationListProps = {
   conversations: Conversation[];
@@ -123,10 +124,11 @@ export default function ConversationList({
               )}
             </div>
 
-            <span className="min-w-0 truncate">
+            <span className="min-w-0 flex-1 truncate">
               {display.name}
               {showOnline && <span className="sr-only"> (online)</span>}
             </span>
+            <NotificationBadge count={conversation.unreadCount ?? 0} label="unread messages" />
           </NavLink>
         );
       })}

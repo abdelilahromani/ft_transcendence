@@ -22,6 +22,7 @@ import { useTeams } from "../../hooks/useTeams";
 import AccountMenu from "../auth/AccountMenu";
 import { useMyTeamInvitations } from "../../hooks/useTeamInvitations";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { useConversations } from "../../hooks/useConversations";
 import {
   useAdminAccessRequests,
   useSynchronizeAdminAccessPermissions,
@@ -45,6 +46,11 @@ export default function AppSidebar({
   useSynchronizeAdminAccessPermissions(currentUser);
   const { data: teams = [], isPending, isError } = useTeams();
   const { data: invitations = [] } = useMyTeamInvitations();
+  const { data: conversations = [] } = useConversations();
+  const unreadMessageCount = conversations.reduce(
+    (count, conversation) => count + (conversation.unreadCount ?? 0),
+    0,
+  );
   const pendingInvitationCount = invitations.filter(
     (invitation) => invitation.status === "PENDING",
   ).length;
@@ -161,7 +167,14 @@ export default function AppSidebar({
           badgeLabel="pending team invitations"
           compact={desktopCollapsed}
         />
-        <SidebarLink to="/app/messages" icon={MessageSquare} label="Messages" compact={desktopCollapsed} />
+        <SidebarLink
+          to="/app/messages"
+          icon={MessageSquare}
+          label="Messages"
+          badge={unreadMessageCount}
+          badgeLabel="unread messages"
+          compact={desktopCollapsed}
+        />
         <SidebarLink
           to="/app/people"
           icon={UsersRound}
@@ -186,6 +199,7 @@ export default function AppSidebar({
         )}
         <TeamsSection
           teams={teams}
+          conversations={conversations}
           isLoading={isPending}
           hasError={isError}
           compact={desktopCollapsed}

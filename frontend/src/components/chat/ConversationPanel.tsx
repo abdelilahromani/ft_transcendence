@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import type { Conversation } from "../../types/conversation";
 import { useMessageHistory } from "../../hooks/useMessages";
+import { useMarkConversationRead } from "../../hooks/useConversations";
 import { useRealtime } from "../../realtime/useRealtime";
 import { getFriends } from "../../utils/friendsApi";
 import MessageList from "./MessageList";
@@ -53,6 +54,17 @@ export default function ConversationPanel({
     isFetchingNextPage,
     fetchNextPage,
   } = useMessageHistory(conversation.id);
+  const { mutate: markRead } = useMarkConversationRead();
+  const latestMessageId = data?.pages[0]?.messages.at(-1)?.id;
+
+  useEffect(() => {
+    if (latestMessageId) {
+      markRead({
+        conversationId: conversation.id,
+        messageId: latestMessageId,
+      });
+    }
+  }, [conversation.id, latestMessageId, markRead]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
