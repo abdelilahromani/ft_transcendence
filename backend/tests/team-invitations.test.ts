@@ -108,6 +108,10 @@ test("team invitations require acceptance before membership", async () => {
       "invitation_cancelled",
       suffix,
     );
+    const formerMember = await createUser(
+      "invitation_former_member",
+      suffix,
+    );
     users.push(
       admin,
       manager,
@@ -116,6 +120,7 @@ test("team invitations require acceptance before membership", async () => {
       acceptedInvitee,
       refusedInvitee,
       cancelledInvitee,
+      formerMember,
     );
 
     const team = await prisma.team.create({
@@ -213,6 +218,50 @@ test("team invitations require acceptance before membership", async () => {
       { inviteeId: member.id },
     );
     assert.equal(existingMemberInvite.status, 409);
+
+    const staleAcceptedInvitation = await prisma.teamInvitation.create({
+      data: {
+        teamId,
+        inviterId: admin.id,
+        inviteeId: formerMember.id,
+        status: TeamInvitationStatus.ACCEPTED,
+        respondedAt: new Date(),
+      },
+    });
+    const formerMemberReinvitation = await request(
+      "POST",
+      invitationsPath,
+      admin.id,
+      { inviteeId: formerMember.id },
+    );
+    assert.equal(formerMemberReinvitation.status, 201);
+    assert.equal(
+      formerMemberReinvitation.body.status,
+      TeamInvitationStatus.PENDING,
+    );
+    assert.notEqual(
+      formerMemberReinvitation.body.id,
+      staleAcceptedInvitation.id,
+    );
+    assert.equal(
+      await prisma.teamInvitation.findUnique({
+        where: { id: staleAcceptedInvitation.id },
+      }),
+      null,
+    );
+    assert.equal(
+      await prisma.teamInvitation.count({
+        where: { teamId, inviteeId: formerMember.id },
+      }),
+      1,
+    );
+
+    const cancelFormerMemberReinvitation = await request(
+      "DELETE",
+      `/api/team-invitations/${formerMemberReinvitation.body.id}`,
+      admin.id,
+    );
+    assert.equal(cancelFormerMemberReinvitation.status, 204);
 
     const adminInvitation = await request(
       "POST",
