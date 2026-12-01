@@ -63,7 +63,6 @@ export default function AppSidebar({
   const { data: friendRequests = [] } = useQuery({
     queryKey: ["friendRequests"],
     queryFn: getPendingFriendRequests,
-    refetchInterval: 5000,
   });
 
   const pendingFriendRequestCount = friendRequests.length;

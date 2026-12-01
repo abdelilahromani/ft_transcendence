@@ -61,6 +61,11 @@ export function RealtimeProvider({
       void queryClient.invalidateQueries({
         queryKey: teamInvitationKeys.all,
       });
+      void queryClient.invalidateQueries({ queryKey: ["friends"] });
+      void queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["outgoingFriendRequests"],
+      });
     }
 
     function handleDisconnect() {
@@ -89,6 +94,14 @@ export function RealtimeProvider({
     function handleConversationCreated() {
       void queryClient.invalidateQueries({
         queryKey: conversationKeys.list(),
+      });
+    }
+
+    function handleFriendshipChanged() {
+      void queryClient.invalidateQueries({ queryKey: ["friends"] });
+      void queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["outgoingFriendRequests"],
       });
     }
 
@@ -182,6 +195,7 @@ export function RealtimeProvider({
     socket.on("connect_error", handleConnectError);
     socket.on("message:created", handleMessageCreated);
     socket.on("conversation:created", handleConversationCreated);
+    socket.on("friendship:changed", handleFriendshipChanged);
     socket.on("presence:snapshot", handlePresenceSnapshot);
     socket.on("presence:changed", handlePresenceChanged);
     socket.on("task:created", handleTaskChanged);
@@ -201,6 +215,7 @@ export function RealtimeProvider({
       socket.off("connect_error", handleConnectError);
       socket.off("message:created", handleMessageCreated);
       socket.off("conversation:created", handleConversationCreated);
+      socket.off("friendship:changed", handleFriendshipChanged);
       socket.off("presence:snapshot", handlePresenceSnapshot);
       socket.off("presence:changed", handlePresenceChanged);
       socket.off("task:created", handleTaskChanged);

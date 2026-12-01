@@ -18,6 +18,7 @@ type TeamCacheEvent = {
 type ServerToClientEvents = {
   "message:created": (message: Message) => void;
   "conversation:created": (conversation: Conversation) => void;
+  "friendship:changed": (data: { friendshipId: string }) => void;
 
   "presence:snapshot": (data: {
     onlineUserIds: string[];
