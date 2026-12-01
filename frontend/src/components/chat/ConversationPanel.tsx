@@ -260,6 +260,7 @@ export default function ConversationPanel({
 
       <footer className="border-t border-gray-200 px-3 py-4 sm:px-6">
         <MessageComposer
+          key={conversation.id}
           conversationId={conversation.id}
           recipientName={title}
           isTeam={conversation.type === "TEAM"}

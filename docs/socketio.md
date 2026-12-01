@@ -148,6 +148,8 @@ Presence visibility uses accepted friendships from PostgreSQL. On connection, a 
 
 When a friendship is accepted or removed, HTTP controllers call the `refreshPresenceSnapshots` function stored on Express. Both users' personal rooms receive recalculated snapshots, so all tabs update.
 
+Friendship create, accept, reject, cancel, and remove actions also emit `friendship:changed` to both participants' personal rooms after the database change succeeds. `RealtimeProvider` invalidates the friends, incoming requests, and outgoing requests queries; the People page and sidebar badge then refetch current data. The sidebar does not poll for requests. A reconnect triggers the same refetch to recover changes missed while offline.
+
 This store is in memory. It resets on restart and does not coordinate multiple backend replicas.
 
 ## Acknowledgements and error handling
@@ -172,6 +174,7 @@ The optional callback gives the initiating client a request-like result. Unexpec
 | Client → server | `team:leave` | `{ teamId }`; room leave | Calling socket |
 | Server → client | `presence:snapshot` | `{ onlineUserIds }` | One socket or all sockets of refreshed user |
 | Server → client | `presence:changed` | `{ userId, status }` | Accepted friends' personal rooms |
+| Server → client | `friendship:changed` | `{ friendshipId }`; refetch friendship lists | Both participants' personal rooms |
 | Server → client | `conversation:created` | Persisted conversation | Participant personal rooms or team room |
 | Server → client | `message:created` | Persisted message plus sender display data | Conversation room |
 | Server → client | `task:created` | Persisted task | Team room |
@@ -183,7 +186,7 @@ There is no client-to-server “send message” socket event. Message writes use
 
 ## Reconnection and missed events
 
-The Socket.IO client library can reconnect automatically, but server state is rebuilt from JWT and PostgreSQL. The backend does not replay events missed while disconnected. Durable clients must refetch conversation/message/task state after reconnect. Presence sends a fresh snapshot, which is a state recovery mechanism rather than an event replay.
+The Socket.IO client library can reconnect automatically, but server state is rebuilt from JWT and PostgreSQL. The backend does not replay events missed while disconnected. Durable clients must refetch conversation, message, task, and friendship state after reconnect. Presence sends a fresh snapshot, which is a state recovery mechanism rather than an event replay.
 
 ## Security and operational limits
 

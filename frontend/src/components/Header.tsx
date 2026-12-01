@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 
 type HeaderProps = {
   children?: ReactNode;
+  isAuthenticated: boolean;
+  isCheckingSession: boolean;
 };
 
-export default function Header({ children }: HeaderProps) {
+export default function Header({ children, isAuthenticated, isCheckingSession }: HeaderProps) {
   return (
     <header className="relative isolate overflow-hidden bg-[#17172c] text-white">
       {/* gradient bg */}
@@ -88,12 +90,14 @@ export default function Header({ children }: HeaderProps) {
         </div>
 
         <div className="flex items-center gap-7">
-          <Link
-            className="text-[13px] font-semibold hover:text-orange-400"
-            to="/login"
-          >
-            Sign in
-          </Link>
+          {!isCheckingSession && (
+            <Link
+              className="text-[13px] font-semibold hover:text-orange-400"
+              to={isAuthenticated ? "/app" : "/login"}
+            >
+              {isAuthenticated ? "Dashboard" : "Sign in"}
+            </Link>
+          )}
         </div>
       </nav>
 

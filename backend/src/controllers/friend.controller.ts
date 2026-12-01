@@ -6,6 +6,8 @@ import {
 
 import { sendFriendRequestSchema } from "../validators/friend.validator";
 import z from "zod";
+import type { Server } from "socket.io";
+import { userRoom } from "../sockets/presence.socket";
 import {
   acceptFriendRequestService,
   AlreadyFriendsError, 
@@ -25,6 +27,17 @@ import {
   cancelFriendRequestService,
   NotRequestSenderError,
 } from "../services/friend.service";
+
+function notifyFriendshipChanged(
+  req: Request,
+  friendship: { id: string; requestorId: string; receiverId: string },
+) {
+  const io = req.app.get("io") as Server | undefined;
+  io?.to([
+    userRoom(friendship.requestorId),
+    userRoom(friendship.receiverId),
+  ]).emit("friendship:changed", { friendshipId: friendship.id });
+}
 
 export async function sendFriendRequest(
   req: Request,
@@ -49,6 +62,8 @@ export async function sendFriendRequest(
       senderId,
       result.data.receiverId
     );
+
+    notifyFriendshipChanged(req, friendship);
 
     return res.status(201).json({
       message: "Friend request sent successfully",
@@ -109,6 +124,7 @@ export async function acceptFriendRequest(
       receiverId,
       result.data
     );
+    notifyFriendshipChanged(req, friendship);
     const refresh = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
       | undefined;
@@ -178,6 +194,7 @@ export async function rejectFriendRequest(
       receiverId,
       result.data
     );
+    notifyFriendshipChanged(req, deletedFriendship);
     return res.status(200).json({
       message: "Friend request rejected",
       friendship: deletedFriendship
@@ -252,6 +269,7 @@ export async function removeFriend(
       userId,
       result.data
     );
+    notifyFriendshipChanged(req, deletedFriendship);
     const refresh = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
       | undefined;
@@ -351,10 +369,11 @@ export async function cancelFriendRequest(
       });
     }
 
-    await cancelFriendRequestService(
+    const cancelledFriendship = await cancelFriendRequestService(
       senderId,
       result.data
     );
+    notifyFriendshipChanged(req, cancelledFriendship);
 
     return res.status(200).json({
       message: "Friend request cancelled successfully",
