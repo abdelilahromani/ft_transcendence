@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { createPortal } from "react-dom";
 import {
   logoutUser,
   type AuthUser,
@@ -132,8 +133,8 @@ export default function AccountMenu({
         />
       </button>
 
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      {confirmOpen && createPortal(
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
@@ -177,7 +178,8 @@ export default function AccountMenu({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
