@@ -9,6 +9,7 @@ import {
 import {
   authKeys,
   loginUser,
+  EmailNotVerifiedError,
 } from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
@@ -31,6 +32,8 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [verificationEmail, setVerificationEmail] =
+    useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { data: currentUser, isPending: isCheckingSession } = useQuery({
     ...currentUserQueryOptions,
@@ -55,11 +58,11 @@ export default function Login() {
   }
 
   async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+    event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
+    setVerificationEmail(null);
     setLoading(true);
 
     try {
@@ -70,7 +73,10 @@ export default function Login() {
 
       navigate("/app");
     } catch (error) {
-      if (error instanceof Error) {
+      if (error instanceof EmailNotVerifiedError) {
+        setError(error.message);
+        setVerificationEmail(email);
+      } else if (error instanceof Error) {
         setError(error.message);
       } else {
         setError("Login failed");
@@ -145,9 +151,21 @@ export default function Login() {
       </div>
 
         {error && (
-          <p role="alert" className="text-[13px] text-red-600">
-            {error}
-          </p>
+          <div className="space-y-1">
+            <p role="alert" className="text-[13px] text-red-600">
+              {error}
+            </p>
+
+            {verificationEmail && verificationEmail === email && (
+              <Link
+                to="/check-email"
+                state={{ email: verificationEmail }}
+                className="inline-block text-[13px] font-semibold text-[#E85A2A] hover:underline"
+              >
+                Verify your email
+              </Link>
+            )}
+          </div>
         )}
 
         <AuthSubmitButton
