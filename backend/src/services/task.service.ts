@@ -168,9 +168,12 @@ export async function getTasksService(userId: string, query: TasksQueryInput) {
   const [tasks, total, teamAccess] = await Promise.all([
     prisma.task.findMany({
       where,
-      orderBy: query.sort
-        ? { [query.sort]: query.order ?? "asc" }
-        : { createdAt: "desc" },
+      orderBy: [
+        query.sort
+          ? { [query.sort]: query.order ?? "asc" }
+          : { createdAt: "desc" },
+        { id: "asc" },
+      ],
       skip,
       take: limit,
       include: {
