@@ -25,6 +25,7 @@ import AdminConsole from "./pages/app/AdminConsole";
 import AdminRoute from "./components/AdminRoute";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
   return (
@@ -70,6 +71,7 @@ export default function App() {
           </Route>
         </Route>
       </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

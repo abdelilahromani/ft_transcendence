@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useNavigate,
   Link,
+  Navigate,
   useSearchParams,
 } from "react-router-dom";
 import {
@@ -12,6 +13,7 @@ import {
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
+import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
 const oauthErrorMessages: Record<string, string> = {
   invalid_callback: "The 42 sign-in response was incomplete. Please try again.",
@@ -30,6 +32,10 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { data: currentUser, isPending: isCheckingSession } = useQuery({
+    ...currentUserQueryOptions,
+    refetchInterval: false,
+  });
   const oauthErrorCode = searchParams.get("oauthError");
   const oauthError = oauthErrorCode
     ? oauthErrorMessages[oauthErrorCode] ??
@@ -72,6 +78,14 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (isCheckingSession) {
+    return <p role="status">Checking your session...</p>;
+  }
+
+  if (currentUser) {
+    return <Navigate to="/app" replace />;
   }
 
   return (

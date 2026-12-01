@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import Header from "../components/Header";
+import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
 const features = [
   {
@@ -53,9 +55,14 @@ const features = [
 ];
 
 export default function Home() {
+  const { data: currentUser, isPending } = useQuery({
+    ...currentUserQueryOptions,
+    refetchInterval: false,
+  });
+
   return (
     <div className="min-h-screen bg-[#f7f8fa] text-[#19192f]">
-      <Header>
+      <Header isAuthenticated={Boolean(currentUser)} isCheckingSession={isPending}>
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:grid-cols-2 md:pb-24 md:pt-20">
           <div>
             <p className="mb-5 text-xs font-semibold uppercase tracking-[0.25em] text-yellow-300">
@@ -74,19 +81,24 @@ export default function Home() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                to="/register"
-                className="rounded-md bg-[#ff7547] px-5 py-3 text-sm font-semibold text-[#19192f] transition hover:bg-orange-300"
-              >
-                Create your account →
-              </Link>
-
-              <Link
-                to="/login"
-                className="text-sm font-semibold text-white underline-offset-4 hover:underline"
-              >
-                Already have an account? Sign in
-              </Link>
+              {!isPending && (
+                <>
+                  <Link
+                    to={currentUser ? "/app" : "/register"}
+                    className="rounded-md bg-[#ff7547] px-5 py-3 text-sm font-semibold text-[#19192f] transition hover:bg-orange-300"
+                  >
+                    {currentUser ? "Open dashboard →" : "Create your account →"}
+                  </Link>
+                  {!currentUser && (
+                    <Link
+                      to="/login"
+                      className="text-sm font-semibold text-white underline-offset-4 hover:underline"
+                    >
+                      Already have an account? Sign in
+                    </Link>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
@@ -247,10 +259,10 @@ export default function Home() {
                 open conversations and friend presence up to date.
               </p>
               <Link
-                to="/register"
+                to={currentUser ? "/app" : "/register"}
                 className="inline-block font-semibold text-orange-700 hover:underline"
               >
-                Get started →
+                {currentUser ? "Open dashboard →" : "Get started →"}
               </Link>
             </div>
           </div>
