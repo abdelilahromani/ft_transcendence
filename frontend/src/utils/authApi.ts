@@ -40,6 +40,13 @@ export class AuthenticationRequiredError extends Error {
   }
 }
 
+export class EmailNotVerifiedError extends Error {
+  constructor() {
+    super("Please verify your email before signing in");
+    this.name = "EmailNotVerifiedError";
+  }
+}
+
 export async function loginUser(
   data: LoginInput
 ): Promise<AuthUser> {
@@ -51,6 +58,10 @@ export async function loginUser(
     },
     body: JSON.stringify(data)
   });
+
+  if (response.status === 403) {
+    throw new EmailNotVerifiedError();
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
