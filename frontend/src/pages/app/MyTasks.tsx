@@ -30,7 +30,7 @@ export default function MyTasks() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [team, setTeam] = useState("");
-  const [assignee, setAssignee] = useState("");
+  const [assignee, setAssignee] = useState("me");
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("deadline");
   const [page, setPage] = useState(1);
@@ -125,7 +125,7 @@ export default function MyTasks() {
     setSearch("");
     setDebouncedSearch("");
     setTeam("");
-    setAssignee("");
+    setAssignee("me");
     setStatus("");
     setDeadline("");
     setDeadlineFrom("");
@@ -192,7 +192,7 @@ export default function MyTasks() {
             value={team}
             onChange={(value) => {
               setTeam(value);
-              setAssignee("");
+              setAssignee("me");
               setPage(1);
             }}
             options={[
