@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-
 import type { Task, TaskStatus, TasksResponse } from "../../types/task";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { X } from "lucide-react";
 import {
   apiRequest,
   getApiFieldErrors,
@@ -53,35 +52,39 @@ export default function TaskModal({
   const today = new Date().toISOString().slice(0, 10);
 
   const saveTask = useMutation({
-    mutationFn: async () => {
-      const body =
-        isEdit && !canManage
-          ? { status }
-          : {
-              title: title.trim(),
-              description,
-              status,
-              assigneeId: assigneeId || null,
-              deadline: deadline
-                ? new Date(`${deadline}T12:00:00Z`).toISOString()
-                : null,
-              ...(!isEdit ? { teamId } : {}),
-            };
-
-      return apiRequest<{ task: Task }>(
-        isEdit ? `/tasks/${task!.id}` : "/tasks",
-        {
-          method: isEdit ? "PUT" : "POST",
-          body: JSON.stringify(body),
-        },
-      );
-    },
-
+    mutationFn: (body: Record<string, unknown>) =>
+      apiRequest<{ task: Task }>(isEdit ? `/tasks/${task!.id}` : "/tasks", {
+        method: isEdit ? "PUT" : "POST",
+        body: JSON.stringify(body),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       onClose();
     },
   });
+
+  function handleSubmit() {
+    if (isEdit && !canEditStatus) return;
+
+    const body: Record<string, unknown> = {};
+    const dateValue = deadline ? `${deadline}T12:00:00.000Z` : null;
+
+    if (!task) {
+      Object.assign(body, { title: title.trim(), description, status, teamId,
+        assigneeId: assigneeId || null, deadline: dateValue });
+    } else {
+      if (status !== task.status) body.status = status;
+      if (canManage) {
+        if (title.trim() !== task.title) body.title = title.trim();
+        if (description !== (task.description ?? "")) body.description = description;
+        if (assigneeId !== (task.assigneeId ?? "")) body.assigneeId = assigneeId || null;
+        if (deadline !== (task.deadline?.slice(0, 10) ?? "")) body.deadline = dateValue;
+      }
+    }
+
+    if (task && Object.keys(body).length === 0) return onClose();
+    saveTask.mutate(body);
+  }
 
   const fieldErrors = saveTask.isError ? getApiFieldErrors(saveTask.error) : {};
   const formError = saveTask.isError
@@ -124,7 +127,7 @@ export default function TaskModal({
           className="max-h-[75vh] space-y-4 overflow-y-auto p-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!isEdit || canEditStatus) saveTask.mutate();
+            handleSubmit();
           }}
         >
           <div>
@@ -291,7 +294,9 @@ export default function TaskModal({
               <label className="mb-1 block text-sm font-medium">Deadline</label>
               <input
                 type="date"
-                min={today}
+                min={isEdit && deadline === task?.deadline?.slice(0, 10)
+                  ? undefined
+                  : today}
                 disabled={isEdit && !canManage}
                 className={fieldClass("deadline")}
                 value={deadline}
