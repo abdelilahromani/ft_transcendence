@@ -62,6 +62,21 @@ test("only the receiver sees pending friend requests", async () => {
 
     assert.equal(created.status, 201);
 
+    const friendAlert = await prisma.notification.findFirst({
+      where: {
+        recipientId: receiver.id,
+        actorId: sender.id,
+        eventType: "FRIEND_REQUEST_CREATED",
+      },
+    });
+    assert.equal(friendAlert?.targetPath, "/app/people");
+    assert.equal(
+      await prisma.notification.count({
+        where: { recipientId: sender.id, eventType: "FRIEND_REQUEST_CREATED" },
+      }),
+      0,
+    );
+
     // Receiver should see the request
     const response = await fetch(
       `${baseUrl}/api/friends/requests`,

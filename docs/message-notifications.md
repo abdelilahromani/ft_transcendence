@@ -71,6 +71,6 @@ After the read request succeeds, the frontend refetches the conversation list an
 
 Socket.IO events are not a durable notification queue. A disconnected browser can miss `message:created`. On reconnect, `RealtimeProvider` invalidates conversation and message queries, and REST loads the saved state. A normal page refresh also reloads the counts.
 
-These are **in-app unread badges**. There are no operating-system push notifications, browser notification popups, emails, or separate notification rows. A read action refreshes the tab that made it; another already-open tab does not currently receive a dedicated `conversation:read` event.
+These are **chat unread badges**. Chat messages do not create separate inbox rows; saved alerts for other actions are documented in [Notifications](notifications.md). There are no operating-system push notifications, browser notification popups, or emails. A chat read action refreshes the tab that made it; another already-open tab does not currently receive a dedicated `conversation:read` event.
 
 [`conversations.test.ts`](../backend/tests/conversations.test.ts) covers direct and team counts, clearing a read count, a newer message after reading, and unauthorized read attempts. For the broader chat architecture, see [Chat and real-time workflows](chat-realtime.md) and [Socket.IO](socketio.md).

@@ -1,4 +1,4 @@
-import { ConversationType, GlobalRole } from "../generated/prisma/enums";
+import { ConversationType, GlobalRole, RequestStatus } from "../generated/prisma/enums";
 import { Prisma } from "../generated/prisma/client";
 import type {
   AdminUsersQueryInput,
@@ -12,6 +12,7 @@ import {
   canManagePlatformUsers,
   isSystemAdmin,
 } from "./global-permission.service";
+import { createNotificationService } from "./notification.service";
 
 async function runSystemAdminMutation<T>(
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
@@ -127,6 +128,7 @@ export async function deleteAdminUserService(
     const user = await tx.user.findUnique({
       where: { id: userId },
       select: {
+        username: true,
         globalRole: true,
         avatarUrl: true,
         administeredTeams: {
@@ -134,10 +136,10 @@ export async function deleteAdminUserService(
           take: 1,
         },
         sentFriends: {
-          select: { receiverId: true },
+          select: { receiverId: true, status: true },
         },
         receivedFriends: {
-          select: { requestorId: true },
+          select: { requestorId: true, status: true },
         },
         conversations: {
           where: {
@@ -187,36 +189,77 @@ export async function deleteAdminUserService(
       });
     }
 
+    const affectedFriendIds = [
+      ...new Set([
+        ...user.sentFriends.map((friendship) => friendship.receiverId),
+        ...user.receivedFriends.map((friendship) => friendship.requestorId),
+      ]),
+    ];
+    const acceptedFriendIds = [
+      ...new Set([
+        ...user.sentFriends
+          .filter((friendship) => friendship.status === RequestStatus.ACCEPTED)
+          .map((friendship) => friendship.receiverId),
+        ...user.receivedFriends
+          .filter((friendship) => friendship.status === RequestStatus.ACCEPTED)
+          .map((friendship) => friendship.requestorId),
+      ]),
+    ];
     await tx.user.delete({ where: { id: userId } });
+    const notifications = [];
+    for (const friendId of acceptedFriendIds) {
+      notifications.push(
+        await createNotificationService(
+          {
+            recipientId: friendId,
+            actorId: currentUserId,
+            eventType: "FRIEND_ACCOUNT_DELETED",
+            title: "Friend account removed",
+            body: `${user.username}'s account was removed.`,
+            targetPath: "/app/people",
+          },
+          tx,
+        ),
+      );
+    }
 
-    return {
-      avatarUrl: user.avatarUrl,
-      affectedFriendIds: [
-        ...new Set([
-          ...user.sentFriends.map((friendship) => friendship.receiverId),
-          ...user.receivedFriends.map((friendship) => friendship.requestorId),
-        ]),
-      ],
-    };
+    return { avatarUrl: user.avatarUrl, affectedFriendIds, notifications };
   });
 }
 
 export async function updateAdminUserService(
   userId: string,
+  currentUserId: string,
   data: UpdateAdminUserInput,
 ) {
   try {
-    return await prisma.user.update({
-      where: { id: userId },
-      data,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        avatarUrl: true,
-        globalRole: true,
-        createdAt: true,
-      },
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: userId },
+        data,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatarUrl: true,
+          globalRole: true,
+          createdAt: true,
+        },
+      });
+      const notification = userId !== currentUserId
+        ? await createNotificationService(
+            {
+              recipientId: userId,
+              actorId: currentUserId,
+              eventType: "ACCOUNT_UPDATED_BY_ADMIN",
+              title: "Account details updated",
+              body: "A System Admin updated your account details.",
+              targetPath: "/app/profile",
+            },
+            tx,
+          )
+        : null;
+      return { user, notification };
     });
   } catch (error) {
     if (
@@ -314,7 +357,7 @@ export async function updateAdminUserRoleService(
       throw new AdminRoleChangeConflictError();
     }
 
-    return tx.user.findUniqueOrThrow({
+    const updatedUser = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
         id: true,
@@ -325,6 +368,20 @@ export async function updateAdminUserRoleService(
         createdAt: true,
       },
     });
+    const notification = userId !== currentUserId
+      ? await createNotificationService(
+          {
+            recipientId: userId,
+            actorId: currentUserId,
+            eventType: "GLOBAL_ROLE_UPDATED",
+            title: "Account role changed",
+            body: `Your account role is now ${data.globalRole}.`,
+            targetPath: "/app/profile",
+          },
+          tx,
+        )
+      : null;
+    return { user: updatedUser, notification };
   });
 }
 

@@ -546,6 +546,19 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(guestLeave.status, 204);
 
+    const leaveAlerts = await prisma.notification.findMany({
+      where: {
+        recipientId: teamAdmin.id,
+        eventType: "TEAM_MEMBER_LEFT",
+        actorId: { in: [manager.id, guest.id] },
+      },
+      select: { actorId: true },
+    });
+    assert.deepEqual(
+      new Set(leaveAlerts.map((alert) => alert.actorId)),
+      new Set([manager.id, guest.id]),
+    );
+
     const leaveEndedAt = new Date();
 
     const membership = await prisma.teamMember.findUnique({

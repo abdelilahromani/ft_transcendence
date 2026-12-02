@@ -7,7 +7,9 @@ import {
 import { sendFriendRequestSchema } from "../validators/friend.validator";
 import z from "zod";
 import type { Server } from "socket.io";
+import type { Notification } from "../generated/prisma/client";
 import { userRoom } from "../sockets/presence.socket";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 import {
   acceptFriendRequestService,
   AlreadyFriendsError, 
@@ -31,12 +33,14 @@ import {
 function notifyFriendshipChanged(
   req: Request,
   friendship: { id: string; requestorId: string; receiverId: string },
+  notification: Notification,
 ) {
   const io = req.app.get("io") as Server | undefined;
   io?.to([
     userRoom(friendship.requestorId),
     userRoom(friendship.receiverId),
   ]).emit("friendship:changed", { friendshipId: friendship.id });
+  if (io) emitNotificationCreated(io, notification);
 }
 
 export async function sendFriendRequest(
@@ -58,12 +62,12 @@ export async function sendFriendRequest(
         details: z.flattenError(result.error)
       });
     }
-    const friendship = await sendFriendRequestService(
+    const { notification, ...friendship } = await sendFriendRequestService(
       senderId,
       result.data.receiverId
     );
 
-    notifyFriendshipChanged(req, friendship);
+    notifyFriendshipChanged(req, friendship, notification);
 
     return res.status(201).json({
       message: "Friend request sent successfully",
@@ -120,11 +124,11 @@ export async function acceptFriendRequest(
         message: "Invalid friendship ID"
       });
     }
-    const friendship = await acceptFriendRequestService(
+    const { notification, ...friendship } = await acceptFriendRequestService(
       receiverId,
       result.data
     );
-    notifyFriendshipChanged(req, friendship);
+    notifyFriendshipChanged(req, friendship, notification);
     const refresh = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
       | undefined;
@@ -190,11 +194,11 @@ export async function rejectFriendRequest(
       });
     }
 
-    const deletedFriendship = await rejectFriendRequestService(
+    const { notification, ...deletedFriendship } = await rejectFriendRequestService(
       receiverId,
       result.data
     );
-    notifyFriendshipChanged(req, deletedFriendship);
+    notifyFriendshipChanged(req, deletedFriendship, notification);
     return res.status(200).json({
       message: "Friend request rejected",
       friendship: deletedFriendship
@@ -265,11 +269,11 @@ export async function removeFriend(
         message: "Invalid friend ID"
       });
     }
-    const deletedFriendship = await removeFriendService(
+    const { notification, ...deletedFriendship } = await removeFriendService(
       userId,
       result.data
     );
-    notifyFriendshipChanged(req, deletedFriendship);
+    notifyFriendshipChanged(req, deletedFriendship, notification);
     const refresh = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
       | undefined;
@@ -369,11 +373,11 @@ export async function cancelFriendRequest(
       });
     }
 
-    const cancelledFriendship = await cancelFriendRequestService(
+    const { notification, ...cancelledFriendship } = await cancelFriendRequestService(
       senderId,
       result.data
     );
-    notifyFriendshipChanged(req, cancelledFriendship);
+    notifyFriendshipChanged(req, cancelledFriendship, notification);
 
     return res.status(200).json({
       message: "Friend request cancelled successfully",

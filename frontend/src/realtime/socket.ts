@@ -1,6 +1,7 @@
 import { io, type Socket } from "socket.io-client";
 import type { Conversation } from "../types/conversation";
 import type { Message } from "../types/message";
+import type { AppNotification } from "../types/notification";
 
 type RoomAcknowledgement =
   | { ok: true }
@@ -19,6 +20,8 @@ type ServerToClientEvents = {
   "message:created": (message: Message) => void;
   "conversation:created": (conversation: Conversation) => void;
   "friendship:changed": (data: { friendshipId: string }) => void;
+  "notification:created": (notification: AppNotification) => void;
+  "admin-access-request:changed": () => void;
 
   "presence:snapshot": (data: {
     onlineUserIds: string[];

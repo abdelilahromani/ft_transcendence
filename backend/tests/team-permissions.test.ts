@@ -232,6 +232,26 @@ test("team API applies global and team permissions together", async () => {
       name: `Updated permission test ${suffix}`,
     });
     assert.equal(teamAdminUpdate.status, 200);
+    assert.equal("notifications" in teamAdminUpdate.body, false);
+    const updatedTeamAlerts = await prisma.notification.findMany({
+      where: { actorId: teamAdmin.id, eventType: "TEAM_UPDATED" },
+      select: { recipientId: true },
+    });
+    assert.deepEqual(
+      new Set(updatedTeamAlerts.map((alert) => alert.recipientId)),
+      new Set([manager.id, member.id, guest.id, adminMember.id, candidate.id]),
+    );
+    const unchangedTeam = await request("PATCH", teamPath, teamAdmin.id, {
+      name: teamAdminUpdate.body.name,
+    });
+    assert.equal(unchangedTeam.status, 200);
+    assert.equal(unchangedTeam.body.updatedAt, teamAdminUpdate.body.updatedAt);
+    assert.equal(
+      await prisma.notification.count({
+        where: { actorId: teamAdmin.id, eventType: "TEAM_UPDATED" },
+      }),
+      updatedTeamAlerts.length,
+    );
 
     const teamAdminRoleChange = await request(
       "PATCH",
@@ -243,6 +263,14 @@ test("team API applies global and team permissions together", async () => {
 
     const deleteTeam = await request("DELETE", teamPath, teamAdmin.id);
     assert.equal(deleteTeam.status, 204);
+    const deletedTeamAlerts = await prisma.notification.findMany({
+      where: { actorId: teamAdmin.id, eventType: "TEAM_DELETED" },
+      select: { recipientId: true },
+    });
+    assert.deepEqual(
+      new Set(deletedTeamAlerts.map((alert) => alert.recipientId)),
+      new Set([manager.id, member.id, guest.id, adminMember.id, candidate.id]),
+    );
     teamId = undefined;
   } finally {
     if (teamId) {

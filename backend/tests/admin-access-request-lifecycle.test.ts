@@ -16,6 +16,12 @@ process.env.JWT_SECRET = jwtSecret;
 test("Admin access requests enforce permissions through the full lifecycle", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
+  const socketEvents: { room: string; event: string }[] = [];
+  app.set("io", {
+    to: (room: string) => ({
+      emit: (event: string) => socketEvents.push({ room, event }),
+    }),
+  });
   const server = createServer(app);
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -86,6 +92,10 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
     assert.equal(created.status, 201);
     assert.equal(created.body.request.requesterId, requester.id);
     assert.equal(created.body.request.status, AdminAccessRequestStatus.PENDING);
+    assert.equal("adminIds" in created.body.request, false);
+    assert.ok(socketEvents.some(({ room, event }) =>
+      room === `user:${reviewer.id}` && event === "admin-access-request:changed"
+    ));
     const firstRequestId = created.body.request.id as string;
 
     const duplicate = await api("", {
@@ -127,6 +137,7 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
       true,
     );
 
+    socketEvents.length = 0;
     const rejected = await api(`/${firstRequestId}/reject`, {
       userId: reviewer.id,
       method: "PATCH",
@@ -138,6 +149,9 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
       AdminAccessRequestStatus.REJECTED,
     );
     assert.equal(rejected.body.request.reviewedById, reviewer.id);
+    assert.ok(socketEvents.some(({ room, event }) =>
+      room === `user:${reviewer.id}` && event === "admin-access-request:changed"
+    ));
     assert.equal(
       rejected.body.request.reviewNote,
       "More justification is required",
@@ -170,12 +184,16 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
     const secondRequestId = resubmitted.body.request.id as string;
     assert.notEqual(secondRequestId, firstRequestId);
 
+    socketEvents.length = 0;
     const approved = await api(`/${secondRequestId}/approve`, {
       userId: reviewer.id,
       method: "PATCH",
       body: { reviewNote: "Approved after the second review" },
     });
     assert.equal(approved.status, 200);
+    assert.ok(socketEvents.some(({ room, event }) =>
+      room === `user:${reviewer.id}` && event === "admin-access-request:changed"
+    ));
     assert.equal(
       approved.body.request.status,
       AdminAccessRequestStatus.APPROVED,
@@ -237,6 +255,7 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
       2,
     );
   } finally {
+    app.set("io", undefined);
     if (userIds.length > 0) {
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     }

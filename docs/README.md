@@ -39,6 +39,8 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 13. [Docker and Nginx](docker-nginx.md) — containers, reverse proxying, storage, startup, and networking.
 14. [Makefile workflow](makefile.md) — one-command startup, service lifecycle, ports, and operational commands.
 
+For saved event alerts and the notification inbox, see [Notifications](notifications.md).
+
 ## Implementation status
 
 | Area | Status in the inspected repository | Main evidence |
@@ -54,6 +56,7 @@ Nginx is the public entry point in the Docker stack. Express handles request/res
 | Message-history cursor pagination | Implemented | `listMessagesService()` |
 | Latest-message conversation previews | Implemented | `listConversationsService()` returns `lastMessage` for each accessible conversation |
 | Direct/team unread message badges | Implemented | `listConversationsService()` returns `unreadCount`; read endpoint saves `lastReadAt` |
+| Saved in-app notification inbox | Implemented | Notification model, authenticated inbox routes, recipient Socket.IO event, frontend inbox and sidebar badge |
 | Socket authentication and JWT expiry disconnect | Implemented | `server.ts` |
 | Rooms, presence, reconnect restoration | Implemented | files under `backend/src/sockets/` |
 | Real-time task events | Implemented | `task.controller.ts` |

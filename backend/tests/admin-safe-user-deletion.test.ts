@@ -28,6 +28,7 @@ test("System Admin deletion safely removes or detaches all user data", async () 
   const previousRefreshPresenceSnapshots = app.get("refreshPresenceSnapshots");
   let disconnectedRoom: string | undefined;
   let refreshedUserIds: string[] = [];
+  const notificationRooms: string[] = [];
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -185,6 +186,10 @@ test("System Admin deletion safely removes or detaches all user data", async () 
     });
 
     app.set("io", {
+      to(room: string) {
+        notificationRooms.push(room);
+        return { emit() {} };
+      },
       in(room: string) {
         disconnectedRoom = room;
         return {
@@ -210,6 +215,16 @@ test("System Admin deletion safely removes or detaches all user data", async () 
 
     assert.equal(disconnectedRoom, `user:${target.id}`);
     assert.deepEqual(refreshedUserIds, [survivor.id]);
+    assert.deepEqual(notificationRooms, [`user:${survivor.id}`]);
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: survivor.id,
+          eventType: "FRIEND_ACCOUNT_DELETED",
+        },
+      }),
+      1,
+    );
     assert.equal(await prisma.user.findUnique({ where: { id: target.id } }), null);
     assert.equal(
       await prisma.conversation.findUnique({

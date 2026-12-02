@@ -24,6 +24,7 @@ import {
   canRequestAdminAccess,
   canReviewAdminAccessRequests,
 } from "./global-permission.service";
+import { createNotificationService } from "./notification.service";
 
 export type CreateAdminAccessRequestInput = {
   reason: string;
@@ -193,10 +194,26 @@ export async function approveAdminAccessRequestService(
         throw new AdminAccessRequesterNotEligibleError();
       }
 
-      return tx.adminAccessRequest.findUniqueOrThrow({
+      const approvedRequest = await tx.adminAccessRequest.findUniqueOrThrow({
         where: { id: requestId },
         select: adminAccessRequestSelect,
       });
+      const notification = await createNotificationService(
+        {
+          recipientId: request.requesterId,
+          actorId: reviewerId,
+          eventType: "ADMIN_ACCESS_APPROVED",
+          title: "Admin access approved",
+          body: "Your Admin access request was approved.",
+          targetPath: "/app/profile",
+        },
+        tx,
+      );
+      const adminIds = await tx.user.findMany({
+        where: { globalRole: GlobalRole.SUPER_ADMIN },
+        select: { id: true },
+      });
+      return { ...approvedRequest, notification, adminIds };
     });
   } catch (error) {
     if (
@@ -219,7 +236,7 @@ export async function rejectAdminAccessRequestService(
     return await prisma.$transaction(async (tx) => {
       await getPendingRequestForReview(tx, requestId, reviewerId);
 
-      return tx.adminAccessRequest.update({
+      const rejectedRequest = await tx.adminAccessRequest.update({
         where: {
           id: requestId,
           status: AdminAccessRequestStatus.PENDING,
@@ -232,6 +249,22 @@ export async function rejectAdminAccessRequestService(
         },
         select: adminAccessRequestSelect,
       });
+      const notification = await createNotificationService(
+        {
+          recipientId: rejectedRequest.requesterId,
+          actorId: reviewerId,
+          eventType: "ADMIN_ACCESS_REJECTED",
+          title: "Admin access request declined",
+          body: "Your Admin access request was declined.",
+          targetPath: "/app/profile",
+        },
+        tx,
+      );
+      const adminIds = await tx.user.findMany({
+        where: { globalRole: GlobalRole.SUPER_ADMIN },
+        select: { id: true },
+      });
+      return { ...rejectedRequest, notification, adminIds };
     });
   } catch (error) {
     if (
@@ -273,7 +306,7 @@ export async function cancelMyAdminAccessRequestService(requesterId: string) {
         throw new AdminAccessRequestNotPendingError();
       }
 
-      return tx.adminAccessRequest.update({
+      const canceledRequest = await tx.adminAccessRequest.update({
         where: {
           id: latestRequest.id,
           requesterId,
@@ -284,6 +317,11 @@ export async function cancelMyAdminAccessRequestService(requesterId: string) {
         },
         select: adminAccessRequestSelect,
       });
+      const adminIds = await tx.user.findMany({
+        where: { globalRole: GlobalRole.SUPER_ADMIN },
+        select: { id: true },
+      });
+      return { ...canceledRequest, adminIds };
     });
   } catch (error) {
     if (
@@ -332,12 +370,16 @@ export async function createAdminAccessRequestService(
   }
 
   try {
-    return await prisma.adminAccessRequest.create({
-      data: {
-        requesterId,
-        reason,
-      },
-      select: adminAccessRequestSelect,
+    return await prisma.$transaction(async (tx) => {
+      const request = await tx.adminAccessRequest.create({
+        data: { requesterId, reason },
+        select: adminAccessRequestSelect,
+      });
+      const adminIds = await tx.user.findMany({
+        where: { globalRole: GlobalRole.SUPER_ADMIN },
+        select: { id: true },
+      });
+      return { ...request, adminIds };
     });
   } catch (error) {
     // The partial unique index is the concurrency-safe backstop when two

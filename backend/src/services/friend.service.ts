@@ -1,5 +1,9 @@
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
+import {
+  createNotificationService,
+  resolveFriendRequestNotificationService,
+} from "./notification.service";
 
 export class CannotFriendYourselfError extends Error {
   constructor () {
@@ -95,13 +99,26 @@ export async function sendFriendRequestService(
     throw new AlreadyFriendsError();
   }
   try {
-    const friendship = await prisma.friendship.create({
-      data: {
-        requestorId: senderId,
-        receiverId: receiverId
-      }
+    return await prisma.$transaction(async (tx) => {
+      const friendship = await tx.friendship.create({
+        data: {
+          requestorId: senderId,
+          receiverId,
+        },
+      });
+      const notification = await createNotificationService(
+        {
+          recipientId: receiverId,
+          actorId: senderId,
+          eventType: "FRIEND_REQUEST_CREATED",
+          title: "Friend request",
+          body: "You received a friend request.",
+          targetPath: "/app/people",
+        },
+        tx,
+      );
+      return { ...friendship, notification };
     });
-    return friendship;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -136,17 +153,30 @@ export async function acceptFriendRequestService(
   }
 
   try {
-    const updatedFriendship = await prisma.friendship.update({
-      where: {
-        id: friendshipId,
+    return await prisma.$transaction(async (tx) => {
+      const updatedFriendship = await tx.friendship.update({
+        where: { id: friendshipId, receiverId, status: "WAITING" },
+        data: { status: "ACCEPTED" },
+      });
+      await resolveFriendRequestNotificationService(
         receiverId,
-        status: "WAITING"
-      },
-      data: {
-        status: "ACCEPTED"
-      }
+        updatedFriendship.requestorId,
+        updatedFriendship.createdAt,
+        tx,
+      );
+      const notification = await createNotificationService(
+        {
+          recipientId: updatedFriendship.requestorId,
+          actorId: receiverId,
+          eventType: "FRIEND_REQUEST_ACCEPTED",
+          title: "Friend request accepted",
+          body: "Your friend request was accepted.",
+          targetPath: "/app/people",
+        },
+        tx,
+      );
+      return { ...updatedFriendship, notification };
     });
-    return updatedFriendship;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -179,14 +209,29 @@ export async function rejectFriendRequestService(
     throw new FriendRequestNotPendingError();
   }
   try {
-    const deletedFriendship = await prisma.friendship.delete({
-      where: {
-        id: friendshipId,
+    return await prisma.$transaction(async (tx) => {
+      const deletedFriendship = await tx.friendship.delete({
+        where: { id: friendshipId, receiverId, status: "WAITING" },
+      });
+      await resolveFriendRequestNotificationService(
         receiverId,
-        status: "WAITING"
-      }
+        deletedFriendship.requestorId,
+        deletedFriendship.createdAt,
+        tx,
+      );
+      const notification = await createNotificationService(
+        {
+          recipientId: deletedFriendship.requestorId,
+          actorId: receiverId,
+          eventType: "FRIEND_REQUEST_REJECTED",
+          title: "Friend request declined",
+          body: "Your friend request was declined.",
+          targetPath: "/app/people",
+        },
+        tx,
+      );
+      return { ...deletedFriendship, notification };
     });
-    return deletedFriendship;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -262,13 +307,23 @@ export async function removeFriendService(
   }
 
   try {
-    const deletedFriendship = await prisma.friendship.delete({
-      where: {
-        id: friendship.id,
-        status: "ACCEPTED"
-      }
+    return await prisma.$transaction(async (tx) => {
+      const deletedFriendship = await tx.friendship.delete({
+        where: { id: friendship.id, status: "ACCEPTED" },
+      });
+      const notification = await createNotificationService(
+        {
+          recipientId: friendId,
+          actorId: userId,
+          eventType: "FRIEND_REMOVED",
+          title: "Friend removed",
+          body: "Someone removed you from their friends list.",
+          targetPath: "/app/people",
+        },
+        tx,
+      );
+      return { ...deletedFriendship, notification };
     });
-    return deletedFriendship;
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -353,12 +408,32 @@ export async function cancelFriendRequestService(
   }
 
   try {
-    return await prisma.friendship.delete({
-      where: {
-        id: friendshipId,
-        requestorId: senderId,
-        status: "WAITING",
-      },
+    return await prisma.$transaction(async (tx) => {
+      const cancelledFriendship = await tx.friendship.delete({
+        where: {
+          id: friendshipId,
+          requestorId: senderId,
+          status: "WAITING",
+        },
+      });
+      await resolveFriendRequestNotificationService(
+        cancelledFriendship.receiverId,
+        senderId,
+        cancelledFriendship.createdAt,
+        tx,
+      );
+      const notification = await createNotificationService(
+        {
+          recipientId: cancelledFriendship.receiverId,
+          actorId: senderId,
+          eventType: "FRIEND_REQUEST_CANCELED",
+          title: "Friend request canceled",
+          body: "A friend request sent to you was canceled.",
+          targetPath: "/app/people",
+        },
+        tx,
+      );
+      return { ...cancelledFriendship, notification };
     });
   } catch (error) {
     if (

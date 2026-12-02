@@ -13,6 +13,7 @@ import {
 import app from "../src/app";
 import { GlobalRole, TeamRole } from "../src/generated/prisma/enums";
 import { registerTeamSocket } from "../src/sockets/team.socket";
+import { userRoom } from "../src/sockets/presence.socket";
 import { prisma } from "../src/utils/prisma";
 
 type TeamRoomResponse =
@@ -24,6 +25,13 @@ type TaskEvent = {
   title: string;
   status: "TODO" | "IN_PROGRESS" | "DONE";
   teamId: string;
+};
+
+type NotificationEvent = {
+  id: string;
+  recipientId: string;
+  actorId: string | null;
+  eventType: string;
 };
 
 const jwtSecret = process.env.JWT_SECRET ?? "test-jwt-secret";
@@ -73,6 +81,7 @@ function attachTestSocketServer(httpServer: ReturnType<typeof createServer>) {
   });
 
   io.on("connection", (socket) => {
+    void socket.join(userRoom(socket.data.userId));
     registerTeamSocket(socket);
   });
 
@@ -142,7 +151,21 @@ function waitForTaskEvent(
   });
 }
 
-test("task events reach authorized team members only", async () => {
+function waitForNotificationEvent(socket: Socket) {
+  return new Promise<NotificationEvent>((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error("Timed out waiting for notification:created")),
+      5_000,
+    );
+
+    socket.once("notification:created", (notification: NotificationEvent) => {
+      clearTimeout(timeout);
+      resolve(notification);
+    });
+  });
+}
+
+test("task events and recipient notifications reach authorized users", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
   const sockets: Socket[] = [];
@@ -205,6 +228,14 @@ test("task events reach authorized team members only", async () => {
     }
 
     let outsiderReceivedTaskEvent = false;
+    let outsiderReceivedNotification = false;
+    let adminReceivedNotification = false;
+    outsiderSocket.on("notification:created", () => {
+      outsiderReceivedNotification = true;
+    });
+    adminSocket.on("notification:created", () => {
+      adminReceivedNotification = true;
+    });
     for (const event of [
       "task:created",
       "task:updated",
@@ -215,6 +246,7 @@ test("task events reach authorized team members only", async () => {
       });
     }
 
+    const memberAssigned = waitForNotificationEvent(memberSocket);
     const adminCreated = waitForTaskEvent(adminSocket, "task:created");
     const memberCreated = waitForTaskEvent(memberSocket, "task:created");
     const createResponse = await fetch(`${baseUrl}/api/tasks`, {
@@ -225,6 +257,7 @@ test("task events reach authorized team members only", async () => {
       },
       body: JSON.stringify({
         title: "Real-time task",
+        assigneeId: member.id,
         teamId: team.id,
       }),
     });
@@ -238,7 +271,12 @@ test("task events reach authorized team members only", async () => {
     assert.equal(adminCreatedEvent.id, createdBody.task.id);
     assert.equal(memberCreatedEvent.id, createdBody.task.id);
     assert.equal(memberCreatedEvent.teamId, team.id);
+    const assignedNotification = await memberAssigned;
+    assert.equal(assignedNotification.eventType, "TASK_ASSIGNED");
+    assert.equal(assignedNotification.recipientId, member.id);
+    assert.equal(assignedNotification.actorId, admin.id);
 
+    const memberTaskUpdated = waitForNotificationEvent(memberSocket);
     const adminUpdated = waitForTaskEvent(adminSocket, "task:updated");
     const memberUpdated = waitForTaskEvent(memberSocket, "task:updated");
     const updateResponse = await fetch(
@@ -260,7 +298,39 @@ test("task events reach authorized team members only", async () => {
     ]);
     assert.equal(adminUpdatedEvent.status, "IN_PROGRESS");
     assert.equal(memberUpdatedEvent.status, "IN_PROGRESS");
+    assert.equal((await memberTaskUpdated).eventType, "TASK_UPDATED");
 
+    const memberUnassigned = waitForNotificationEvent(memberSocket);
+    const unassignResponse = await fetch(
+      `${baseUrl}/api/tasks/${createdBody.task.id}`,
+      {
+        method: "PUT",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ assigneeId: null }),
+      },
+    );
+    assert.equal(unassignResponse.status, 200);
+    assert.equal((await memberUnassigned).eventType, "TASK_UNASSIGNED");
+
+    const memberReassigned = waitForNotificationEvent(memberSocket);
+    const reassignResponse = await fetch(
+      `${baseUrl}/api/tasks/${createdBody.task.id}`,
+      {
+        method: "PUT",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ assigneeId: member.id }),
+      },
+    );
+    assert.equal(reassignResponse.status, 200);
+    assert.equal((await memberReassigned).eventType, "TASK_ASSIGNED");
+
+    const memberTaskDeleted = waitForNotificationEvent(memberSocket);
     const adminDeleted = waitForTaskEvent(adminSocket, "task:deleted");
     const memberDeleted = waitForTaskEvent(memberSocket, "task:deleted");
     const deleteResponse = await fetch(
@@ -280,6 +350,22 @@ test("task events reach authorized team members only", async () => {
     ]);
     assert.equal(adminDeletedEvent.id, createdBody.task.id);
     assert.equal(memberDeletedEvent.id, createdBody.task.id);
+    assert.equal((await memberTaskDeleted).eventType, "TASK_DELETED");
+
+    const savedNotifications = await prisma.notification.findMany({
+      where: { recipientId: member.id },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.deepEqual(
+      savedNotifications.map((notification) => notification.eventType).sort(),
+      [
+        "TASK_ASSIGNED",
+        "TASK_ASSIGNED",
+        "TASK_DELETED",
+        "TASK_UNASSIGNED",
+        "TASK_UPDATED",
+      ],
+    );
 
     const deletedTask = await prisma.task.findUnique({
       where: { id: createdBody.task.id },
@@ -288,6 +374,8 @@ test("task events reach authorized team members only", async () => {
 
     await delay(100);
     assert.equal(outsiderReceivedTaskEvent, false);
+    assert.equal(outsiderReceivedNotification, false);
+    assert.equal(adminReceivedNotification, false);
   } finally {
     for (const socket of sockets) {
       socket.close();

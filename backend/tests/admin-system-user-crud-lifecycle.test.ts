@@ -138,6 +138,17 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     assert.equal(updated.body.username, updatedUsername);
     assert.equal(updated.body.email, updatedEmail);
     assert.equal(updated.body.globalRole, GlobalRole.USER);
+    assert.equal("notification" in updated.body, false);
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: managedUser.id,
+          actorId: firstAdmin.id,
+          eventType: "ACCOUNT_UPDATED_BY_ADMIN",
+        },
+      }),
+      1,
+    );
 
     const roleChanged = await api(`/users/${managedUser.id}/role`, {
       userId: firstAdmin.id,
@@ -146,6 +157,16 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     });
     assert.equal(roleChanged.status, 200);
     assert.equal(roleChanged.body.globalRole, GlobalRole.MODERATOR);
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: managedUser.id,
+          actorId: firstAdmin.id,
+          eventType: "GLOBAL_ROLE_UPDATED",
+        },
+      }),
+      1,
+    );
 
     const unchangedRole = await api(`/users/${managedUser.id}/role`, {
       userId: firstAdmin.id,

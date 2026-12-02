@@ -30,6 +30,7 @@ import {
 } from "../validators/admin.validator";
 import { userRoom } from "../sockets/presence.socket";
 import { deleteAvatar } from "../utils/delete-avatar";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 
 export async function deleteAdminUser(
   req: Request,
@@ -54,6 +55,11 @@ export async function deleteAdminUser(
     const deletion = await deleteAdminUserService(result.data, currentUserId);
     const io = req.app.get("io") as Server | undefined;
     io?.in(userRoom(result.data)).disconnectSockets(true);
+    if (io) {
+      for (const notification of deletion.notifications) {
+        emitNotificationCreated(io, notification);
+      }
+    }
 
     const refreshPresenceSnapshots = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
@@ -111,6 +117,12 @@ export async function updateAdminUser(
   res: Response,
   next: NextFunction,
 ) {
+  const currentUserId = req.auth?.userId;
+  if (!currentUserId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
   const userIdResult = adminUserIdValidator.safeParse(req.params.userId);
 
   if (!userIdResult.success) {
@@ -129,10 +141,13 @@ export async function updateAdminUser(
   }
 
   try {
-    const user = await updateAdminUserService(
+    const { user, notification } = await updateAdminUserService(
       userIdResult.data,
+      currentUserId,
       dataResult.data,
     );
+    const io = req.app.get("io") as Server | undefined;
+    if (io && notification) emitNotificationCreated(io, notification);
     res.status(200).json(user);
   } catch (error) {
     if (error instanceof AdminUserNotFoundError) {
@@ -180,11 +195,13 @@ export async function updateAdminUserRole(
   }
 
   try {
-    const user = await updateAdminUserRoleService(
+    const { user, notification } = await updateAdminUserRoleService(
       userIdResult.data,
       currentUserId,
       dataResult.data,
     );
+    const io = req.app.get("io") as Server | undefined;
+    if (io && notification) emitNotificationCreated(io, notification);
     res.status(200).json(user);
   } catch (error) {
     if (error instanceof AdminUserNotFoundError) {

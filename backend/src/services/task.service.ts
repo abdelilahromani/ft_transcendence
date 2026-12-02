@@ -1,3 +1,4 @@
+import type { Notification } from "../generated/prisma/client";
 import { prisma } from "../utils/prisma";
 import type {
   CreateTaskInput,
@@ -5,6 +6,7 @@ import type {
   UpdateTaskInput,
 } from "../validators/task.validator";
 import { getTeamAccessContext } from "./team-permission.service";
+import { createNotificationService } from "./notification.service";
 
 async function isTeamMember(userId: string, teamId: string) {
   const membership = await prisma.teamMember.findUnique({
@@ -104,22 +106,38 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
     }
   }
 
-  const task = await prisma.task.create({
-    data: {
-      title: data.title,
-      description: data.description,
-      status: data.status ?? "TODO",
-      deadline: data.deadline ? new Date(data.deadline) : null,
-      teamId: data.teamId,
-      assigneeId: data.assigneeId ?? null,
-      createdById: userId,
-    },
+  const { task, notification } = await prisma.$transaction(async (tx) => {
+    const task = await tx.task.create({
+      data: {
+        title: data.title,
+        description: data.description,
+        status: data.status ?? "TODO",
+        deadline: data.deadline ? new Date(data.deadline) : null,
+        teamId: data.teamId,
+        assigneeId: data.assigneeId ?? null,
+        createdById: userId,
+      },
+    });
+
+    const notification =
+      task.assigneeId && task.assigneeId !== userId
+        ? await createNotificationService(
+            {
+              recipientId: task.assigneeId,
+              actorId: userId,
+              eventType: "TASK_ASSIGNED",
+              title: "New task assigned",
+              body: `You were assigned "${task.title}".`,
+              targetPath: "/app/tasks",
+            },
+            tx,
+          )
+        : null;
+
+    return { task, notification };
   });
 
-  return {
-    success: true as const,
-    task,
-  };
+  return { success: true as const, task, notification };
 }
 
 export async function getTasksService(userId: string, query: TasksQueryInput) {
@@ -315,9 +333,7 @@ export async function updateTaskService(
   const onlyStatusUpdate =
     Object.keys(data).length === 1 && data.status !== undefined;
 
-  const isAssigneeUpdateCase = isAssignee && onlyStatusUpdate;
-
-  if (!canManage && !isAssigneeUpdateCase) {
+  if (!canManage && !(isAssignee && onlyStatusUpdate)) {
     return {
       success: false as const,
       reason: "NO_TASK_PERMISSION" as const,
@@ -353,25 +369,87 @@ export async function updateTaskService(
     }
   }
 
-  const task = await prisma.task.update({
-    where: { id },
-    data: {
-      title: data.title,
-      description: data.description,
-      status: data.status,
-      deadline:
-        data.deadline === undefined
-          ? undefined
-          : data.deadline === null
-            ? null
-            : new Date(data.deadline),
-      assigneeId: data.assigneeId,
-    },
+  const { task, notifications } = await prisma.$transaction(async (tx) => {
+    const task = await tx.task.update({
+      where: { id },
+      data: {
+        title: data.title,
+        description: data.description,
+        status: data.status,
+        deadline:
+          data.deadline === undefined
+            ? undefined
+            : data.deadline === null
+              ? null
+              : new Date(data.deadline),
+        assigneeId: data.assigneeId,
+      },
+    });
+
+    const notifications: Notification[] = [];
+    async function notify(
+      recipientId: string,
+      eventType: string,
+      title: string,
+      body: string,
+    ) {
+      if (recipientId === userId) return;
+      notifications.push(
+        await createNotificationService(
+          {
+            recipientId,
+            actorId: userId,
+            eventType,
+            title,
+            body,
+            targetPath: "/app/tasks",
+          },
+          tx,
+        ),
+      );
+    }
+
+    const assignmentChanged = task.assigneeId !== existingTask.assigneeId;
+    const detailsChanged =
+      task.title !== existingTask.title ||
+      task.description !== existingTask.description ||
+      task.status !== existingTask.status ||
+      (task.deadline?.getTime() ?? null) !==
+        (existingTask.deadline?.getTime() ?? null);
+
+    if (assignmentChanged) {
+      if (existingTask.assigneeId) {
+        await notify(
+          existingTask.assigneeId,
+          "TASK_UNASSIGNED",
+          "Task assignment changed",
+          `You are no longer assigned to "${task.title}".`,
+        );
+      }
+      if (task.assigneeId) {
+        await notify(
+          task.assigneeId,
+          "TASK_ASSIGNED",
+          "New task assigned",
+          `You were assigned "${task.title}".`,
+        );
+      }
+    } else if (detailsChanged && task.assigneeId) {
+      await notify(
+        task.assigneeId,
+        "TASK_UPDATED",
+        "Task updated",
+        `Your task "${task.title}" was updated.`,
+      );
+    }
+
+    return { task, notifications };
   });
 
   return {
     success: true as const,
     task,
+    notifications,
   };
 }
 
@@ -394,14 +472,32 @@ export async function deleteTaskService(id: string, userId: string) {
     };
   }
 
-  const task = await prisma.task.delete({
-    where: {
-      id,
-    },
+  const { task, notifications } = await prisma.$transaction(async (tx) => {
+    const task = await tx.task.delete({ where: { id } });
+    const notifications: Notification[] = [];
+
+    if (task.assigneeId && task.assigneeId !== userId) {
+      notifications.push(
+        await createNotificationService(
+          {
+            recipientId: task.assigneeId,
+            actorId: userId,
+            eventType: "TASK_DELETED",
+            title: "Task deleted",
+            body: `Task "${task.title}" assigned to you was deleted.`,
+            targetPath: "/app/tasks",
+          },
+          tx,
+        ),
+      );
+    }
+
+    return { task, notifications };
   });
 
   return {
     success: true as const,
     task,
+    notifications,
   };
 }

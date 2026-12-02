@@ -1,6 +1,7 @@
 import {
   TeamMembershipEndReason,
 } from "../generated/prisma/enums";
+import type { Notification } from "../generated/prisma/client";
 import type {
   CreateTeamInput,
   UpdateTeamMemberRoleInput,
@@ -17,6 +18,7 @@ import {
   type MembershipEndDetails,
 } from "./team-membership-history.service";
 import { canCreateTeams } from "./global-permission.service";
+import { createNotificationService } from "./notification.service";
 
 export class UserNotFoundError extends Error {
   constructor() {
@@ -93,7 +95,7 @@ async function endTeamMembership(
   userId: string,
   endDetails: MembershipEndDetails,
 ) {
-  await prisma.$transaction(async (transaction) => {
+  return prisma.$transaction(async (transaction) => {
     const membership = await transaction.teamMember.findUnique({
       where: {
         teamId_userId: {
@@ -110,6 +112,7 @@ async function endTeamMembership(
           select: {
             name: true,
             description: true,
+            adminId: true,
           },
         },
       },
@@ -147,6 +150,36 @@ async function endTeamMembership(
         inviteeId: userId,
       },
     });
+
+    if (endDetails.endedReason === TeamMembershipEndReason.REMOVED) {
+      return createNotificationService(
+        {
+          recipientId: userId,
+          actorId: endDetails.endedById,
+          eventType: "TEAM_MEMBER_REMOVED",
+          title: "Removed from team",
+          body: `You were removed from ${membership.team.name}.`,
+          targetPath: "/app/teams",
+        },
+        transaction,
+      );
+    }
+
+    if (membership.team.adminId !== userId) {
+      return createNotificationService(
+        {
+          recipientId: membership.team.adminId,
+          actorId: userId,
+          eventType: "TEAM_MEMBER_LEFT",
+          title: "Member left team",
+          body: `A member left ${membership.team.name}.`,
+          targetPath: `/app/teams/${teamId}/members`,
+        },
+        transaction,
+      );
+    }
+
+    return null;
   });
 }
 
@@ -173,7 +206,7 @@ export async function leaveTeamService(teamId: string, userId: string) {
     throw new TeamAccessDeniedError();
   }
 
-  await endTeamMembership(teamId, userId, {
+  return endTeamMembership(teamId, userId, {
     endedReason: TeamMembershipEndReason.LEFT,
   });
 }
@@ -217,7 +250,7 @@ export async function removeTeamMemberService(
     throw new TeamMemberRemovalDeniedError();
   }
 
-  await endTeamMembership(teamId, memberUserId, {
+  return endTeamMembership(teamId, memberUserId, {
     endedReason: TeamMembershipEndReason.REMOVED,
     endedById: currentUserId,
   });
@@ -253,26 +286,43 @@ export async function updateTeamMemberRoleService(
     throw new TeamMemberNotFoundError();
   }
 
-  const updatedMember = await prisma.teamMember.update({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: memberUserId,
-      },
-    },
-    data: { role: data.role },
-    select: {
-      userId: true,
-      role: true,
-      joinedAt: true,
-      user: {
-        select: {
-          username: true,
-          email: true,
-          avatarUrl: true,
+  const { updatedMember, notification } = await prisma.$transaction(async (tx) => {
+    const updatedMember = await tx.teamMember.update({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: memberUserId,
         },
       },
-    },
+      data: { role: data.role },
+      select: {
+        userId: true,
+        role: true,
+        joinedAt: true,
+        user: {
+          select: {
+            username: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+    const notification =
+      member.role !== data.role && memberUserId !== currentUserId
+        ? await createNotificationService(
+            {
+              recipientId: memberUserId,
+              actorId: currentUserId,
+              eventType: "TEAM_MEMBER_ROLE_UPDATED",
+              title: "Team role changed",
+              body: `Your team role is now ${data.role.toLowerCase()}.`,
+              targetPath: `/app/teams/${teamId}/members`,
+            },
+            tx,
+          )
+        : null;
+    return { updatedMember, notification };
   });
 
   const { user, ...membership } = updatedMember;
@@ -280,6 +330,7 @@ export async function updateTeamMemberRoleService(
   return {
     ...membership,
     ...user,
+    notification,
   };
 }
 
@@ -325,6 +376,7 @@ export async function deleteTeamService(
     where: { id: teamId },
     select: {
       id: true,
+      name: true,
       adminId: true,
       members: {
         select: {
@@ -350,17 +402,37 @@ export async function deleteTeamService(
     throw new TeamManagementDeniedError();
   }
 
-  await prisma.team.delete({
-    where: { id: teamId },
+  const memberIds = [...new Set([
+    team.adminId,
+    ...team.members.map((member) => member.userId),
+  ])];
+  const notifications = await prisma.$transaction(async (tx) => {
+    await tx.team.delete({ where: { id: teamId } });
+    const alerts = [];
+    for (const memberId of memberIds) {
+      if (memberId === userId) continue;
+      alerts.push(
+        await createNotificationService(
+          {
+            recipientId: memberId,
+            actorId: userId,
+            eventType: "TEAM_DELETED",
+            title: "Team deleted",
+            body: `${team.name} was deleted.`,
+            targetPath: "/app/teams",
+          },
+          tx,
+        ),
+      );
+    }
+    return alerts;
   });
 
   return {
     teamId: team.id,
-    memberIds: [...new Set([
-      team.adminId,
-      ...team.members.map((member) => member.userId),
-    ])],
+    memberIds,
     conversationId: team.conversation?.id ?? null,
+    notifications,
   };
 }
 
@@ -379,18 +451,62 @@ export async function updateTeamService(
     throw new TeamManagementDeniedError();
   }
 
-  return prisma.team.update({
-    where: { id: teamId },
-    data,
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      createdById: true,
-      adminId: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+  const teamSelect = {
+    id: true,
+    name: true,
+    description: true,
+    createdById: true,
+    adminId: true,
+    createdAt: true,
+    updatedAt: true,
+    members: { select: { userId: true } },
+  } as const;
+
+  return prisma.$transaction(async (tx) => {
+    const existingTeam = await tx.team.findUnique({
+      where: { id: teamId },
+      select: teamSelect,
+    });
+    if (!existingTeam) throw new TeamNotFoundError();
+
+    const changed =
+      (data.name !== undefined && data.name !== existingTeam.name) ||
+      (data.description !== undefined &&
+        data.description !== existingTeam.description);
+    const team = changed
+      ? await tx.team.update({
+          where: { id: teamId },
+          data,
+          select: teamSelect,
+        })
+      : existingTeam;
+    const notifications: Notification[] = [];
+    if (!changed) {
+      const { members, ...publicTeam } = team;
+      return { team: publicTeam, notifications, changed };
+    }
+    const recipientIds = new Set([
+      team.adminId,
+      ...team.members.map((member) => member.userId),
+    ]);
+    for (const memberId of recipientIds) {
+      if (memberId === userId) continue;
+      notifications.push(
+        await createNotificationService(
+          {
+            recipientId: memberId,
+            actorId: userId,
+            eventType: "TEAM_UPDATED",
+            title: "Team updated",
+            body: `${team.name} details were updated.`,
+            targetPath: `/app/teams/${teamId}`,
+          },
+          tx,
+        ),
+      );
+    }
+    const { members, ...publicTeam } = team;
+    return { team: publicTeam, notifications, changed };
   });
 }
 

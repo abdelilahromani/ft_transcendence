@@ -69,6 +69,17 @@ test("only USER accounts can create one pending Admin access request", async () 
     assert.equal(created.reviewedAt, null);
     assert.equal(created.reviewNote, null);
     assert.equal(created.requester.globalRole, GlobalRole.USER);
+    assert.ok(created.adminIds.some((adminId) => adminId.id === systemAdmin.id));
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: systemAdmin.id,
+          actorId: user.id,
+          eventType: "ADMIN_ACCESS_REQUESTED",
+        },
+      }),
+      0,
+    );
 
     const storedUser = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
