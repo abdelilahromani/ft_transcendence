@@ -130,6 +130,14 @@ test("a System Admin rejects a pending request with reviewer information", async
     assert.ok(rejected.body.request.reviewedAt);
     assert.equal(rejected.body.request.reviewedBy.id, admin.id);
     assert.equal(rejected.body.request.requester.globalRole, GlobalRole.USER);
+    const rejectionAlert = await prisma.notification.findFirst({
+      where: {
+        recipientId: requester.id,
+        actorId: admin.id,
+        eventType: "ADMIN_ACCESS_REJECTED",
+      },
+    });
+    assert.equal(rejectionAlert?.targetPath, "/app/profile");
     assert.equal(
       (
         await prisma.user.findUniqueOrThrow({

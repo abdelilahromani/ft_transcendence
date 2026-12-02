@@ -40,8 +40,6 @@ export function useMyAdminAccessRequest(enabled = true) {
     queryKey: adminAccessRequestKeys.mine(),
     queryFn: getMyAdminAccessRequest,
     enabled,
-    refetchInterval: (query) =>
-      query.state.data?.status === "PENDING" ? 5_000 : false,
   });
 }
 
@@ -79,7 +77,6 @@ export function useAdminAccessRequests(
     queryFn: () => listAdminAccessRequests(filters),
     enabled,
     placeholderData: keepPreviousData,
-    refetchInterval: filters.status === "PENDING" ? 5_000 : false,
   });
 }
 

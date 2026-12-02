@@ -119,6 +119,15 @@ test("only the controlling team Admin assigns manager and member roles", async (
     });
     assert.equal(promoted.status, 200);
     assert.equal(promoted.body.role, TeamRole.MANAGER);
+    assert.equal("notification" in promoted.body, false);
+    const roleAlert = await prisma.notification.findFirst({
+      where: {
+        recipientId: member.id,
+        actorId: admin.id,
+        eventType: "TEAM_MEMBER_ROLE_UPDATED",
+      },
+    });
+    assert.equal(roleAlert?.targetPath, `/app/teams/${team.id}/members`);
 
     const demoted = await updateRole(admin.id, manager.id, {
       role: TeamRole.MEMBER,

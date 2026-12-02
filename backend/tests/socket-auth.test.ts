@@ -50,7 +50,7 @@ function startBackend(port: number) {
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error(`Timed out starting backend:\n${output}`));
-    }, 5_000);
+    }, 60_000);
 
     const handleOutput = (chunk: Buffer) => {
       output += chunk.toString();

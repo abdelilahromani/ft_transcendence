@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Server } from "socket.io";
 import { z } from "zod";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 
 import {
   createTaskSchema,
@@ -75,6 +76,10 @@ export async function createTask(
       "task:created",
       serviceResult.task,
     );
+
+    if (io && serviceResult.notification) {
+      emitNotificationCreated(io, serviceResult.notification);
+    }
 
     return res.status(201).json({
       task: serviceResult.task,
@@ -225,6 +230,12 @@ export async function updateTask(
       serviceResult.task,
     );
 
+    if (io) {
+      for (const notification of serviceResult.notifications) {
+        emitNotificationCreated(io, notification);
+      }
+    }
+
     return res.status(200).json({
       task: serviceResult.task,
     });
@@ -278,6 +289,12 @@ export async function deleteTask(
       "task:deleted",
       serviceResult.task,
     );
+
+    if (io) {
+      for (const notification of serviceResult.notifications) {
+        emitNotificationCreated(io, notification);
+      }
+    }
 
     return res.status(200).json({
       message: "Task deleted successfully",

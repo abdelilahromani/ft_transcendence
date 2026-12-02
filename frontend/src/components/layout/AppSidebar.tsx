@@ -1,8 +1,7 @@
 import { Link } from "react-router-dom";
 import SidebarLink from "./SidebarLink";
-import { useQuery } from "@tanstack/react-query";
-import { getPendingFriendRequests } from "../../utils/friendsApi";
 import {
+  Bell,
   CodeXml,
   Home,
   History,
@@ -23,6 +22,7 @@ import AccountMenu from "../auth/AccountMenu";
 import { useMyTeamInvitations } from "../../hooks/useTeamInvitations";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useConversations } from "../../hooks/useConversations";
+import { useNotifications } from "../../hooks/useNotification";
 import {
   useAdminAccessRequests,
   useSynchronizeAdminAccessPermissions,
@@ -47,6 +47,7 @@ export default function AppSidebar({
   const { data: teams = [], isPending, isError } = useTeams();
   const { data: invitations = [] } = useMyTeamInvitations();
   const { data: conversations = [] } = useConversations();
+  const { data: notificationData } = useNotifications();
   const unreadMessageCount = conversations.reduce(
     (count, conversation) => count + (conversation.unreadCount ?? 0),
     0,
@@ -60,12 +61,6 @@ export default function AppSidebar({
     globalPermissions.canReviewAdminAccessRequests,
   );
 
-  const { data: friendRequests = [] } = useQuery({
-    queryKey: ["friendRequests"],
-    queryFn: getPendingFriendRequests,
-  });
-
-  const pendingFriendRequestCount = friendRequests.length;
   return (
     <aside
       id="app-sidebar"
@@ -167,6 +162,14 @@ export default function AppSidebar({
           compact={desktopCollapsed}
         />
         <SidebarLink
+          to="/app/notifications"
+          icon={Bell}
+          label="Notifications"
+          badge={notificationData?.unreadCount}
+          badgeLabel="unread notifications"
+          compact={desktopCollapsed}
+        />
+        <SidebarLink
           to="/app/messages"
           icon={MessageSquare}
           label="Messages"
@@ -178,8 +181,6 @@ export default function AppSidebar({
           to="/app/people"
           icon={UsersRound}
           label="People"
-          badge={pendingFriendRequestCount}
-          badgeLabel="pending friend requests"
           compact={desktopCollapsed}
         />
         {globalPermissions.canAccessAdminConsole && (

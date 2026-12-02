@@ -113,6 +113,11 @@ test("admins remove managers and members while managers remove members only", as
 
     assert.equal((await remove(manager.id, member.id)).status, 204);
     assert.equal((await getTeam(member.id)).status, 403);
+    const removalAlert = await prisma.notification.findFirst({
+      where: { recipientId: member.id, eventType: "TEAM_MEMBER_REMOVED" },
+    });
+    assert.equal(removalAlert?.actorId, manager.id);
+    assert.equal(removalAlert?.targetPath, "/app/teams");
 
     assert.equal((await remove(manager.id, otherManager.id)).status, 403);
     assert.equal((await remove(manager.id, admin.id)).status, 403);

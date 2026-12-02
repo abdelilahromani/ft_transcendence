@@ -118,6 +118,15 @@ test("a System Admin securely approves a pending request atomically", async () =
     assert.equal(approved.body.request.reviewNote, "Approved after review");
     assert.ok(approved.body.request.reviewedAt);
     assert.equal(approved.body.request.requester.globalRole, GlobalRole.ADMIN);
+    assert.equal("notification" in approved.body.request, false);
+    const approvalAlert = await prisma.notification.findFirst({
+      where: {
+        recipientId: requester.id,
+        actorId: admin.id,
+        eventType: "ADMIN_ACCESS_APPROVED",
+      },
+    });
+    assert.equal(approvalAlert?.targetPath, "/app/profile");
 
     const promotedRequester = await prisma.user.findUniqueOrThrow({
       where: { id: requester.id },

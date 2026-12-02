@@ -26,6 +26,7 @@ import AdminRoute from "./components/AdminRoute";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import NotFound from "./pages/NotFound";
+import Notifications from "./pages/app/Notifications";
 
 export default function App() {
   return (
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
           <Route path="invitations" element={<Invitations />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="team-history" element={<TeamHistory />} />
           <Route path="developer" element={<Developer />} />
 

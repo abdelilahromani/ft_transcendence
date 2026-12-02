@@ -34,6 +34,7 @@ import {
   UserNotFoundError,
 } from "../services/team.service";
 import { conversationRoom } from "../sockets/conversation.socket";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 import { userRoom } from "../sockets/presence.socket";
 import {
   emitTeamInvitationChanged,
@@ -213,7 +214,7 @@ export async function acceptTeamInvitation(
   }
 
   try {
-    const { invitation, conversationId } =
+    const { invitation, conversationId, notification } =
       await acceptTeamInvitationService(
         invitationIdResult.data,
         userId,
@@ -234,6 +235,7 @@ export async function acceptTeamInvitation(
         invitation.teamId,
         invitation.inviteeId,
       );
+      emitNotificationCreated(io, notification);
       emitTeamMembershipChanged(io, invitation.teamId, [userId]);
     }
 
@@ -264,7 +266,7 @@ export async function refuseTeamInvitation(
   }
 
   try {
-    const invitation = await refuseTeamInvitationService(
+    const { notification, ...invitation } = await refuseTeamInvitationService(
       invitationIdResult.data,
       userId,
     );
@@ -276,6 +278,7 @@ export async function refuseTeamInvitation(
         invitation.teamId,
         invitation.inviteeId,
       );
+      emitNotificationCreated(io, notification);
     }
 
     res.status(200).json(invitation);
@@ -346,7 +349,7 @@ export async function cancelTeamInvitation(
   }
 
   try {
-    const invitation = await cancelTeamInvitationService(
+    const { notification, ...invitation } = await cancelTeamInvitationService(
       invitationIdResult.data,
       userId,
     );
@@ -358,6 +361,7 @@ export async function cancelTeamInvitation(
         invitation.teamId,
         invitation.inviteeId,
       );
+      emitNotificationCreated(io, notification);
     }
 
     res.status(204).send();

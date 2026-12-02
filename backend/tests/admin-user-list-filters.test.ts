@@ -70,7 +70,8 @@ test("only System Admins can list, search, and filter platform users", async () 
       assert.equal((await list(denied.id)).status, 403);
     }
 
-    const all = await list(admin.id);
+    assert.equal((await list(admin.id)).status, 200);
+    const all = await list(admin.id, `?search=${suffix}`);
     assert.equal(all.status, 200);
     assert.equal(all.body.users.length, 6);
     assert.deepEqual(all.body.pagination, {
@@ -87,7 +88,7 @@ test("only System Admins can list, search, and filter platform users", async () 
       false,
     );
 
-    const roleFilter = await list(admin.id, "?globalRole=USER");
+    const roleFilter = await list(admin.id, `?globalRole=USER&search=${suffix}`);
     assert.equal(roleFilter.status, 200);
     assert.deepEqual(
       roleFilter.body.users
@@ -119,7 +120,7 @@ test("only System Admins can list, search, and filter platform users", async () 
 
     const sorted = await list(
       admin.id,
-      "?sort=username&order=asc&page=2&limit=2",
+      `?search=${suffix}&sort=username&order=asc&page=2&limit=2`,
     );
     assert.equal(sorted.status, 200);
     assert.equal(sorted.body.users.length, 2);

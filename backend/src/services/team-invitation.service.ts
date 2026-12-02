@@ -21,6 +21,7 @@ import {
   UserNotFoundError,
 } from "./team.service";
 import { getTeamAccessContext } from "./team-permission.service";
+import { createNotificationService } from "./notification.service";
 
 const teamInvitationSelect = {
   id: true,
@@ -245,6 +246,18 @@ export async function acceptTeamInvitationService(
         select: teamInvitationSelect,
       });
 
+      const notification = await createNotificationService(
+        {
+          recipientId: acceptedInvitation.inviterId,
+          actorId: currentUserId,
+          eventType: "TEAM_INVITATION_ACCEPTED",
+          title: "Invitation accepted",
+          body: `${acceptedInvitation.invitee.username} joined ${acceptedInvitation.team.name}.`,
+          targetPath: `/app/teams/${acceptedInvitation.teamId}/members`,
+        },
+        tx,
+      );
+
       const teamConversation = await tx.conversation.findUnique({
         where: { teamId: invitation.teamId },
         select: { id: true },
@@ -253,6 +266,7 @@ export async function acceptTeamInvitationService(
       return {
         invitation: acceptedInvitation,
         conversationId: teamConversation?.id ?? null,
+        notification,
       };
     });
   } catch (error) {
@@ -308,10 +322,23 @@ export async function refuseTeamInvitationService(
       throw new InvitationNotPendingError();
     }
 
-    return tx.teamInvitation.findUniqueOrThrow({
+    const refusedInvitation = await tx.teamInvitation.findUniqueOrThrow({
       where: { id: invitationId },
       select: teamInvitationSelect,
     });
+    const notification = await createNotificationService(
+      {
+        recipientId: refusedInvitation.inviterId,
+        actorId: currentUserId,
+        eventType: "TEAM_INVITATION_REFUSED",
+        title: "Invitation declined",
+        body: `${refusedInvitation.invitee.username} declined the invitation to ${refusedInvitation.team.name}.`,
+        targetPath: `/app/teams/${refusedInvitation.teamId}/members`,
+      },
+      tx,
+    );
+
+    return { ...refusedInvitation, notification };
   });
 }
 
@@ -392,12 +419,24 @@ export async function cancelTeamInvitationService(
     throw new InvitationCannotBeDeletedError();
   }
 
-  await prisma.teamInvitation.delete({
-    where: { id: invitationId },
-  });
+  return prisma.$transaction(async (tx) => {
+    await tx.teamInvitation.delete({ where: { id: invitationId } });
+    const notification = await createNotificationService(
+      {
+        recipientId: invitation.inviteeId,
+        actorId: currentUserId,
+        eventType: "TEAM_INVITATION_CANCELED",
+        title: "Invitation canceled",
+        body: "A team invitation sent to you was canceled.",
+        targetPath: "/app/invitations",
+      },
+      tx,
+    );
 
-  return {
-    teamId: invitation.teamId,
-    inviteeId: invitation.inviteeId,
-  };
+    return {
+      teamId: invitation.teamId,
+      inviteeId: invitation.inviteeId,
+      notification,
+    };
+  });
 }

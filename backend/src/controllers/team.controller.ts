@@ -38,6 +38,7 @@ import {
 import { conversationRoom } from "../sockets/conversation.socket";
 import { getTeamConversationIdService } from "../services/conversation.service";
 import { getTeamHistoryService } from "../services/team-membership-history.service";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 
 export async function getTeamHistory(
   req: Request,
@@ -82,7 +83,7 @@ export async function leaveTeam(
     const conversationId =
       await getTeamConversationIdService(result.data);
 
-    await leaveTeamService(result.data, userId);
+    const notification = await leaveTeamService(result.data, userId);
 
     const io = req.app.get("io") as Server | undefined;
 
@@ -100,6 +101,7 @@ export async function leaveTeam(
       }
 
       emitTeamMembershipChanged(io, result.data, [userId]);
+      if (notification) emitNotificationCreated(io, notification);
     }
 
     res.status(204).send();
@@ -142,7 +144,7 @@ export async function removeTeamMember(
     const conversationId =
       await getTeamConversationIdService(teamIdResult.data);
 
-    await removeTeamMemberService(
+    const notification = await removeTeamMemberService(
       teamIdResult.data,
       userIdResult.data,
       currentUserId,
@@ -166,6 +168,7 @@ export async function removeTeamMember(
       emitTeamMembershipChanged(io, teamIdResult.data, [
         userIdResult.data,
       ]);
+      if (notification) emitNotificationCreated(io, notification);
     }
 
     res.status(204).send();
@@ -229,7 +232,7 @@ export async function updateTeamMemberRole(
   }
 
   try {
-    const member = await updateTeamMemberRoleService(
+    const { notification, ...member } = await updateTeamMemberRoleService(
       teamIdResult.data,
       userIdResult.data,
       currentUserId,
@@ -241,6 +244,7 @@ export async function updateTeamMemberRole(
       emitTeamMembershipChanged(io, teamIdResult.data, [
         userIdResult.data,
       ]);
+      if (notification) emitNotificationCreated(io, notification);
     }
 
     res.status(200).json(member);
@@ -340,6 +344,9 @@ export async function deleteTeam(
       io.to(memberRooms).emit("team:deleted", {
         teamId: deletedTeam.teamId,
       });
+      for (const notification of deletedTeam.notifications) {
+        emitNotificationCreated(io, notification);
+      }
 
       io.in(memberRooms).socketsLeave(
         teamRoom(deletedTeam.teamId),
@@ -401,15 +408,18 @@ export async function updateTeam(
   }
 
   try {
-    const team = await updateTeamService(
+    const { team, notifications, changed } = await updateTeamService(
       teamIdResult.data,
       userId,
       dataResult.data,
     );
 
     const io = req.app.get("io") as Server | undefined;
-    if (io) {
+    if (io && changed) {
       emitTeamUpdated(io, teamIdResult.data);
+      for (const notification of notifications) {
+        emitNotificationCreated(io, notification);
+      }
     }
 
     res.status(200).json(team);

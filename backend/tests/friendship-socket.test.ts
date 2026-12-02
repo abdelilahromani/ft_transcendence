@@ -120,17 +120,33 @@ test("friendship changes notify both users without notifying outsiders", async (
     });
     assert.equal(first.response.status, 201);
     assert.equal((await first.response.json()).friendship.id, first.friendshipId);
+    async function unreadRequestAlerts() {
+      return prisma.notification.count({
+        where: {
+          recipientId: receiver.id,
+          actorId: sender.id,
+          eventType: "FRIEND_REQUEST_CREATED",
+          readAt: null,
+        },
+      });
+    }
+    assert.equal(await unreadRequestAlerts(), 1);
     assert.equal((await request("DELETE", `/api/friends/requests/${first.friendshipId}/cancel`, sender.id)).friendshipId, first.friendshipId);
+    assert.equal(await unreadRequestAlerts(), 0);
 
     const second = await request("POST", "/api/friends/requests", sender.id, {
       receiverId: receiver.id,
     });
+    assert.equal(await unreadRequestAlerts(), 1);
     assert.equal((await request("DELETE", `/api/friends/requests/${second.friendshipId}`, receiver.id)).friendshipId, second.friendshipId);
+    assert.equal(await unreadRequestAlerts(), 0);
 
     const third = await request("POST", "/api/friends/requests", sender.id, {
       receiverId: receiver.id,
     });
+    assert.equal(await unreadRequestAlerts(), 1);
     assert.equal((await request("PATCH", `/api/friends/requests/${third.friendshipId}/accept`, receiver.id)).friendshipId, third.friendshipId);
+    assert.equal(await unreadRequestAlerts(), 0);
     assert.equal((await request("DELETE", `/api/friends/${receiver.id}`, sender.id)).friendshipId, third.friendshipId);
     assert.deepEqual(outsiderEvents, []);
   } finally {

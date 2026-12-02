@@ -12,6 +12,7 @@ import { requireAuth } from "../middleware/require-auth";
 import adminRoutes from "./admin.routes";
 import teamInvitationRoutes from "./team-invitation.routes";
 import adminAccessRequestRoutes from "./admin-access-request.routes";
+import notificationRoutes from "./notification.routes";
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use("/friends", friendRoutes);
 router.use("/admin", adminRoutes);
 router.use("/admin-access-requests", adminAccessRequestRoutes);
 router.use("/team-invitations", teamInvitationRoutes);
+router.use("/notifications", notificationRoutes);
 
 export default router;

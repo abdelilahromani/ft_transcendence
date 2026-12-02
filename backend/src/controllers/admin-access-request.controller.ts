@@ -26,6 +26,29 @@ import {
   createAdminAccessRequestValidator,
   rejectAdminAccessRequestValidator,
 } from "../validators/admin-access-request.validator";
+import type { Server } from "socket.io";
+import type { Notification } from "../generated/prisma/client";
+import { emitNotificationCreated } from "../sockets/notification.socket";
+import { userRoom } from "../sockets/presence.socket";
+
+function emitNotifications(req: Request, notifications: Notification[]) {
+  const io = req.app.get("io") as Server | undefined;
+  if (!io) return;
+  for (const notification of notifications) {
+    emitNotificationCreated(io, notification);
+  }
+}
+
+function emitAdminAccessRequestChanged(
+  req: Request,
+  adminIds: { id: string }[],
+) {
+  const io = req.app.get("io") as Server | undefined;
+  if (!io) return;
+  for (const admin of adminIds) {
+    io.to(userRoom(admin.id)).emit("admin-access-request:changed");
+  }
+}
 
 function getAuthenticatedRequesterId(
   req: Request,
@@ -61,10 +84,11 @@ export async function createAdminAccessRequest(
   }
 
   try {
-    const request = await createAdminAccessRequestService(
+    const { adminIds, ...request } = await createAdminAccessRequestService(
       requesterId,
       result.data,
     );
+    emitAdminAccessRequestChanged(req, adminIds);
     res.status(201).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequesterNotFoundError) {
@@ -142,11 +166,13 @@ export async function approveAdminAccessRequest(
   }
 
   try {
-    const request = await approveAdminAccessRequestService(
+    const { notification, adminIds, ...request } = await approveAdminAccessRequestService(
       requestIdResult.data,
       reviewerId,
       dataResult.data,
     );
+    emitNotifications(req, [notification]);
+    emitAdminAccessRequestChanged(req, adminIds);
     res.status(200).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequestNotFoundError) {
@@ -204,11 +230,13 @@ export async function rejectAdminAccessRequest(
   }
 
   try {
-    const request = await rejectAdminAccessRequestService(
+    const { notification, adminIds, ...request } = await rejectAdminAccessRequestService(
       requestIdResult.data,
       reviewerId,
       dataResult.data,
     );
+    emitNotifications(req, [notification]);
+    emitAdminAccessRequestChanged(req, adminIds);
     res.status(200).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequestNotFoundError) {
@@ -262,7 +290,8 @@ export async function cancelMyAdminAccessRequest(
   }
 
   try {
-    const request = await cancelMyAdminAccessRequestService(requesterId);
+    const { adminIds, ...request } = await cancelMyAdminAccessRequestService(requesterId);
+    emitAdminAccessRequestChanged(req, adminIds);
     res.status(200).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequestNotFoundError) {

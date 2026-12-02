@@ -17,6 +17,12 @@ process.env.JWT_SECRET = jwtSecret;
 test("a user can cancel only their own pending Admin access request", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
+  const socketEvents: { room: string; event: string }[] = [];
+  app.set("io", {
+    to: (room: string) => ({
+      emit: (event: string) => socketEvents.push({ room, event }),
+    }),
+  });
   const server = createServer(app);
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -24,12 +30,15 @@ test("a user can cancel only their own pending Admin access request", async () =
   assert(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
-  async function createUser(label: string) {
+  async function createUser(
+    label: string,
+    globalRole: GlobalRole = GlobalRole.USER,
+  ) {
     const user = await prisma.user.create({
       data: {
         username: `${label}_${suffix}`,
         email: `${label}_${suffix}@test.local`,
-        globalRole: GlobalRole.USER,
+        globalRole,
       },
       select: { id: true },
     });
@@ -58,6 +67,7 @@ test("a user can cancel only their own pending Admin access request", async () =
 
   try {
     const user = await createUser("cancel_request_user");
+    const systemAdmin = await createUser("cancel_request_admin", GlobalRole.SUPER_ADMIN);
     const otherUser = await createUser("cancel_request_other");
     const emptyUser = await createUser("cancel_request_empty");
     const concurrentUser = await createUser("cancel_request_concurrent");
@@ -83,6 +93,19 @@ test("a user can cancel only their own pending Admin access request", async () =
     assert.equal(cancelled.body.request.reviewedById, null);
     assert.equal(cancelled.body.request.reviewedAt, null);
     assert.equal(cancelled.body.request.reviewNote, null);
+    assert.equal("adminIds" in cancelled.body.request, false);
+    assert.ok(socketEvents.some(({ room, event }) =>
+      room === `user:${systemAdmin.id}` && event === "admin-access-request:changed"
+    ));
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: systemAdmin.id,
+          eventType: { in: ["ADMIN_ACCESS_REQUESTED", "ADMIN_ACCESS_CANCELED"] },
+        },
+      }),
+      0,
+    );
 
     const storedUser = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -129,6 +152,7 @@ test("a user can cancel only their own pending Admin access request", async () =
       1,
     );
   } finally {
+    app.set("io", undefined);
     if (userIds.length > 0) {
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     }

@@ -11,7 +11,10 @@ import {
   messageKeys,
 } from "../hooks/useMessages";
 import { conversationKeys } from "../hooks/useConversations";
+import { notificationKeys } from "../hooks/useNotification";
 import type { Message } from "../types/message";
+import type { AppNotification } from "../types/notification";
+import { adminAccessRequestKeys } from "../queryKeys/adminAccessRequestQueryKeys";
 import {
   RealtimeContext,
   type ConnectionStatus,
@@ -51,6 +54,12 @@ export function RealtimeProvider({
       });
       void queryClient.invalidateQueries({
         queryKey: messageKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: notificationKeys.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: adminAccessRequestKeys.all,
       });
       void queryClient.invalidateQueries({
         queryKey: ["tasks"],
@@ -103,6 +112,7 @@ export function RealtimeProvider({
       void queryClient.invalidateQueries({
         queryKey: ["outgoingFriendRequests"],
       });
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
     }
 
     function handleTeamDeleted(data: { teamId: string }) {
@@ -189,6 +199,30 @@ export function RealtimeProvider({
       });
     }
 
+    function handleNotificationCreated(notification: AppNotification) {
+      void queryClient.invalidateQueries({
+        queryKey: notificationKeys.all,
+      });
+      if (notification.eventType.startsWith("ADMIN_ACCESS_")) {
+        void queryClient.invalidateQueries({
+          queryKey: adminAccessRequestKeys.all,
+        });
+      }
+      if (
+        notification.eventType === "ADMIN_ACCESS_APPROVED" ||
+        notification.eventType === "GLOBAL_ROLE_UPDATED" ||
+        notification.eventType === "ACCOUNT_UPDATED_BY_ADMIN"
+      ) {
+        void queryClient.invalidateQueries({ queryKey: authKeys.currentUser });
+      }
+    }
+
+    function handleAdminAccessRequestChanged() {
+      void queryClient.invalidateQueries({
+        queryKey: adminAccessRequestKeys.all,
+      });
+    }
+
     // Register listeners before connecting.
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
@@ -205,6 +239,8 @@ export function RealtimeProvider({
     socket.on("team:updated", handleTeamUpdated);
     socket.on("team:membership-changed", handleTeamMembershipChanged);
     socket.on("team:invitation-changed", handleTeamInvitationChanged);
+    socket.on("notification:created", handleNotificationCreated);
+    socket.on("admin-access-request:changed", handleAdminAccessRequestChanged);
 
     socket.connect();
 
@@ -225,6 +261,8 @@ export function RealtimeProvider({
       socket.off("team:updated", handleTeamUpdated);
       socket.off("team:membership-changed", handleTeamMembershipChanged);
       socket.off("team:invitation-changed", handleTeamInvitationChanged);
+      socket.off("notification:created", handleNotificationCreated);
+      socket.off("admin-access-request:changed", handleAdminAccessRequestChanged);
 
       socket.disconnect();
     };

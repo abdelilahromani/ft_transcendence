@@ -390,6 +390,12 @@ test("team invitations require acceptance before membership", async () => {
     assert.equal(resent.body.status, TeamInvitationStatus.PENDING);
     assert.equal(resent.body.inviterId, admin.id);
     assert.equal(resent.body.respondedAt, null);
+    assert.equal(
+      await prisma.notification.count({
+        where: { recipientId: refusedInvitee.id },
+      }),
+      0,
+    );
 
     const refusedAgain = await request(
       "PATCH",
@@ -461,6 +467,32 @@ test("team invitations require acceptance before membership", async () => {
       TeamInvitationStatus.ACCEPTED,
     );
 
+    const acceptedInviteeAlerts = await prisma.notification.findMany({
+      where: { recipientId: acceptedInvitee.id },
+      select: { eventType: true },
+    });
+    assert.deepEqual(
+      acceptedInviteeAlerts.map((alert) => alert.eventType),
+      [],
+    );
+
+    const inviterAlerts = await prisma.notification.findMany({
+      where: {
+        recipientId: admin.id,
+        eventType: "TEAM_INVITATION_ACCEPTED",
+      },
+    });
+    assert.equal(inviterAlerts.length, 1);
+
+    const canceledInviteeAlerts = await prisma.notification.findMany({
+      where: { recipientId: cancelledInvitee.id },
+      select: { eventType: true },
+      orderBy: { createdAt: "asc" },
+    });
+    assert.deepEqual(
+      canceledInviteeAlerts.map((alert) => alert.eventType).sort(),
+      ["TEAM_INVITATION_CANCELED"],
+    );
     const deleteTeam = await request(
       "DELETE",
       `/api/teams/${teamId}`,
