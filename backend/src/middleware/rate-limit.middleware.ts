@@ -5,6 +5,7 @@ export const publicApiRateLimit = rateLimit({
   limit: 60,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  keyGenerator: (req) => req.auth!.userId,
   message: {
     error: "Too many requests, please try again later",
   },
