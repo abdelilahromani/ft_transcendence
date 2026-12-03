@@ -1,7 +1,43 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --font-sans: "Bricolage Grotesque", sans-serif;
+
+  --color-brand-50: #fff2ed;
+  --color-brand-200: #ffcfbd;
+  --color-brand-300: #ff9a78;
+  --color-brand-500: #ff6b35;
+  --color-brand-600: #e85a2a;
+  --color-brand-700: #c2410c;
+  --color-brand-800: #9e3818;
+
+  --color-ink-50: #f7f8fa;
+  --color-ink-100: #f1f2f5;
+  --color-ink-200: #e5e7eb;
+  --color-ink-300: #cfd3da;
+  --color-ink-400: #9595a5;
+  --color-ink-500: #6b6b81;
+  --color-ink-600: #55556e;
+  --color-ink-700: #3f3f57;
+  --color-ink-800: #2b2b45;
+  --color-ink-900: #19192f;
+  --color-ink-950: #11111d;
+
+  --color-ocean-300: #43b1cc;
+  --color-ocean-700: #075286;
+  --color-ocean-800: #033b67;
+  --color-ocean-900: #102d50;
+  --color-gold-400: #ffd23f;
+
+  /* Categorical colors for team and avatar initials. */
+  --color-id-rose: #a94350;
+  --color-id-cyan: #2f7895;
+  --color-id-violet: #7857ad;
+  --color-id-green: #2f7d4b;
+  --color-id-amber: #9a6500;
+  --color-id-blue: #2563eb;
+  --color-id-teal: #15847b;
+  --color-id-purple: #9333ea;
 }
 
 body {

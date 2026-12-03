@@ -56,7 +56,7 @@ export default function ConversationList({
 
   if (conversations.length === 0) {
     return (
-      <p className="mt-4 text-sm text-gray-500">
+      <p className="mt-4 text-sm text-ink-500">
         No conversations yet.
       </p>
     );
@@ -91,13 +91,13 @@ export default function ConversationList({
                 "flex items-center gap-3 rounded-lg px-3 py-2",
                 "text-sm transition-colors",
                 isActive
-                  ? "bg-orange-50 font-semibold text-[#c2410c]"
-                  : "text-[#5a5a72] hover:bg-gray-100",
+                  ? "bg-brand-50 font-semibold text-brand-700"
+                  : "text-ink-600 hover:bg-ink-100",
               ].join(" ")
             }
           >
             <div className="relative size-10 shrink-0">
-              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
                 {display.avatarUrl ? (
                   <img
                     src={display.avatarUrl}

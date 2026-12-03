@@ -91,12 +91,12 @@ export default function TaskModal({
     ? getApiFormError(saveTask.error, "Failed to save task")
     : undefined;
   const inputClass =
-    "w-full rounded-md border bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 disabled:bg-gray-50 disabled:text-gray-500";
+    "w-full rounded-md border bg-white px-3 py-2 text-sm outline-none focus:border-brand-700 disabled:bg-ink-50 disabled:text-ink-500";
   const fieldClass = (field: string) =>
     `${inputClass} ${
       fieldErrors[field]
         ? "border-red-500 focus:border-red-500"
-        : "border-gray-300"
+        : "border-ink-300"
     }`;
 
   function clearRequestError() {
@@ -113,7 +113,7 @@ export default function TaskModal({
         aria-label={isEdit ? "Edit task" : "Create task"}
         className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 p-5">
+        <div className="flex items-center justify-between border-b border-ink-200 p-5">
           <h2 className="text-lg font-bold">
             {isEdit ? "Edit task" : "Create task"}
           </h2>
@@ -334,7 +334,7 @@ export default function TaskModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm"
+              className="rounded-md border border-ink-300 px-4 py-2 text-sm"
             >
               Cancel
             </button>
@@ -343,7 +343,7 @@ export default function TaskModal({
               <button
                 type="submit"
                 disabled={saveTask.isPending || (!isEdit && !teamId)}
-                className="rounded-md bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                className="rounded-md bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-900 hover:bg-brand-600 disabled:opacity-50"
               >
                 {saveTask.isPending
                   ? "Saving..."

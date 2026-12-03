@@ -9,13 +9,13 @@ type HeaderProps = {
 
 export default function Header({ children, isAuthenticated, isCheckingSession }: HeaderProps) {
   return (
-    <header className="relative isolate overflow-hidden bg-[#17172c] text-white">
+    <header className="relative isolate overflow-hidden bg-ink-900 text-white">
       {/* gradient bg */}
       <div
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            "linear-gradient(110deg, #074875 0%, #102d50 38%, #191a33 76%, #1b192c 100%)",
+            "linear-gradient(110deg, var(--color-ocean-700) 0%, var(--color-ocean-900) 38%, var(--color-ink-900) 76%)",
         }}
       />
 
@@ -23,7 +23,7 @@ export default function Header({ children, isAuthenticated, isCheckingSession }:
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse at 5% 0%, rgba(67, 177, 204, 0.3), transparent 45%)",
+            "radial-gradient(ellipse at 5% 0%, color-mix(in srgb, var(--color-ocean-300) 30%, transparent), transparent 45%)",
         }}
       />
 
@@ -31,7 +31,7 @@ export default function Header({ children, isAuthenticated, isCheckingSession }:
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(ellipse at 100% 95%, rgba(255, 104, 54, 0.14), transparent 38%)",
+            "radial-gradient(ellipse at 100% 95%, color-mix(in srgb, var(--color-brand-500) 14%, transparent), transparent 38%)",
         }}
       />
 
@@ -40,8 +40,8 @@ export default function Header({ children, isAuthenticated, isCheckingSession }:
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           backgroundImage: `
-            linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)
+            linear-gradient(color-mix(in srgb, var(--color-white) 3.5%, transparent) 1px, transparent 1px),
+            linear-gradient(90deg, color-mix(in srgb, var(--color-white) 3.5%, transparent) 1px, transparent 1px)
           `,
           backgroundSize: "48px 48px",
         }}
@@ -64,19 +64,19 @@ export default function Header({ children, isAuthenticated, isCheckingSession }:
                   width="12"
                   height="12"
                   rx="3"
-                  fill="#FF6B35"
+                  className="fill-brand-500"
                 ></rect>
                 <circle cx="16" cy="4.5" r="3" fill="currentColor"></circle>
                 <circle cx="27.5" cy="16" r="3" fill="currentColor"></circle>
                 <circle cx="16" cy="27.5" r="3" fill="currentColor"></circle>
-                <circle cx="4.5" cy="16" r="3" fill="#FFD23F"></circle>
+                <circle cx="4.5" cy="16" r="3" className="fill-gold-400"></circle>
               </svg>
             </div>
 
             <span className="text-lg font-bold tracking-tight">TeamRoom</span>
           </Link>
 
-          <div className="hidden items-center gap-7 text-[13px] text-slate-300 md:flex">
+          <div className="hidden items-center gap-7 text-[13px] text-ink-300 md:flex">
             <a href="#features" className="hover:text-white">
               Features
             </a>
@@ -92,7 +92,7 @@ export default function Header({ children, isAuthenticated, isCheckingSession }:
         <div className="flex items-center gap-7">
           {!isCheckingSession && (
             <Link
-              className="text-[13px] font-semibold hover:text-orange-400"
+              className="text-[13px] font-semibold hover:text-brand-300"
               to={isAuthenticated ? "/app" : "/login"}
             >
               {isAuthenticated ? "Dashboard" : "Sign in"}

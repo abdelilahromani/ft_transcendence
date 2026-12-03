@@ -46,16 +46,16 @@ export default function Messages() {
   return (
     <section className="grid h-[calc(100dvh-3.5rem)] grid-cols-1 grid-rows-[minmax(0,1fr)] lg:h-dvh lg:grid-cols-[18rem_minmax(0,1fr)]">
       <aside
-        className={`min-h-0 overflow-y-auto border-r border-gray-200 bg-white p-4 ${
+        className={`min-h-0 overflow-y-auto border-r border-ink-200 bg-white p-4 ${
           hasChatRoute ? "hidden lg:block" : "block"
         }`}
       >
-        <h1 className="text-xl font-bold text-[#1a1a2e]">
+        <h1 className="text-xl font-bold text-ink-900">
           Conversations
         </h1>
 
         {sidebarPending && (
-          <p role="status" className="mt-4 text-sm text-gray-500">
+          <p role="status" className="mt-4 text-sm text-ink-500">
             Loading conversations...
           </p>
         )}
@@ -81,7 +81,7 @@ export default function Messages() {
       >
         {!hasChatRoute && (
           <div className="flex h-full items-center justify-center p-6">
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-ink-500">
               Select a conversation to start chatting.
             </p>
           </div>
@@ -105,7 +105,7 @@ export default function Messages() {
             conversationsFetching ||
             createTeamConversation.isPending) && (
             <div className="flex h-full items-center justify-center p-6">
-              <p role="status" className="text-sm text-gray-500">
+              <p role="status" className="text-sm text-ink-500">
                 Opening team chat...
               </p>
             </div>
@@ -118,13 +118,13 @@ export default function Messages() {
           !conversationsError &&
           !createTeamConversation.isPending && (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6">
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-ink-600">
                 This team does not have a chat yet.
               </p>
               <button
                 type="button"
                 onClick={() => createTeamConversation.mutate({ teamId })}
-                className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+                className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-ink-900 hover:bg-brand-600"
               >
                 Start team chat
               </button>

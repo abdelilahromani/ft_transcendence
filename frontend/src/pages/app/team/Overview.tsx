@@ -56,23 +56,23 @@ export default function TeamOverview() {
       <div className="mx-auto max-w-6xl px-8 py-10">
         <Link
           to="/app/teams"
-          className="inline-flex items-center gap-2 text-sm font-bold text-[#55556e] hover:text-[#19192f]"
+          className="inline-flex items-center gap-2 text-sm font-bold text-ink-600 hover:text-ink-900"
         >
           <ArrowLeft size={16} />
           Back to teams
         </Link>
 
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <h1 className="text-xl font-bold text-[#19192f]">
+        <div className="mt-8 rounded-xl border border-ink-200 bg-white p-10 text-center">
+          <h1 className="text-xl font-bold text-ink-900">
             Could not load this team
           </h1>
-          <p className="mt-2 text-sm text-[#55556e]">
+          <p className="mt-2 text-sm text-ink-600">
             {error instanceof Error ? error.message : "Try again in a moment."}
           </p>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="mt-5 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            className="mt-5 cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             Try again
           </button>
@@ -95,7 +95,7 @@ export default function TeamOverview() {
             <button
               type="button"
               onClick={openEditModal}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-ink-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-ink-50"
             >
               <Pencil size={16} aria-hidden="true" />
               Edit team
@@ -107,12 +107,12 @@ export default function TeamOverview() {
       <section aria-labelledby="team-details-title" className="mt-8">
         <h2
           id="team-details-title"
-          className="mb-4 text-lg font-bold text-[#19192f]"
+          className="mb-4 text-lg font-bold text-ink-900"
         >
           Team details
         </h2>
 
-        <div className="grid overflow-hidden rounded-xl border border-gray-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-gray-200">
+        <div className="grid overflow-hidden rounded-xl border border-ink-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-ink-200">
           <DetailItem
             icon={UsersRound}
             label="Members"
@@ -135,20 +135,20 @@ export default function TeamOverview() {
 
       <section
         aria-labelledby="overview-members-title"
-        className="mt-8 overflow-hidden rounded-xl border border-gray-200 bg-white"
+        className="mt-8 overflow-hidden rounded-xl border border-ink-200 bg-white"
       >
         <div className="px-5 py-5 sm:px-6">
-          <p className="font-mono text-xs tracking-[0.16em] text-[#55556e]">
+          <p className="font-mono text-xs tracking-[0.16em] text-ink-600">
             MEMBERS
           </p>
           <div>
             <h2
               id="overview-members-title"
-              className="mt-3 text-xl font-bold text-[#19192f]"
+              className="mt-3 text-xl font-bold text-ink-900"
             >
               People in this team
             </h2>
-            <p className="mt-1 text-sm text-[#55556e]">
+            <p className="mt-1 text-sm text-ink-600">
               Member information and their current team permissions.
             </p>
           </div>
@@ -157,11 +157,11 @@ export default function TeamOverview() {
         {membersQuery.isPending ? (
           <OverviewMembersLoading />
         ) : membersQuery.isError ? (
-          <div className="border-t border-gray-200 px-6 py-8 text-center">
-            <p role="alert" className="font-bold text-[#19192f]">
+          <div className="border-t border-ink-200 px-6 py-8 text-center">
+            <p role="alert" className="font-bold text-ink-900">
               Could not load team members
             </p>
-            <p className="mt-1 text-sm text-[#55556e]">
+            <p className="mt-1 text-sm text-ink-600">
               {membersQuery.error instanceof Error
                 ? membersQuery.error.message
                 : "Try loading the member list again."}
@@ -169,13 +169,13 @@ export default function TeamOverview() {
             <button
               type="button"
               onClick={() => void membersQuery.refetch()}
-              className="mt-4 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+              className="mt-4 cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
             >
               Try again
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-gray-200 border-t border-gray-200">
+          <div className="divide-y divide-ink-200 border-t border-ink-200">
             <OverviewMemberRow
               member={{
                 ...team.admin,
@@ -230,7 +230,7 @@ function DetailItem({
 }: DetailItemProps) {
   return (
     <div className="p-6">
-      <div className="flex items-center gap-2 text-[#55556e]">
+      <div className="flex items-center gap-2 text-ink-600">
         <Icon size={17} strokeWidth={1.8} />
         <span className="text-sm">{label}</span>
       </div>
@@ -241,7 +241,7 @@ function DetailItem({
           {value}
         </span>
       ) : (
-        <p className="mt-3 font-bold text-[#19192f]">{value}</p>
+        <p className="mt-3 font-bold text-ink-900">{value}</p>
       )}
     </div>
   );
@@ -277,16 +277,16 @@ function OverviewMemberRow({ member }: { member: OverviewMember }) {
         )}
 
         <div className="min-w-0">
-          <p className="truncate font-bold text-[#19192f]">
+          <p className="truncate font-bold text-ink-900">
             {member.username}
           </p>
-          <p className="truncate text-sm text-[#55556e]">
+          <p className="truncate text-sm text-ink-600">
             {member.email}
           </p>
         </div>
       </div>
 
-      <p className="text-sm text-[#55556e] sm:text-right">
+      <p className="text-sm text-ink-600 sm:text-right">
         Joined {formatTeamDate(member.joinedAt)}
       </p>
 
@@ -296,7 +296,7 @@ function OverviewMemberRow({ member }: { member: OverviewMember }) {
         >
           {member.role}
         </span>
-        <p className="mt-1.5 text-xs text-[#77778c]">
+        <p className="mt-1.5 text-xs text-ink-500">
           {rolePermissionText[member.role]}
         </p>
       </div>
@@ -307,7 +307,7 @@ function OverviewMemberRow({ member }: { member: OverviewMember }) {
 function OverviewMembersLoading() {
   return (
     <div
-      className="divide-y divide-gray-200 border-t border-gray-200"
+      className="divide-y divide-ink-200 border-t border-ink-200"
       aria-label="Loading team members"
     >
       {[1, 2, 3].map((item) => (
@@ -315,9 +315,9 @@ function OverviewMembersLoading() {
           key={item}
           className="grid animate-pulse gap-4 px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:px-6"
         >
-          <div className="h-11 max-w-72 rounded-lg bg-gray-100" />
-          <div className="h-5 w-28 rounded bg-gray-100" />
-          <div className="h-10 w-48 rounded-lg bg-gray-100" />
+          <div className="h-11 max-w-72 rounded-lg bg-ink-100" />
+          <div className="h-5 w-28 rounded bg-ink-100" />
+          <div className="h-10 w-48 rounded-lg bg-ink-100" />
         </div>
       ))}
     </div>
@@ -327,12 +327,12 @@ function OverviewMembersLoading() {
 function OverviewLoading() {
   return (
     <div className="mx-auto max-w-6xl animate-pulse px-8 py-10">
-      <div className="h-4 w-56 rounded bg-gray-200" />
-      <div className="mt-5 h-10 w-72 rounded bg-gray-200" />
-      <div className="mt-4 h-5 w-3/5 rounded bg-gray-200" />
+      <div className="h-4 w-56 rounded bg-ink-200" />
+      <div className="mt-5 h-10 w-72 rounded bg-ink-200" />
+      <div className="mt-4 h-5 w-3/5 rounded bg-ink-200" />
       <div className="mt-12 grid gap-4 sm:grid-cols-3">
         {[1, 2, 3].map((item) => (
-          <div key={item} className="h-32 rounded-xl bg-gray-200" />
+          <div key={item} className="h-32 rounded-xl bg-ink-200" />
         ))}
       </div>
     </div>

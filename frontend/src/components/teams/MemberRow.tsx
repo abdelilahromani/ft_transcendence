@@ -19,13 +19,13 @@ const roleOptions: TeamSelectOption<EditableTeamRole>[] = [
     value: "MEMBER",
     label: "Member",
     description: "Standard team access",
-    leading: <span className="size-2.5 shrink-0 rounded-full bg-[#77778c]" />,
+    leading: <span className="size-2.5 shrink-0 rounded-full bg-ink-500" />,
   },
   {
     value: "MANAGER",
     label: "Manager",
     description: "Manage members and invitations",
-    leading: <span className="size-2.5 shrink-0 rounded-full bg-[#2563eb]" />,
+    leading: <span className="size-2.5 shrink-0 rounded-full bg-id-blue" />,
   },
 ];
 
@@ -69,12 +69,12 @@ export default function MemberRow({
         )}
 
         <div className="min-w-0">
-          <p className="truncate font-bold text-[#19192f]">{member.username}</p>
-          <p className="truncate text-sm text-[#55556e]">{member.email}</p>
+          <p className="truncate font-bold text-ink-900">{member.username}</p>
+          <p className="truncate text-sm text-ink-600">{member.email}</p>
         </div>
       </div>
 
-      <p className="text-sm text-[#55556e] md:text-right">
+      <p className="text-sm text-ink-600 md:text-right">
         Joined {formatTeamDate(member.joinedAt)}
       </p>
 
@@ -106,7 +106,7 @@ export default function MemberRow({
             disabled={isChangingRole || isRemoving}
             aria-label={`Remove ${member.username}`}
             title={`Remove ${member.username}`}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-[#69697e] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex size-9 cursor-pointer items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 size={15} />
           </button>

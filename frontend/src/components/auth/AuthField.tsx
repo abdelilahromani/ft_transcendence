@@ -28,7 +28,7 @@ export default function AuthField({
     <div className="flex flex-col gap-1">
       <label
         htmlFor={id}
-        className="text-[13px] font-bold text-[#1a1a2e]"
+        className="text-[13px] font-bold text-ink-900"
       >
         {label}
       </label>
@@ -40,10 +40,10 @@ export default function AuthField({
           type={inputType}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : props["aria-describedby"]}
-          className={`h-9 w-full rounded-md border bg-white px-2.5 text-[14px] text-[#1a1a2e] placeholder:text-[#75758c] focus:outline-none focus:ring-2 ${
+          className={`h-9 w-full rounded-md border bg-white px-2.5 text-[14px] text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 ${
             error
               ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-              : "border-[#cfd3da] focus:border-[#c2410c] focus:ring-[#c2410c]/30"
+              : "border-ink-300 focus:border-brand-700 focus:ring-brand-700/30"
           } ${
             isPassword ? "pr-10" : ""
           } ${className}`}
@@ -57,7 +57,7 @@ export default function AuthField({
               showPassword ? "Hide password" : "Show password"
             }
             aria-pressed={showPassword}
-            className="absolute right-1 top-1 flex size-7 items-center justify-center rounded text-[#5a5a72] hover:bg-gray-100"
+            className="absolute right-1 top-1 flex size-7 items-center justify-center rounded text-ink-600 hover:bg-ink-100"
           >
             {showPassword ? (
               <EyeOff className="size-4" aria-hidden="true" />

@@ -31,16 +31,16 @@ export default function SidebarLink({
       aria-label={label}
       className={({ isActive }) =>
         `relative flex h-9 w-full items-center justify-center gap-3 rounded-lg text-sm transition-colors sm:justify-start sm:pr-3
-        hover:bg-gray-100 hover:text-gray-800
+        hover:bg-ink-100 hover:text-ink-800
         ${nested ? "pl-11" : "pl-3"}
         ${compact ? "lg:justify-center lg:gap-0 lg:px-0" : ""}
-        ${isActive ? "bg-gray-100 font-bold text-[#19192f]" : "text-[#55556e]"}`
+        ${isActive ? "bg-ink-100 font-bold text-ink-900" : "text-ink-600"}`
       }
     >
       {({ isActive }) => (
         <>
           {isActive && (
-            <span className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#ff6836]" />
+            <span className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-brand-500" />
           )}
 
           <Icon size={15} strokeWidth={1.8} />

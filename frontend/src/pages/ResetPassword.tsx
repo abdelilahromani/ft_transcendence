@@ -70,7 +70,7 @@ export default function ResetPassword() {
         <div className="mt-8 text-center">
           <CheckCircle2 className="mx-auto size-14 text-green-600" />
 
-          <p role="status" className="mt-4 text-sm text-[#5a5a72]">
+          <p role="status" className="mt-4 text-sm text-ink-600">
             Your password has been reset successfully.
           </p>
         </div>
@@ -82,7 +82,7 @@ export default function ResetPassword() {
 
           <Link
             to="/forgot-password"
-            className="mt-4 inline-block text-sm font-bold text-[#E85A2A] hover:underline"
+            className="mt-4 inline-block text-sm font-bold text-brand-700 hover:underline"
           >
             Request a new reset link
           </Link>
@@ -135,7 +135,7 @@ export default function ResetPassword() {
 
           <Link
             to="/forgot-password"
-            className="block text-center text-xs text-[#5a5a72] hover:underline"
+            className="block text-center text-xs text-ink-600 hover:underline"
           >
             Request a new reset link
           </Link>
@@ -144,7 +144,7 @@ export default function ResetPassword() {
 
       <Link
         to="/login"
-        className="mt-6 block text-center text-sm font-bold text-[#E85A2A] hover:underline"
+        className="mt-6 block text-center text-sm font-bold text-brand-700 hover:underline"
       >
         Back to sign in
       </Link>

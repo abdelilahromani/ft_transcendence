@@ -166,12 +166,12 @@ export default function People() {
 
   return (
     <section className="mx-auto max-w-7xl p-6">
-      <header className="border-b border-gray-200 pb-5">
-        <h1 className="text-2xl font-bold text-[#1a1a2e]">
+      <header className="border-b border-ink-200 pb-5">
+        <h1 className="text-2xl font-bold text-ink-900">
           People
         </h1>
 
-        <p className="mt-1 text-sm text-[#5a5a72]">
+        <p className="mt-1 text-sm text-ink-600">
           Discover members and connect with your friends.
         </p>
       </header>
@@ -181,7 +181,7 @@ export default function People() {
           id="friend-requests"
           className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4"
         >
-          <h2 className="mb-3 text-sm font-bold text-[#1a1a2e]">
+          <h2 className="mb-3 text-sm font-bold text-ink-900">
             Friend requests ({requests.length})
           </h2>
 
@@ -191,7 +191,7 @@ export default function People() {
                 key={request.id}
                 className="flex flex-wrap items-center gap-3"
               >
-                <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+                <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
                   {request.requestor.avatarUrl ? (
                     <img
                       src={request.requestor.avatarUrl}
@@ -203,7 +203,7 @@ export default function People() {
                   )}
                 </div>
 
-                <p className="min-w-0 flex-1 text-sm text-[#1a1a2e]">
+                <p className="min-w-0 flex-1 text-sm text-ink-900">
                   <Link
                     to={`/app/people/${request.requestor.id}`}
                     className="font-semibold hover:underline"
@@ -223,7 +223,7 @@ export default function People() {
                       acceptMutation.isPending ||
                       rejectMutation.isPending
                     }
-                    className="inline-flex items-center gap-2 rounded-md bg-[#FF6B35] px-3 py-2 text-sm font-semibold text-[#1a1a2e] hover:bg-[#E85A2A] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-md bg-brand-500 px-3 py-2 text-sm font-semibold text-ink-900 hover:bg-brand-600 disabled:opacity-50"
                   >
                     <Check className="size-4" />
 
@@ -242,7 +242,7 @@ export default function People() {
                       rejectMutation.isPending ||
                       acceptMutation.isPending
                     }
-                    className="rounded-md border border-amber-300 p-2 text-[#5a5a72] hover:bg-amber-100 disabled:opacity-50"
+                    className="rounded-md border border-amber-300 p-2 text-ink-600 hover:bg-amber-100 disabled:opacity-50"
                     aria-label={`Reject request from ${request.requestor.username}`}
                     title="Reject request"
                   >
@@ -256,15 +256,15 @@ export default function People() {
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1">
+        <div className="flex items-center gap-1 rounded-lg border border-ink-200 bg-white p-1">
           <button
             type="button"
             aria-pressed={activeTab === "everyone"}
             onClick={() => setActiveTab("everyone")}
             className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
               activeTab === "everyone"
-                ? "bg-[#1a1a2e] text-white"
-                : "text-[#5a5a72] hover:bg-gray-100"
+                ? "bg-ink-900 text-white"
+                : "text-ink-600 hover:bg-ink-100"
             }`}
           >
             Everyone
@@ -276,16 +276,16 @@ export default function People() {
             onClick={() => setActiveTab("friends")}
             className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
               activeTab === "friends"
-                ? "bg-[#1a1a2e] text-white"
-                : "text-[#5a5a72] hover:bg-gray-100"
+                ? "bg-ink-900 text-white"
+                : "text-ink-600 hover:bg-ink-100"
             }`}
           >
             Friends ({friends.length})
           </button>
         </div>
 
-        <div className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 sm:w-72">
-          <Search className="size-4 shrink-0 text-[#5a5a72]" />
+        <div className="flex w-full items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 sm:w-72">
+          <Search className="size-4 shrink-0 text-ink-600" />
 
           <input
             type="search"
@@ -294,7 +294,7 @@ export default function People() {
             placeholder="Search members..."
             aria-label="Search members by username"
             maxLength={50}
-            className="w-full bg-transparent text-sm text-[#1a1a2e] outline-none placeholder:text-gray-400"
+            className="w-full bg-transparent text-sm text-ink-900 outline-none placeholder:text-ink-400"
           />
         </div>
       </div>
@@ -317,11 +317,11 @@ export default function People() {
         ) : null
       )}
 
-      <section className="mt-5 overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <section className="mt-5 overflow-hidden rounded-xl border border-ink-200 bg-white">
         {activeTab === "everyone" && membersLoading ? (
           <p
             role="status"
-            className="p-8 text-center text-sm text-gray-500"
+            className="p-8 text-center text-sm text-ink-500"
           >
             Loading members...
           </p>
@@ -334,9 +334,9 @@ export default function People() {
           </p>
         ) : visibleMembers.length === 0 ? (
           <div className="p-10 text-center">
-            <UsersRound className="mx-auto size-9 text-gray-400" />
+            <UsersRound className="mx-auto size-9 text-ink-400" />
 
-            <p className="mt-3 text-sm text-gray-500">
+            <p className="mt-3 text-sm text-ink-500">
               {search.trim()
                 ? "No matching members found."
                 : activeTab === "friends"
@@ -345,7 +345,7 @@ export default function People() {
             </p>
           </div>
         ) : (
-          <div className="grid gap-px bg-gray-200 lg:grid-cols-2">
+          <div className="grid gap-px bg-ink-200 lg:grid-cols-2">
             {visibleMembers.map((member) => {
               const status = getFriendshipStatus(member.id);
               const online =
@@ -368,7 +368,7 @@ export default function People() {
                     <Link
                       to={`/app/people/${member.id}`}
                       aria-label={`View ${member.username}'s profile`}
-                      className="flex size-12 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white"
+                      className="flex size-12 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white"
                     >
                       {member.avatarUrl ? (
                         <img
@@ -385,7 +385,7 @@ export default function People() {
                       <span
                         aria-hidden="true"
                         className={`absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-white ${
-                          online ? "bg-green-600" : "bg-gray-400"
+                          online ? "bg-green-600" : "bg-ink-400"
                         }`}
                       />
                     )}
@@ -394,12 +394,12 @@ export default function People() {
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/app/people/${member.id}`}
-                      className="block truncate text-sm font-bold text-[#1a1a2e] hover:text-[#c2410c] hover:underline"
+                      className="block truncate text-sm font-bold text-ink-900 hover:text-brand-700 hover:underline"
                     >
                       {member.username}
                     </Link>
 
-                    <p className="mt-1 text-xs text-[#5a5a72]">
+                    <p className="mt-1 text-xs text-ink-600">
                       TeamRoom member
                     </p>
 
@@ -409,25 +409,25 @@ export default function People() {
                           <>
                             <span
                               className={`flex items-center gap-1 ${
-                                online ? "text-green-700" : "text-[#5a5a72]"
+                                online ? "text-green-700" : "text-ink-600"
                               }`}
                             >
                               <span
                                 className={`size-2 rounded-full ${
                                   online
                                     ? "bg-green-600"
-                                    : "border border-gray-400"
+                                    : "border border-ink-400"
                                 }`}
                               />
 
                               {online ? "Online" : "Offline"}
                             </span>
 
-                            <span className="text-[#c2410c]">·</span>
+                            <span className="text-brand-700">·</span>
                           </>
                         )}
 
-                        <span className="font-medium text-[#c2410c]">
+                        <span className="font-medium text-brand-700">
                           Friend
                         </span>
                       </div>
@@ -441,7 +441,7 @@ export default function People() {
                         removeMutation.mutate(member.id)
                       }
                       disabled={removeMutation.isPending}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-xs font-semibold text-[#5a5a72] hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-md border border-ink-200 px-3 py-2 text-xs font-semibold text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                     >
                       <UserMinus className="size-4" />
 
@@ -452,7 +452,7 @@ export default function People() {
                     </button>
                   ) : status === "PENDING" ? (
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-500">
                         <Clock className="size-3" />
                         Pending
                       </span>
@@ -467,7 +467,7 @@ export default function People() {
                         disabled={
                           cancelMutation.isPending || !outgoingRequest
                         }
-                        className="inline-flex items-center gap-2 rounded-md border border-[#cfd3da] px-3 py-2 text-xs font-semibold text-[#5a5a72] hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-md border border-ink-300 px-3 py-2 text-xs font-semibold text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       >
                         <X className="size-4" />
 
@@ -491,7 +491,7 @@ export default function People() {
                           rejectMutation.isPending ||
                           !incomingRequest
                         }
-                        className="inline-flex items-center gap-2 rounded-md bg-[#FF6B35] px-3 py-2 text-xs font-semibold text-[#1a1a2e] hover:bg-[#E85A2A] disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-md bg-brand-500 px-3 py-2 text-xs font-semibold text-ink-900 hover:bg-brand-600 disabled:opacity-50"
                       >
                         <Check className="size-4" />
 
@@ -515,7 +515,7 @@ export default function People() {
                         }
                         aria-label={`Reject request from ${member.username}`}
                         title="Reject request"
-                        className="rounded-md border border-[#cfd3da] p-2 text-[#5a5a72] hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        className="rounded-md border border-ink-300 p-2 text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       >
                         <X className="size-4" />
                       </button>
@@ -527,7 +527,7 @@ export default function People() {
                         sendMutation.mutate(member.id)
                       }
                       disabled={sendMutation.isPending}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-md border border-[#cfd3da] px-3 py-2 text-xs font-semibold text-[#1a1a2e] hover:border-[#FF6B35] hover:bg-orange-50 disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-md border border-ink-300 px-3 py-2 text-xs font-semibold text-ink-900 hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50"
                     >
                       <UserPlus className="size-4" />
 

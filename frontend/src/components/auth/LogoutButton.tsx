@@ -29,7 +29,7 @@ export default function LogoutButton() {
   }
 
   return (
-    <div className="border-t border-gray-200 p-3">
+    <div className="border-t border-ink-200 p-3">
       {error && (
         <p role="alert" className="mb-2 text-xs text-red-600">
           {error}
@@ -40,7 +40,7 @@ export default function LogoutButton() {
         type="button"
         onClick={handleLogout}
         disabled={loading}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-[#E85A2A] disabled:opacity-50"
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-brand-700 disabled:opacity-50"
       >
         <LogOut size={18} aria-hidden="true" />
         {loading ? "Signing out..." : "Sign out"}

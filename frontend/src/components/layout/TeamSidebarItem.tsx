@@ -55,8 +55,8 @@ export default function TeamSidebarItem({ team, unreadCount, expanded, onNavigat
         type="button"
         onClick={handleClick}
         aria-expanded={expanded}
-        className={`flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-gray-100 ${
-          expanded ? "font-bold text-[#19192f]" : "font-normal text-[#55556e]"
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-ink-100 ${
+          expanded ? "font-bold text-ink-900" : "font-normal text-ink-600"
         }`}
       >
         <span
@@ -90,14 +90,14 @@ export default function TeamSidebarItem({ team, unreadCount, expanded, onNavigat
             onClick={handleTeamChatClick}
             disabled={createTeamConversation.isPending}
             aria-current={teamChatActive ? "page" : undefined}
-            className={`relative flex h-9 w-full items-center gap-3 rounded-lg pr-3 pl-11 text-sm transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`relative flex h-9 w-full items-center gap-3 rounded-lg pr-3 pl-11 text-sm transition-colors hover:bg-ink-100 hover:text-ink-800 disabled:cursor-not-allowed disabled:opacity-50 ${
               teamChatActive
-                ? "bg-gray-100 font-bold text-[#19192f]"
-                : "text-[#55556e]"
+                ? "bg-ink-100 font-bold text-ink-900"
+                : "text-ink-600"
             }`}
           >
             {teamChatActive && (
-              <span className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#ff6836]" />
+              <span className="absolute -left-2 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-brand-500" />
             )}
             <MessagesSquare
               size={15}

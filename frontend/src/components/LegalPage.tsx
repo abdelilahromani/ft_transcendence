@@ -22,21 +22,21 @@ export default function LegalPage({
   relatedPage,
 }: LegalPageProps) {
   return (
-    <div className="min-h-screen bg-[#f7f8fa] text-[#19192f]">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-ink-50 text-ink-900">
+      <header className="border-b border-ink-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-5">
-          <Link to="/" className="font-bold hover:text-orange-700">
+          <Link to="/" className="font-bold hover:text-brand-700">
             TeamRoom
           </Link>
 
-          <Link to="/" className="text-sm text-slate-600 hover:text-orange-700">
+          <Link to="/" className="text-sm text-ink-600 hover:text-brand-700">
             Back to home
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-5 py-12 sm:py-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-700">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700">
           TeamRoom
         </p>
 
@@ -44,24 +44,24 @@ export default function LegalPage({
           {title}
         </h1>
 
-        <p className="mt-5 max-w-2xl leading-7 text-slate-600">
+        <p className="mt-5 max-w-2xl leading-7 text-ink-600">
           {introduction}
         </p>
 
-        <div className="mt-12 space-y-10 border-t border-slate-200 pt-10">
+        <div className="mt-12 space-y-10 border-t border-ink-200 pt-10">
           {sections.map((section, index) => (
             <section
               key={section.title}
               className="grid gap-3 sm:grid-cols-[2rem_1fr]"
             >
-              <span className="pt-1 text-sm font-bold text-orange-700">
+              <span className="pt-1 text-sm font-bold text-brand-700">
                 {String(index + 1).padStart(2, "0")}
               </span>
 
               <div>
                 <h2 className="text-xl font-bold">{section.title}</h2>
 
-                <div className="mt-3 space-y-3 leading-7 text-slate-600">
+                <div className="mt-3 space-y-3 leading-7 text-ink-600">
                   {section.paragraphs.map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
                   ))}
@@ -71,11 +71,11 @@ export default function LegalPage({
           ))}
         </div>
 
-        <div className="mt-12 border-t border-slate-200 pt-6 text-sm">
+        <div className="mt-12 border-t border-ink-200 pt-6 text-sm">
           See also{" "}
           <Link
             to={relatedPage.to}
-            className="font-semibold text-orange-700 hover:underline"
+            className="font-semibold text-brand-700 hover:underline"
           >
             {relatedPage.label}
           </Link>

@@ -110,9 +110,9 @@ export default function Register() {
         </AuthSubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-sm text-gray-600">
+      <p className="mt-6 text-center text-sm text-ink-600">
         Already have an account?{" "}
-        <Link to="/login" className="font-semibold text-[#E85A2A]">
+        <Link to="/login" className="font-semibold text-brand-700">
           Sign in
         </Link>
       </p>

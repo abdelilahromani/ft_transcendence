@@ -49,20 +49,20 @@ export default function CheckEmail() {
       description="You're one step away from joining TeamRoom."
     >
       <div className="mt-8 text-center">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-orange-50">
-          <MailCheck className="size-8 text-[#FF6B35]" />
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand-50">
+          <MailCheck className="size-8 text-brand-500" />
         </div>
 
-        <h2 className="mt-5 text-lg font-bold text-[#1a1a2e]">
+        <h2 className="mt-5 text-lg font-bold text-ink-900">
           Verify your email address
         </h2>
 
-        <p className="mt-3 text-sm leading-6 text-[#5a5a72]">
+        <p className="mt-3 text-sm leading-6 text-ink-600">
           We've sent you a verification link. Open your inbox and click the link
           to activate your TeamRoom account.
         </p>
 
-        <p className="mt-3 text-xs text-gray-500">
+        <p className="mt-3 text-xs text-ink-500">
           Didn't receive it? Check your spam folder.
         </p>
 
@@ -88,7 +88,7 @@ export default function CheckEmail() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md border border-[#cfd3da] bg-white px-4 py-2 text-sm font-bold text-[#1a1a2e] hover:bg-gray-100 disabled:opacity-50"
+            className="w-full rounded-md border border-ink-300 bg-white px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-100 disabled:opacity-50"
           >
             {loading ? "Sending..." : "Resend verification email"}
           </button>
@@ -108,7 +108,7 @@ export default function CheckEmail() {
 
         <Link
           to="/login"
-          className="mt-6 flex h-10 w-full items-center justify-center rounded-md bg-[#FF6B35] text-sm font-bold text-[#1a1a2e] hover:bg-[#E85A2A]"
+          className="mt-6 flex h-10 w-full items-center justify-center rounded-md bg-brand-500 text-sm font-bold text-ink-900 hover:bg-brand-600"
         >
           Back to sign in
         </Link>

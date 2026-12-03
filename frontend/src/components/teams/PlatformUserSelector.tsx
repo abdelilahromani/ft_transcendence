@@ -92,7 +92,7 @@ export default function PlatformUserSelector({
     <div ref={containerRef} className="relative">
       <label
         htmlFor={inputId}
-        className="text-sm font-bold text-[#19192f]"
+        className="text-sm font-bold text-ink-900"
       >
         Select a TeamRoom user
       </label>
@@ -101,7 +101,7 @@ export default function PlatformUserSelector({
         <Search
           aria-hidden="true"
           size={17}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#77778c]"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500"
         />
         <input
           id={inputId}
@@ -161,10 +161,10 @@ export default function PlatformUserSelector({
             setIsOpen(true);
             setActiveIndex(-1);
           }}
-          className={`w-full rounded-lg border bg-white py-2.5 pl-10 pr-10 text-sm text-[#19192f] outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-50 ${
+          className={`w-full rounded-lg border bg-white py-2.5 pl-10 pr-10 text-sm text-ink-900 outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-ink-50 ${
             inputError
               ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-              : "border-gray-300 focus:border-[#ff6836] focus:ring-[#ff6836]/15"
+              : "border-ink-300 focus:border-brand-700 focus:ring-brand-500/15"
           }`}
         />
 
@@ -173,7 +173,7 @@ export default function PlatformUserSelector({
             type="button"
             onClick={clearSelection}
             aria-label="Clear selected user"
-            className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-[#77778c] hover:bg-gray-100 hover:text-[#19192f]"
+            className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-ink-500 hover:bg-ink-100 hover:text-ink-900"
           >
             <X size={16} />
           </button>
@@ -190,10 +190,10 @@ export default function PlatformUserSelector({
         <div
           id={listboxId}
           role="listbox"
-          className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg"
+          className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-ink-200 bg-white p-1.5 shadow-lg"
         >
           {usersQuery.isPending ? (
-            <p role="status" className="px-3 py-4 text-sm text-[#55556e]">
+            <p role="status" className="px-3 py-4 text-sm text-ink-600">
               Loading users...
             </p>
           ) : usersQuery.isError && !searchError ? (
@@ -207,17 +207,17 @@ export default function PlatformUserSelector({
               <button
                 type="button"
                 onClick={() => void usersQuery.refetch()}
-                className="mt-2 cursor-pointer text-sm font-bold text-[#19192f] underline"
+                className="mt-2 cursor-pointer text-sm font-bold text-ink-900 underline"
               >
                 Try again
               </button>
             </div>
           ) : searchError ? (
-            <p className="px-3 py-4 text-sm text-[#55556e]">
+            <p className="px-3 py-4 text-sm text-ink-600">
               Update the search above to continue.
             </p>
           ) : availableUsers.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-[#55556e]">
+            <p className="px-3 py-4 text-sm text-ink-600">
               No available users found.
             </p>
           ) : (
@@ -230,9 +230,9 @@ export default function PlatformUserSelector({
                 aria-selected={value?.id === user.id}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => selectUser(user)}
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none ${activeIndex === index ? "bg-[#fff2ed]" : "hover:bg-[#fff2ed]"}`}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none ${activeIndex === index ? "bg-brand-50" : "hover:bg-brand-50"}`}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#19192f] text-white">
+                <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
                   {user.avatarUrl ? (
                     <img
                       src={user.avatarUrl}
@@ -244,10 +244,10 @@ export default function PlatformUserSelector({
                   )}
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-[#19192f]">
+                  <span className="block truncate text-sm font-bold text-ink-900">
                     {user.username}
                   </span>
-                  <span className="block text-xs text-[#77778c]">
+                  <span className="block text-xs text-ink-500">
                     TeamRoom user
                   </span>
                 </span>

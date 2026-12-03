@@ -1,14 +1,20 @@
 import type { TeamRole } from "../types/team";
 
-const teamColors = ["#ff6836", "#55556e", "#2563eb", "#15847b", "#9333ea"];
+const teamColors = [
+  "var(--color-brand-700)",
+  "var(--color-ink-600)",
+  "var(--color-id-blue)",
+  "var(--color-id-teal)",
+  "var(--color-id-purple)",
+];
 const avatarColors = [
-  "#a94350",
-  "#2f7895",
-  "#7857ad",
-  "#2f7d4b",
-  "#9a6500",
-  "#2563eb",
-  "#9333ea",
+  "var(--color-id-rose)",
+  "var(--color-id-cyan)",
+  "var(--color-id-violet)",
+  "var(--color-id-green)",
+  "var(--color-id-amber)",
+  "var(--color-id-blue)",
+  "var(--color-id-purple)",
 ];
 
 export function getTeamColor(teamId: string) {
@@ -31,14 +37,14 @@ export function getTeamInitials(name: string) {
 
 export function getTeamRoleStyle(role: TeamRole | "ADMIN") {
   if (role === "ADMIN") {
-    return "border-[#ff9b77] bg-[#fff7f3] text-[#c53c08]";
+    return "border-brand-300 bg-brand-50 text-brand-700";
   }
 
   if (role === "MANAGER") {
     return "border-blue-200 bg-blue-50 text-blue-700";
   }
 
-  return "border-gray-300 bg-white text-[#55556e]";
+  return "border-ink-300 bg-white text-ink-600";
 }
 
 export function formatTeamDate(value: string) {

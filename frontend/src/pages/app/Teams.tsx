@@ -84,16 +84,16 @@ export default function Teams() {
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
-      <header className="flex flex-col gap-5 border-b border-gray-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-5 border-b border-ink-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
             My teams
           </p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight text-[#19192f]">
+          <h1 className="mt-2 text-4xl font-bold tracking-tight text-ink-900">
             Teams
           </h1>
 
-          <p className="mt-3 max-w-2xl text-base leading-7 text-[#55556e]">
+          <p className="mt-3 max-w-2xl text-base leading-7 text-ink-600">
             Teams you administer or belong to as a manager or member.
           </p>
         </div>
@@ -102,7 +102,7 @@ export default function Teams() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27]"
+            className="flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-brand-600"
           >
             <Plus size={18} />
             Create team
@@ -114,11 +114,11 @@ export default function Teams() {
         {isPending && <TeamsLoading />}
 
         {isError && (
-          <div className="border-y border-gray-200 py-14 text-center">
-            <h2 className="text-lg font-bold text-[#19192f]">
+          <div className="border-y border-ink-200 py-14 text-center">
+            <h2 className="text-lg font-bold text-ink-900">
               Could not load teams
             </h2>
-            <p className="mt-2 text-sm text-[#55556e]">
+            <p className="mt-2 text-sm text-ink-600">
               {error instanceof Error
                 ? error.message
                 : "Check your connection and try again."}
@@ -126,7 +126,7 @@ export default function Teams() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="mt-5 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+              className="mt-5 cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
             >
               Try again
             </button>
@@ -134,9 +134,9 @@ export default function Teams() {
         )}
 
         {!isPending && !isError && teams.length === 0 && (
-          <div className="border-y border-gray-200 py-14 text-center">
-            <h2 className="text-lg font-bold text-[#19192f]">No teams yet</h2>
-            <p className="mt-2 text-sm text-[#55556e]">
+          <div className="border-y border-ink-200 py-14 text-center">
+            <h2 className="text-lg font-bold text-ink-900">No teams yet</h2>
+            <p className="mt-2 text-sm text-ink-600">
               {canCreateTeams
                 ? "Create a team to start working with other people."
                 : "Teams will appear here after you accept an invitation."}
@@ -145,7 +145,7 @@ export default function Teams() {
         )}
 
         {!isPending && !isError && teams.length > 0 && (
-          <div className="divide-y divide-gray-200 border-y border-gray-200">
+          <div className="divide-y divide-ink-200 border-y border-ink-200">
             {teams.map((team, index) => (
               <TeamRow key={team.id} team={team} index={index} />
             ))}
@@ -169,24 +169,24 @@ export default function Teams() {
 
 function TeamsLoading() {
   return (
-    <div className="divide-y divide-gray-200 border-y border-gray-200">
+    <div className="divide-y divide-ink-200 border-y border-ink-200">
       {[1, 2, 3].map((item) => (
         <div
           key={item}
           className="grid animate-pulse gap-4 px-2 py-5 sm:grid-cols-[2rem_1fr] lg:grid-cols-[2rem_minmax(0,1fr)_auto] lg:items-center"
         >
-          <div className="h-4 w-5 rounded bg-gray-200" />
+          <div className="h-4 w-5 rounded bg-ink-200" />
           <div className="flex items-center gap-4">
-            <div className="size-12 rounded-xl bg-gray-200" />
+            <div className="size-12 rounded-xl bg-ink-200" />
             <div className="space-y-2">
-              <div className="h-5 w-36 rounded bg-gray-200" />
-              <div className="h-4 w-60 rounded bg-gray-200" />
+              <div className="h-5 w-36 rounded bg-ink-200" />
+              <div className="h-4 w-60 rounded bg-ink-200" />
             </div>
           </div>
           <div className="col-start-2 flex items-center gap-4 lg:col-start-auto">
-            <div className="h-8 w-24 rounded-full bg-gray-200" />
-            <div className="h-4 w-28 rounded bg-gray-200" />
-            <div className="h-6 w-20 rounded bg-gray-200" />
+            <div className="h-8 w-24 rounded-full bg-ink-200" />
+            <div className="h-4 w-28 rounded bg-ink-200" />
+            <div className="h-6 w-20 rounded bg-ink-200" />
           </div>
         </div>
       ))}
@@ -212,11 +212,11 @@ function TeamRow({
 
       <div className="min-w-0">
         <h2
-          className="truncate text-lg font-bold tracking-tight text-[#19192f] transition-colors group-hover:text-[#c53c08]"
+          className="truncate text-lg font-bold tracking-tight text-ink-900 transition-colors group-hover:text-brand-700"
         >
           {team.name}
         </h2>
-        <p className="mt-0.5 truncate text-sm text-[#55556e]">
+        <p className="mt-0.5 truncate text-sm text-ink-600">
           {team.description || "No description yet."}
         </p>
       </div>
@@ -225,7 +225,7 @@ function TeamRow({
 
   return (
     <article className="grid gap-4 px-2 py-5 sm:grid-cols-[2rem_minmax(0,1fr)] lg:grid-cols-[2rem_minmax(0,1fr)_auto] lg:items-center">
-      <span className="font-mono text-xs text-[#74748b]">
+      <span className="font-mono text-xs text-ink-500">
         {String(index + 1).padStart(2, "0")}
       </span>
 
@@ -236,7 +236,7 @@ function TeamRow({
       <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-3 lg:col-start-auto lg:flex-nowrap lg:justify-end">
         <MemberAvatarStack team={team} />
 
-        <p className="whitespace-nowrap font-mono text-xs text-[#55556e]">
+        <p className="whitespace-nowrap font-mono text-xs text-ink-600">
           {team.memberCount} {team.memberCount === 1 ? "person" : "people"}
         </p>
 
@@ -278,14 +278,14 @@ function MemberAvatarStack({ team }: { team: Team }) {
             src={member.avatarUrl}
             alt={member.username}
             title={member.username}
-            className="size-8 rounded-full border-2 border-[#f7f8fa] object-cover"
+            className="size-8 rounded-full border-2 border-ink-50 object-cover"
           />
         ) : (
           <span
             key={member.userId}
             title={member.username}
             aria-label={member.username}
-            className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] text-[10px] font-bold text-white"
+            className="flex size-8 items-center justify-center rounded-full border-2 border-ink-50 text-[10px] font-bold text-white"
             style={{ backgroundColor: getAvatarColor(member.userId) }}
           >
             {initial}
@@ -294,7 +294,7 @@ function MemberAvatarStack({ team }: { team: Team }) {
       })}
 
       {overflowCount > 0 && (
-        <span className="flex size-8 items-center justify-center rounded-full border-2 border-[#f7f8fa] bg-white text-[10px] font-bold text-[#55556e] shadow-sm">
+        <span className="flex size-8 items-center justify-center rounded-full border-2 border-ink-50 bg-white text-[10px] font-bold text-ink-600 shadow-sm">
           +{overflowCount}
         </span>
       )}

@@ -23,20 +23,20 @@ export default function AppLayout() {
 
   return (
     <RealtimeProvider>
-      <div className="min-h-dvh bg-[#f7f8fa] lg:flex">
-        <header className="flex h-14 items-center border-b border-gray-200 bg-white px-4 lg:hidden">
+      <div className="min-h-dvh bg-ink-50 lg:flex">
+        <header className="flex h-14 items-center border-b border-ink-200 bg-white px-4 lg:hidden">
           <button
             type="button"
             aria-label="Open navigation"
             aria-controls="app-sidebar"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
-            className="rounded-lg p-2 hover:bg-gray-100"
+            className="rounded-lg p-2 hover:bg-ink-100"
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
 
-          <span className="ml-2 font-bold text-[#1a1a2e]">
+          <span className="ml-2 font-bold text-ink-900">
             TeamRoom
           </span>
         </header>

@@ -10,7 +10,7 @@ const curves: Curve[] = [
   [[392, 318], [300, 340], [330, 240], [259, 222]],
   [[86, 312], [150, 262], [190, 300], [221, 222]],
 ]
-const dotColors = ['#F4F6FA', '#7FB6E6', '#FFD23F', '#F4F6FA']
+const dotColors = ['#F4F6FA', '#7FB6E6', 'var(--color-gold-400)', '#F4F6FA']
 
 const d = (c: Curve) => `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`
 const at = (c: Curve, t: number): Pt => {
@@ -70,26 +70,26 @@ export default function ConvergeArt({ className }: { className?: string }) {
         <g transform="translate(100 96) rotate(-10)">
           <path d="M-32-24H18L32-10V24H-32Z" fill="#F4F6FA" />
           <path d="M18-24V-10H32Z" fill="#C3CFE2" />
-          <rect x="-22" y="-8" width="34" height="3" rx="1.5" fill="#004E89" opacity="0.28" />
-          <rect x="-22" y="3" width="24" height="3" rx="1.5" fill="#004E89" opacity="0.28" />
+          <rect x="-22" y="-8" width="34" height="3" rx="1.5" className="fill-ocean-700" opacity="0.28" />
+          <rect x="-22" y="3" width="24" height="3" rx="1.5" className="fill-ocean-700" opacity="0.28" />
         </g>
         <g transform="translate(396 82) rotate(12)">
           <path d="M-36 12A36 36 0 0 1 36 12Z" fill="#3F8FD6" />
           <path d="M-20 12A20 20 0 0 1 20 12Z" fill="#9CC8EE" />
         </g>
         <g transform="translate(396 322) rotate(8)">
-          <path d="M-36 26H36L0-36Z" fill="#FFD23F" />
+          <path d="M-36 26H36L0-36Z" className="fill-gold-400" />
           <path d="M-18 26H18L0-8Z" fill="#F2B705" />
         </g>
         <circle cx="86" cy="312" r="22" fill="none" stroke="#F4F6FA" strokeWidth="9" />
-        <circle cx="86" cy="312" r="4" fill="#FF6B35" />
+        <circle cx="86" cy="312" r="4" className="fill-brand-500" />
       </g>
 
       <g filter="url(#tr-paper)">
-        <rect x="206" y="171" width="68" height="68" rx="14" fill="none" stroke="#FFD23F" strokeWidth="1.5" opacity="0" />
-        <rect x="218" y="183" width="44" height="44" rx="10" fill="#FF6B35" />
+        <rect x="206" y="171" width="68" height="68" rx="14" fill="none" className="stroke-gold-400" strokeWidth="1.5" opacity="0" />
+        <rect x="218" y="183" width="44" height="44" rx="10" className="fill-brand-500" />
       </g>
-      <rect x="208" y="173" width="64" height="64" rx="14" fill="none" stroke="#FFD23F" strokeWidth="1.5" strokeOpacity="0.8" />
+      <rect x="208" y="173" width="64" height="64" rx="14" fill="none" className="stroke-gold-400" strokeWidth="1.5" strokeOpacity="0.8" />
     </svg>
   )
 }

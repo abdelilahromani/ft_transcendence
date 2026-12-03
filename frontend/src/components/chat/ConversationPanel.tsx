@@ -146,19 +146,19 @@ export default function ConversationPanel({
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-white">
-      <header className="border-b border-gray-200 px-3 py-4 sm:px-6">
+      <header className="border-b border-ink-200 px-3 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             to={backTo}
             aria-label={backLabel}
-            className="shrink-0 rounded-md p-1 text-gray-600 hover:bg-gray-100 lg:hidden"
+            className="shrink-0 rounded-md p-1 text-ink-600 hover:bg-ink-100 lg:hidden"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
 
           {conversation.type === "TEAM" && (
             <span
-              className="text-xl text-gray-500"
+              className="text-xl text-ink-500"
               aria-hidden="true"
             >
               #
@@ -166,16 +166,16 @@ export default function ConversationPanel({
           )}
 
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-bold text-[#1a1a2e]">
+            <h2 className="truncate text-lg font-bold text-ink-900">
               {title}
             </h2>
 
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-ink-500">
               {conversation.type === "TEAM"
                 ? "Team channel"
                 : "Direct message"}
             </p>
-            <p role="status" className="mt-1 text-xs text-gray-500">
+            <p role="status" className="mt-1 text-xs text-ink-500">
               {connectionStatus === "connected"
                 ? "Live updates connected"
                 : connectionStatus === "connecting"
@@ -186,12 +186,12 @@ export default function ConversationPanel({
               <p
                 role="status"
                 className={`mt-1 flex items-center gap-1.5 text-xs ${
-                  otherOnline ? "text-emerald-700" : "text-gray-500"
+                  otherOnline ? "text-emerald-700" : "text-ink-500"
                 }`}
               >
                 <span
                   className={`size-2 rounded-full ${
-                    otherOnline ? "bg-emerald-500" : "bg-gray-400"
+                    otherOnline ? "bg-emerald-500" : "bg-ink-400"
                   }`}
                   aria-hidden="true"
                 />
@@ -217,7 +217,7 @@ export default function ConversationPanel({
         {isPending && (
           <p
             role="status"
-            className="m-auto text-sm text-gray-500"
+            className="m-auto text-sm text-ink-500"
           >
             Loading messages...
           </p>
@@ -258,7 +258,7 @@ export default function ConversationPanel({
         )}
       </div>
 
-      <footer className="border-t border-gray-200 px-3 py-4 sm:px-6">
+      <footer className="border-t border-ink-200 px-3 py-4 sm:px-6">
         <MessageComposer
           key={conversation.id}
           conversationId={conversation.id}

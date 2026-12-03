@@ -7,7 +7,7 @@ type Props = {
 };
 
 const styles: Record<Status, string> = {
-  TODO: "bg-gray-100 text-gray-600",
+  TODO: "bg-ink-100 text-ink-600",
   IN_PROGRESS: "bg-sky-100 text-sky-700",
   DONE: "bg-green-100 text-green-700",
 };
@@ -35,7 +35,7 @@ export default function TaskStatus({
 
   return (
     <select
-      className={`w-full cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-orange-400 ${styles[status]}`}
+      className={`w-full cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-brand-700 ${styles[status]}`}
       onChange={(e) => onChange?.(e.target.value as Status)}
       value={status}
     >

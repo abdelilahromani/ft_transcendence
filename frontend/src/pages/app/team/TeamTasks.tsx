@@ -144,14 +144,14 @@ export default function TeamTasks() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
-      <p className="font-mono text-xs tracking-widest text-gray-500">
+      <p className="font-mono text-xs tracking-widest text-ink-500">
         {currentTeam?.name ?? "TEAM"} / TASKS
       </p>
 
       <div className="mt-2 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#19192f]">Tasks</h1>
-          <p className="mt-2 text-xs text-gray-600">
+          <h1 className="text-2xl font-bold text-ink-900">Tasks</h1>
+          <p className="mt-2 text-xs text-ink-600">
             Manage tasks for {currentTeam?.name ?? "this team"}.
           </p>
         </div>
@@ -159,7 +159,7 @@ export default function TeamTasks() {
         {canManage && (
           <button
             onClick={() => setModalTask(null)}
-            className="flex items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-bold text-gray-900 hover:bg-orange-600"
+            className="flex items-center gap-2 rounded-md bg-brand-500 px-3 py-2 text-sm font-bold text-ink-900 hover:bg-brand-600"
           >
             <Plus size={15} />
             Create task
@@ -175,7 +175,7 @@ export default function TeamTasks() {
         </p>
       )}
 
-      <div className="mb-5 flex flex-col gap-4 rounded-md border border-gray-200 bg-white p-3">
+      <div className="mb-5 flex flex-col gap-4 rounded-md border border-ink-200 bg-white p-3">
         <div className="relative">
           <input
             type="search"
@@ -185,12 +185,12 @@ export default function TeamTasks() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="w-full rounded-md border border-gray-300 p-2 pl-8 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+            className="w-full rounded-md border border-ink-300 p-2 pl-8 text-sm outline-none focus:border-brand-700 focus:ring-2 focus:ring-brand-500/20"
           />
 
           <Search
             size={15}
-            className="absolute top-1/2 left-2.5 -translate-y-1/2 text-gray-500"
+            className="absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-500"
           />
         </div>
 
@@ -250,13 +250,13 @@ export default function TeamTasks() {
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-sm text-gray-600">
+          <span className="text-sm text-ink-600">
             {tasks.length} of {data?.pagination.total ?? 0} tasks
           </span>
 
           <button
             onClick={clearFilters}
-            className="cursor-pointer text-sm font-semibold text-orange-700 hover:underline"
+            className="cursor-pointer text-sm font-semibold text-brand-700 hover:underline"
           >
             Clear filters
           </button>
@@ -270,9 +270,9 @@ export default function TeamTasks() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-ink-200 bg-white">
         {isPending ? (
-          <p className="p-5 text-sm text-gray-500">Loading tasks...</p>
+          <p className="p-5 text-sm text-ink-500">Loading tasks...</p>
         ) : isError ? (
           <p role="alert" className="p-5 text-sm text-red-600">
             {getApiErrorMessage(tasksError, "Failed to load tasks.")}
