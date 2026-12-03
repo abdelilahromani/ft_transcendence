@@ -106,6 +106,7 @@ test("active team lists stay separate from ended membership history", async () =
   try {
     const subject = await createUser("active_subject", GlobalRole.ADMIN);
     const otherAdmin = await createUser("active_other_admin", GlobalRole.ADMIN);
+    const otherMember = await createUser("active_other_member");
 
     const administeredTeam = await createTeam(
       "Administered team",
@@ -123,6 +124,36 @@ test("active team lists stay separate from ended membership history", async () =
     const pendingTeam = await createTeam("Pending team", otherAdmin.id);
     const refusedTeam = await createTeam("Refused team", otherAdmin.id);
     const unrelatedTeam = await createTeam("Unrelated team", otherAdmin.id);
+
+    await prisma.teamMember.create({
+      data: { teamId: memberTeam.id, userId: otherMember.id },
+    });
+
+    const removedMemberTask = await prisma.task.create({
+      data: {
+        title: `Task before removal ${suffix}`,
+        teamId: memberTeam.id,
+        assigneeId: subject.id,
+        createdById: otherAdmin.id,
+        status: "IN_PROGRESS",
+      },
+    });
+    const otherTeamTask = await prisma.task.create({
+      data: {
+        title: `Task in another team ${suffix}`,
+        teamId: managedTeam.id,
+        assigneeId: subject.id,
+        createdById: otherAdmin.id,
+      },
+    });
+    const otherMemberTask = await prisma.task.create({
+      data: {
+        title: `Another member's task ${suffix}`,
+        teamId: memberTeam.id,
+        assigneeId: otherMember.id,
+        createdById: otherAdmin.id,
+      },
+    });
 
     await prisma.teamMembershipHistory.create({
       data: {
@@ -207,6 +238,24 @@ test("active team lists stay separate from ended membership history", async () =
       ]);
     assert.equal(membershipAfterRemoval, null);
     assert.equal(invitationAfterRemoval, null);
+    const taskAfterRemoval = await prisma.task.findUniqueOrThrow({
+      where: { id: removedMemberTask.id },
+    });
+    assert.equal(taskAfterRemoval.assigneeId, null);
+    assert.equal(taskAfterRemoval.teamId, memberTeam.id);
+    assert.equal(taskAfterRemoval.title, removedMemberTask.title);
+    assert.equal(taskAfterRemoval.status, "IN_PROGRESS");
+    assert.equal(taskAfterRemoval.createdById, otherAdmin.id);
+    assert.equal(
+      (await prisma.task.findUniqueOrThrow({ where: { id: otherTeamTask.id } }))
+        .assigneeId,
+      subject.id,
+    );
+    assert.equal(
+      (await prisma.task.findUniqueOrThrow({ where: { id: otherMemberTask.id } }))
+        .assigneeId,
+      otherMember.id,
+    );
 
     const teamsAfterRemoval = await request("GET", "/api/teams", subject.id);
     assert.equal(teamsAfterRemoval.status, 200);
@@ -242,6 +291,15 @@ test("active team lists stay separate from ended membership history", async () =
       subject.id,
     );
     assert.equal(firstAcceptance.status, 200);
+
+    const leavingMemberTask = await prisma.task.create({
+      data: {
+        title: `Task before leaving ${suffix}`,
+        teamId: memberTeam.id,
+        assigneeId: subject.id,
+        createdById: otherAdmin.id,
+      },
+    });
 
     const teamsAfterAcceptance = await request(
       "GET",
@@ -290,6 +348,21 @@ test("active team lists stay separate from ended membership history", async () =
       ]);
     assert.equal(membershipAfterLeave, null);
     assert.equal(invitationAfterLeave, null);
+    assert.equal(
+      (await prisma.task.findUniqueOrThrow({ where: { id: leavingMemberTask.id } }))
+        .assigneeId,
+      null,
+    );
+    assert.equal(
+      (await prisma.task.findUniqueOrThrow({ where: { id: otherTeamTask.id } }))
+        .assigneeId,
+      subject.id,
+    );
+    assert.equal(
+      (await prisma.task.findUniqueOrThrow({ where: { id: otherMemberTask.id } }))
+        .assigneeId,
+      otherMember.id,
+    );
 
     const historyAfterLeave = await request(
       "GET",
