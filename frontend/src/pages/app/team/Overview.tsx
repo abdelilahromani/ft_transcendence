@@ -1,13 +1,17 @@
 import {
   ArrowLeft,
   CalendarDays,
+  Pencil,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import TeamManagement from "../../../components/teams/TeamManagement";
+import TeamFormModal from "../../../components/teams/TeamFormModal";
+import type { TeamFormValues } from "../../../components/teams/TeamFormModal";
 import TeamPageHeader from "../../../components/teams/TeamPageHeader";
-import { useTeam, useTeamMembers } from "../../../hooks/useTeams";
+import { useTeam, useTeamMembers, useUpdateTeam } from "../../../hooks/useTeams";
 import type { TeamMember, TeamRole } from "../../../types/team";
 import {
   formatTeamDate,
@@ -20,6 +24,28 @@ export default function TeamOverview() {
   const { teamId = "" } = useParams();
   const { data: team, isPending, isError, error, refetch } = useTeam(teamId);
   const membersQuery = useTeamMembers(teamId);
+  const updateTeam = useUpdateTeam(teamId);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+
+  function openEditModal() {
+    updateTeam.reset();
+    setIsEditOpen(true);
+  }
+
+  function closeEditModal() {
+    if (updateTeam.isPending) return;
+
+    updateTeam.reset();
+    setIsEditOpen(false);
+  }
+
+  async function handleUpdateTeam(values: TeamFormValues) {
+    await updateTeam.mutateAsync({
+      name: values.name,
+      description: values.description || null,
+    });
+    closeEditModal();
+  }
 
   if (isPending) {
     return <OverviewLoading />;
@@ -63,6 +89,18 @@ export default function TeamOverview() {
         title={team.name}
         description={
           team.description || "This team does not have a description yet."
+        }
+        action={
+          team.permissions.canEditTeam ? (
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            >
+              <Pencil size={16} aria-hidden="true" />
+              Edit team
+            </button>
+          ) : undefined
         }
       />
 
@@ -157,6 +195,20 @@ export default function TeamOverview() {
         teamName={team.name}
         canDeleteTeam={team.permissions.canDeleteTeam}
       />
+
+      {isEditOpen && team.permissions.canEditTeam && (
+        <TeamFormModal
+          title="Edit team"
+          submitLabel="Save changes"
+          isSubmitting={updateTeam.isPending}
+          initialValues={{
+            name: team.name,
+            description: team.description ?? "",
+          }}
+          onClose={closeEditModal}
+          onSubmit={handleUpdateTeam}
+        />
+      )}
     </div>
   );
 }
