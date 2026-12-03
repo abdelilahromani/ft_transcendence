@@ -4,7 +4,8 @@ import {
   getPlatformUsers,
   getUserProfile,
   updateProfile,
-  uploadAvatar
+  uploadAvatar,
+  deleteOwnAccount
 } from "../controllers/user.controller"
 import { upload } from "../middleware/avatar-upload"
 
@@ -12,6 +13,7 @@ const router = Router();
 
 router.patch("/me", requireAuth, updateProfile);
 router.post("/me/avatar", requireAuth, upload.single("avatar"), uploadAvatar)
+router.delete("/me", requireAuth, deleteOwnAccount);
 router.get("/", requireAuth, getPlatformUsers);
 router.get("/:userId", requireAuth, getUserProfile);
 

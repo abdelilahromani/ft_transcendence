@@ -14,6 +14,19 @@ import {
 } from "./global-permission.service";
 import { createNotificationService } from "./notification.service";
 
+import {
+  AdminUserNotFoundError,
+  runAccountMutation,
+  deleteAccountInTransaction,
+} from "./account-deletion.service";
+
+export {
+  AdminUserNotFoundError,
+  AdminSelfDeleteError,
+  LastAdminDeleteError,
+  TeamAdminDeleteError,
+} from "./account-deletion.service";
+
 async function runSystemAdminMutation<T>(
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
@@ -39,13 +52,6 @@ async function runSystemAdminMutation<T>(
   throw new Error("System Admin mutation retry limit exceeded");
 }
 
-export class AdminUserNotFoundError extends Error {
-  constructor() {
-    super("User not found");
-    this.name = "AdminUserNotFoundError";
-  }
-}
-
 export class LastAdminRequiredError extends Error {
   constructor() {
     super("The last System Admin cannot be demoted");
@@ -57,27 +63,6 @@ export class TeamAdminRoleChangeError extends Error {
   constructor() {
     super("Delete this user's administered teams before changing their global role");
     this.name = "TeamAdminRoleChangeError";
-  }
-}
-
-export class AdminSelfDeleteError extends Error {
-  constructor() {
-    super("Use the account settings to delete your own account");
-    this.name = "AdminSelfDeleteError";
-  }
-}
-
-export class LastAdminDeleteError extends Error {
-  constructor() {
-    super("The last System Admin cannot be deleted");
-    this.name = "LastAdminDeleteError";
-  }
-}
-
-export class TeamAdminDeleteError extends Error {
-  constructor() {
-    super("Delete this user's administered teams before deleting this user");
-    this.name = "TeamAdminDeleteError";
   }
 }
 
@@ -120,110 +105,21 @@ export async function deleteAdminUserService(
   userId: string,
   currentUserId: string,
 ) {
-  return runSystemAdminMutation(async (tx) => {
+  return runAccountMutation(async (tx) => {
     const actor = await tx.user.findUnique({
       where: { id: currentUserId },
       select: { globalRole: true },
-    });
-    const user = await tx.user.findUnique({
-      where: { id: userId },
-      select: {
-        username: true,
-        globalRole: true,
-        avatarUrl: true,
-        administeredTeams: {
-          select: { id: true },
-          take: 1,
-        },
-        sentFriends: {
-          select: { receiverId: true, status: true },
-        },
-        receivedFriends: {
-          select: { requestorId: true, status: true },
-        },
-        conversations: {
-          where: {
-            conversation: { type: ConversationType.DIRECT },
-          },
-          select: { conversationId: true },
-        },
-      },
     });
 
     if (!actor || !canManagePlatformUsers(actor.globalRole)) {
       throw new AdminRoleManagementDeniedError();
     }
 
-    if (!user) {
-      throw new AdminUserNotFoundError();
-    }
-
-    if (isSystemAdmin(user.globalRole)) {
-      const adminCount = await tx.user.count({
-        where: { globalRole: GlobalRole.SUPER_ADMIN },
-      });
-
-      if (adminCount === 1) {
-        throw new LastAdminDeleteError();
-      }
-    }
-
-    if (userId === currentUserId) {
-      throw new AdminSelfDeleteError();
-    }
-
-    if (user.administeredTeams.length > 0) {
-      throw new TeamAdminDeleteError();
-    }
-
-    const directConversationIds = user.conversations.map(
-      (membership) => membership.conversationId,
+    return deleteAccountInTransaction(
+      tx,
+      userId,
+      currentUserId,
     );
-
-    if (directConversationIds.length > 0) {
-      await tx.conversation.deleteMany({
-        where: {
-          id: { in: directConversationIds },
-          type: ConversationType.DIRECT,
-        },
-      });
-    }
-
-    const affectedFriendIds = [
-      ...new Set([
-        ...user.sentFriends.map((friendship) => friendship.receiverId),
-        ...user.receivedFriends.map((friendship) => friendship.requestorId),
-      ]),
-    ];
-    const acceptedFriendIds = [
-      ...new Set([
-        ...user.sentFriends
-          .filter((friendship) => friendship.status === RequestStatus.ACCEPTED)
-          .map((friendship) => friendship.receiverId),
-        ...user.receivedFriends
-          .filter((friendship) => friendship.status === RequestStatus.ACCEPTED)
-          .map((friendship) => friendship.requestorId),
-      ]),
-    ];
-    await tx.user.delete({ where: { id: userId } });
-    const notifications = [];
-    for (const friendId of acceptedFriendIds) {
-      notifications.push(
-        await createNotificationService(
-          {
-            recipientId: friendId,
-            actorId: currentUserId,
-            eventType: "FRIEND_ACCOUNT_DELETED",
-            title: "Friend account removed",
-            body: `${user.username}'s account was removed.`,
-            targetPath: "/app/people",
-          },
-          tx,
-        ),
-      );
-    }
-
-    return { avatarUrl: user.avatarUrl, affectedFriendIds, notifications };
   });
 }
 
@@ -285,7 +181,7 @@ export async function updateAdminUserRoleService(
   currentUserId: string,
   data: UpdateAdminUserRoleInput,
 ) {
-  return runSystemAdminMutation(async (tx) => {
+  return runAccountMutation(async (tx) => {
     const actor = await tx.user.findUnique({
       where: { id: currentUserId },
       select: { globalRole: true },

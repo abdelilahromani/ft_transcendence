@@ -1,6 +1,7 @@
 import { broadcastLogout } from "./authEvents";
 import { apiRequest, ApiError } from "./apiClient";
 
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -151,4 +152,15 @@ export async function uploadAvatar(
   }
 
   return (await response.json()) as UpdatedProfile;
+}
+
+export async function deleteOwnAccount(
+  confirmation: string
+): Promise<void> {
+  await apiRequest("/users/me", {
+    method: "DELETE",
+    body: JSON.stringify({ confirmation }),
+  });
+
+  broadcastLogout();
 }
