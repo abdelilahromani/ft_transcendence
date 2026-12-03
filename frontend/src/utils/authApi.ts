@@ -1,5 +1,5 @@
 import { broadcastLogout } from "./authEvents";
-import { apiRequest } from "./apiClient";
+import { apiRequest, ApiError } from "./apiClient";
 
 export type LoginInput = {
   email: string;
@@ -50,30 +50,20 @@ export class EmailNotVerifiedError extends Error {
 export async function loginUser(
   data: LoginInput
 ): Promise<AuthUser> {
-  const response = await fetch("/api/auth/login", {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(data)
-  });
-
-  if (response.status === 403) {
-    throw new EmailNotVerifiedError();
+  try {
+    return await apiRequest<AuthUser>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 403
+    ) {
+      throw new EmailNotVerifiedError();
+    }
+    throw error;
   }
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-
-    throw new Error(
-      typeof errorData?.message === "string"
-        ? errorData.message
-        : "Login failed"
-    );
-  }
-
-  return (await response.json()) as AuthUser;
 }
 
 export async function registerUser(

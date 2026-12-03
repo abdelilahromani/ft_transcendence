@@ -4,10 +4,7 @@ import { registerUser } from "../utils/authApi";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
-import {
-  getApiFieldErrors,
-  getApiFormError,
-} from "../utils/apiClient";
+import { getApiFieldErrors, getApiFormError } from "../utils/apiClient";
 
 type RegisterField = "username" | "email" | "password";
 type RegisterFieldErrors = Partial<Record<RegisterField, string>>;
@@ -27,9 +24,7 @@ export default function Register() {
     setError("");
   }
 
-  async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
@@ -49,9 +44,7 @@ export default function Register() {
         email: backendFieldErrors.email,
         password: backendFieldErrors.password,
       });
-      setError(
-        getApiFormError(requestError, "Registration failed") ?? "",
-      );
+      setError(getApiFormError(requestError, "Registration failed") ?? "");
     } finally {
       setLoading(false);
     }
@@ -61,7 +54,7 @@ export default function Register() {
       title="Create your account"
       description="Add your account details to get started."
     >
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
         <AuthField
           id="username"
           label="Username"
@@ -112,10 +105,7 @@ export default function Register() {
           </p>
         )}
 
-        <AuthSubmitButton
-          loading={loading}
-          loadingLabel="Creating account..."
-        >
+        <AuthSubmitButton loading={loading} loadingLabel="Creating account...">
           Create account
         </AuthSubmitButton>
       </form>

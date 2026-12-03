@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
@@ -6,10 +5,13 @@ import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 import { resetPassword } from "../utils/passwordResetApi";
+import { getApiFieldError, getApiFormError } from "../utils/apiClient";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  const [passwordError, setPasswordError] = useState("");
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -17,12 +19,12 @@ export default function ResetPassword() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
+    setPasswordError("");
+    setConfirmPasswordError("");
 
     if (!token) {
       setError("Missing password reset token");
@@ -30,7 +32,7 @@ export default function ResetPassword() {
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setConfirmPasswordError("Passwords do not match");
       return;
     }
 
@@ -43,10 +45,12 @@ export default function ResetPassword() {
       setConfirmPassword("");
       setSuccess(true);
     } catch (err) {
+      setPasswordError(getApiFieldError(err, "newPassword") ?? "");
+
       setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to reset password"
+        getApiFieldError(err, "token") ??
+          getApiFormError(err, "Failed to reset password") ??
+          "",
       );
     } finally {
       setLoading(false);
@@ -84,13 +88,18 @@ export default function ResetPassword() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
           <AuthField
             id="password"
             label="New password"
             type="password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            error={passwordError}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setPasswordError("");
+              setConfirmPasswordError("");
+            }}
             autoComplete="new-password"
             minLength={8}
             required
@@ -101,9 +110,11 @@ export default function ResetPassword() {
             label="Confirm new password"
             type="password"
             value={confirmPassword}
-            onChange={(event) =>
-              setConfirmPassword(event.target.value)
-            }
+            error={confirmPasswordError}
+            onChange={(event) => {
+              setConfirmPassword(event.target.value);
+              setConfirmPasswordError("");
+            }}
             autoComplete="new-password"
             minLength={8}
             required

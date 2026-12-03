@@ -5,14 +5,16 @@ export const oauthRegistrationContextSchema = z.object({
 });
 
 export const registerSchema = z.object({
-  username: z.string().min(3).max(30),
-  email: z.email(),
-  password: z.string().min(8),
+  username: z.string()
+  .min(3, "Username must contain at least 3 characters")
+  .max(30, "Username cannot exceed 30 characters"),
+  email: z.email("Please enter a valid email address"),
+  password: z.string().min(8, "Password must contain at least 8 characters"),
 });
 
 export const loginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1),
+  email: z.email("Please enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
 });
 
 export const tokenResponseSchema = z.object({

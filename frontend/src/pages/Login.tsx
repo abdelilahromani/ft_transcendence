@@ -1,16 +1,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  useNavigate,
-  Link,
-  Navigate,
-  useSearchParams,
-} from "react-router-dom";
-import {
-  authKeys,
-  loginUser,
-  EmailNotVerifiedError,
-} from "../utils/authApi";
+import { useNavigate, Link, Navigate, useSearchParams } from "react-router-dom";
+import { authKeys, loginUser, EmailNotVerifiedError } from "../utils/authApi";
+import { getApiFieldErrors, getApiFormError } from "../utils/apiClient";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
@@ -18,22 +10,30 @@ import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
 const oauthErrorMessages: Record<string, string> = {
   invalid_callback: "The 42 sign-in response was incomplete. Please try again.",
-  invalid_state: "Your 42 sign-in session expired or was invalid. Please try again.",
-  account_conflict: "This 42 account conflicts with an existing TeamRoom account.",
+  invalid_state:
+    "Your 42 sign-in session expired or was invalid. Please try again.",
+  account_conflict:
+    "This 42 account conflicts with an existing TeamRoom account.",
   unavailable: "42 sign-in is temporarily unavailable.",
   oauth_failed: "42 sign-in failed. Please try again.",
 };
+
+type LoginField = "email" | "password";
+
+type LoginFieldErrors = Partial<Record<LoginField, string>>;
 
 export default function Login() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [verificationEmail, setVerificationEmail] =
-    useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
   const { data: currentUser, isPending: isCheckingSession } = useQuery({
     ...currentUserQueryOptions,
@@ -41,8 +41,8 @@ export default function Login() {
   });
   const oauthErrorCode = searchParams.get("oauthError");
   const oauthError = oauthErrorCode
-    ? oauthErrorMessages[oauthErrorCode] ??
-      "42 sign-in could not be completed. Please try again."
+    ? (oauthErrorMessages[oauthErrorCode] ??
+      "42 sign-in could not be completed. Please try again.")
     : undefined;
 
   function clearOAuthError() {
@@ -50,18 +50,30 @@ export default function Login() {
       return;
     }
 
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete("oauthError");
-      return next;
-    }, { replace: true });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("oauthError");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+  function clearFieldError(field: LoginField) {
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: undefined,
+    }));
+
+    setError("");
+    setVerificationEmail(null);
   }
 
-  async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
+    setFieldErrors({});
     setVerificationEmail(null);
     setLoading(true);
 
@@ -76,10 +88,15 @@ export default function Login() {
       if (error instanceof EmailNotVerifiedError) {
         setError(error.message);
         setVerificationEmail(email);
-      } else if (error instanceof Error) {
-        setError(error.message);
       } else {
-        setError("Login failed");
+        const backendFieldErrors = getApiFieldErrors(error);
+
+        setFieldErrors({
+          email: backendFieldErrors.email,
+          password: backendFieldErrors.password,
+        });
+
+        setError(getApiFormError(error, "Login failed") ?? "");
       }
     } finally {
       setLoading(false);
@@ -121,13 +138,17 @@ export default function Login() {
         <div className="h-px flex-1 bg-[#e5e7eb]" />
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <AuthField
           id="email"
           label="Email"
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          error={fieldErrors.email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearFieldError("email");
+          }}
           autoComplete="email"
           required
         />
@@ -137,18 +158,22 @@ export default function Login() {
           label="Password"
           type="password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          error={fieldErrors.password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            clearFieldError("password");
+          }}
           autoComplete="current-password"
           required
         />
         <div className="text-right">
-        <Link
-          to="/forgot-password"
-          className="text-[13px] font-medium text-[#E85A2A] hover:underline"
-        >
-          Forgot password?
-        </Link>
-      </div>
+          <Link
+            to="/forgot-password"
+            className="text-[13px] font-medium text-[#E85A2A] hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         {error && (
           <div className="space-y-1">
@@ -168,10 +193,7 @@ export default function Login() {
           </div>
         )}
 
-        <AuthSubmitButton
-          loading={loading}
-          loadingLabel="Signing in..."
-        >
+        <AuthSubmitButton loading={loading} loadingLabel="Signing in...">
           Sign in
         </AuthSubmitButton>
       </form>
@@ -187,5 +209,4 @@ export default function Login() {
       </p>
     </AuthLayout>
   );
-
 }
