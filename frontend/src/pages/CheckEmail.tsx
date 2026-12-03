@@ -1,44 +1,42 @@
-
 import { Link, useLocation } from "react-router-dom";
 import { MailCheck } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 import { useState } from "react";
 import { resendVerificationEmail } from "../utils/emailVerificationApi";
+import AuthField from "../components/auth/AuthField";
+import { getApiFieldError, getApiFormError } from "../utils/apiClient";
 
 export default function CheckEmail() {
-
   const location = useLocation();
 
   const initialEmail =
-    typeof location.state?.email === "string"
-      ? location.state.email
-      : "";
+    typeof location.state?.email === "string" ? location.state.email : "";
 
   const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
 
-  async function handleResend(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  async function handleResend(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setLoading(true);
     setMessage("");
     setError("");
+    setEmailError("");
 
     try {
       await resendVerificationEmail(email);
 
       setMessage(
-        "If your account needs verification, a new email will be sent if eligible."
+        "If your account needs verification, a new email will be sent if eligible.",
       );
     } catch (err) {
+      setEmailError(getApiFieldError(err, "email") ?? "");
+
       setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to resend verification email"
+        getApiFormError(err, "Failed to resend verification email") ?? "",
       );
     } finally {
       setLoading(false);
@@ -60,8 +58,7 @@ export default function CheckEmail() {
         </h2>
 
         <p className="mt-3 text-sm leading-6 text-[#5a5a72]">
-          We've sent you a verification link.
-          Open your inbox and click the link
+          We've sent you a verification link. Open your inbox and click the link
           to activate your TeamRoom account.
         </p>
 
@@ -69,23 +66,24 @@ export default function CheckEmail() {
           Didn't receive it? Check your spam folder.
         </p>
 
-        <form onSubmit={handleResend} className="mt-6 space-y-3">
-          <label
-            htmlFor="verification-email"
-            className="block text-left text-sm font-medium text-[#1a1a2e]"
-          >
-            Email address
-          </label>
-
-          <input
-            id="verification-email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            autoComplete="email"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-          />
+        <form onSubmit={handleResend} noValidate className="mt-6 space-y-3">
+          <div className="text-left">
+            <AuthField
+              id="verification-email"
+              label="Email address"
+              type="email"
+              value={email}
+              error={emailError}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailError("");
+                setError("");
+                setMessage("");
+              }}
+              autoComplete="email"
+              required
+            />
+          </div>
 
           <button
             type="submit"
@@ -107,7 +105,6 @@ export default function CheckEmail() {
             </p>
           )}
         </form>
-
 
         <Link
           to="/login"

@@ -174,12 +174,13 @@ export async function resendVerification(
   next: NextFunction
 ) {
   const result = z.object({
-    email: z.email(),
+    email: z.email("Please enter a valid email address"),
   }).safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
       message: "Invalid email address",
+      details: z.flattenError(result.error),
     });
   }
 
@@ -202,12 +203,13 @@ export async function requestPasswordReset(
   next: NextFunction
 ) {
   const result = z.object({
-    email: z.email(),
+    email: z.email("Please enter a valid email address"),
   }).safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
       message: "Invalid email address",
+      details: z.flattenError(result.error),
     });
   }
 

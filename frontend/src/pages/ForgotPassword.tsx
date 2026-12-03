@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MailCheck } from "lucide-react";
@@ -6,30 +5,29 @@ import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 import { forgotPassword } from "../utils/passwordResetApi";
+import { getApiFieldError, getApiFormError } from "../utils/apiClient";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const [error, setError] = useState("");
 
-  async function handleSubmit(
-    event: React.SubmitEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setLoading(true);
     setError("");
+    setEmailError("");
 
     try {
       await forgotPassword(email);
       setSuccess(true);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to request password reset"
-      );
+      setEmailError(getApiFieldError(err, "email") ?? "");
+
+      setError(getApiFormError(err, "Failed to request password reset") ?? "");
     } finally {
       setLoading(false);
     }
@@ -51,13 +49,12 @@ export default function ForgotPassword() {
           </div>
 
           <p role="status" className="mt-5 text-sm leading-6 text-[#5a5a72]">
-            If an eligible account exists, a password
-            reset link will be sent to your email address.
+            If an eligible account exists, a password reset link will be sent to
+            your email address.
           </p>
 
           <p className="mt-3 text-xs text-gray-500">
-            Check your inbox and spam folder.
-            The link expires in 15 minutes.
+            Check your inbox and spam folder. The link expires in 15 minutes.
           </p>
 
           <button
@@ -69,16 +66,18 @@ export default function ForgotPassword() {
           </button>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="mt-8 space-y-4"
-        >
+        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
           <AuthField
             id="email"
             label="Email address"
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            error={emailError}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setEmailError("");
+              setError("");
+            }}
             autoComplete="email"
             required
           />
@@ -89,20 +88,14 @@ export default function ForgotPassword() {
             </p>
           )}
 
-          <AuthSubmitButton
-            loading={loading}
-            loadingLabel="Sending..."
-          >
+          <AuthSubmitButton loading={loading} loadingLabel="Sending...">
             Send reset link
           </AuthSubmitButton>
         </form>
       )}
 
       <p className="mt-6 text-center text-sm text-[#5a5a72]">
-        <Link
-          to="/login"
-          className="font-bold text-[#E85A2A] hover:underline"
-        >
+        <Link to="/login" className="font-bold text-[#E85A2A] hover:underline">
           Back to sign in
         </Link>
       </p>
