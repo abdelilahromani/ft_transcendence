@@ -4,6 +4,10 @@ import type {
   PlatformUsersQuery,
   UpdateProfileInput,
 } from "../validators/user.validator";
+import {
+  runAccountMutation,
+  deleteAccountInTransaction,
+} from "./account-deletion.service";
 
 export class UsernameAlreadyTakenError extends Error {
   constructor () {
@@ -127,5 +131,13 @@ export function getPlatformUsersService(
       username: true,
       avatarUrl: true,
     },
+  });
+}
+
+export async function deleteOwnAccountService(
+  userId: string,
+) {
+  return runAccountMutation(async (tx) => {
+    return deleteAccountInTransaction(tx, userId, null);
   });
 }

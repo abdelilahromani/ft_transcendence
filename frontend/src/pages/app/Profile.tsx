@@ -1,4 +1,3 @@
-
 import { authKeys, updateProfile } from "../../utils/authApi";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,15 +7,16 @@ import { uploadAvatar } from "../../utils/authApi";
 import type { AuthUser } from "../../utils/authApi";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { AdminAccessSection } from "../../components/admin/AdminAccessSection";
+import { useNavigate } from "react-router-dom";
+import DeleteAccountModal from "../../components/profile/DeleteAccountModal";
 
 export default function Profile() {
-  const {
-    data: user,
-    isPending,
-    isError,
-  } = useCurrentUser();
+  const { data: user, isPending, isError } = useCurrentUser();
 
   const [draftUsername, setDraftUsername] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const username = draftUsername ?? user?.username ?? "";
 
@@ -26,12 +26,8 @@ export default function Profile() {
     mutationFn: updateProfile,
 
     onSuccess: (updatedUser) => {
-      queryClient.setQueryData<AuthUser>(
-        authKeys.currentUser,
-        (currentUser) =>
-          currentUser
-            ? { ...currentUser, ...updatedUser }
-            : currentUser
+      queryClient.setQueryData<AuthUser>(authKeys.currentUser, (currentUser) =>
+        currentUser ? { ...currentUser, ...updatedUser } : currentUser,
       );
 
       setDraftUsername(null);
@@ -44,12 +40,8 @@ export default function Profile() {
   const avatarMutation = useMutation({
     mutationFn: uploadAvatar,
     onSuccess: (updatedUser) => {
-      queryClient.setQueryData<AuthUser>(
-        authKeys.currentUser,
-        (currentUser) =>
-          currentUser
-            ? { ...currentUser, ...updatedUser }
-            : currentUser
+      queryClient.setQueryData<AuthUser>(authKeys.currentUser, (currentUser) =>
+        currentUser ? { ...currentUser, ...updatedUser } : currentUser,
       );
     },
   });
@@ -60,11 +52,7 @@ export default function Profile() {
     setAvatarError("");
     avatarMutation.reset();
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
       setAvatarError("Choose a JPG, PNG, or WebP image.");
@@ -86,6 +74,11 @@ export default function Profile() {
   if (isError) {
     return <p role="alert">Failed to load profile.</p>;
   }
+  function handleAccountDeleted() {
+    setDeleteModalOpen(false);
+    queryClient.clear();
+    navigate("/login", { replace: true });
+  }
 
   return (
     <section className="mx-auto w-full max-w-5xl p-6">
@@ -94,9 +87,7 @@ export default function Profile() {
           Your account
         </p>
 
-        <h1 className="mt-1 text-2xl font-bold text-[#1a1a2e]">
-          Profile
-        </h1>
+        <h1 className="mt-1 text-2xl font-bold text-[#1a1a2e]">Profile</h1>
 
         <p className="mt-1 text-sm text-[#5a5a72]">
           This is how teammates see you across TeamRoom.
@@ -135,9 +126,7 @@ export default function Profile() {
                 onClick={() => fileInputRef.current?.click()}
                 className="rounded-md border border-[#cfd3da] bg-white px-3 py-2 text-[13px] font-bold text-[#1a1a2e] hover:bg-gray-50 disabled:opacity-50"
               >
-                {avatarMutation.isPending
-                  ? "Uploading..."
-                  : "Change photo"}
+                {avatarMutation.isPending ? "Uploading..." : "Change photo"}
               </button>
 
               <p className="mt-1 text-xs text-gray-500">
@@ -227,6 +216,36 @@ export default function Profile() {
         </div>
       </div>
       <AdminAccessSection user={user} />
+      <section className="mt-6 rounded-xl border border-red-200 bg-white p-5">
+        <h2 className="text-lg font-bold text-red-600">Danger zone</h2>
+
+        <div className="mt-4 border-t border-red-100 pt-4">
+          <h3 className="text-sm font-bold text-[#1a1a2e]">Delete account</h3>
+
+          <p className="mt-2 text-sm text-[#5a5a72]">
+            Permanently delete your TeamRoom account. This action cannot be
+            undone.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setDeleteModalOpen(true)}
+            disabled={mutation.isPending || avatarMutation.isPending}
+            className="mt-4 rounded-md border border-red-600
+        px-4 py-2 text-sm font-bold text-red-600
+        hover:bg-red-50 disabled:opacity-50"
+          >
+            Delete my account
+          </button>
+        </div>
+      </section>
+
+      {deleteModalOpen && (
+        <DeleteAccountModal
+          onClose={() => setDeleteModalOpen(false)}
+          onDeleted={handleAccountDeleted}
+        />
+      )}
     </section>
   );
 }

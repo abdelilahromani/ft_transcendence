@@ -1,0 +1,193 @@
+import {
+  ConversationType,
+  GlobalRole,
+  RequestStatus,
+} from "../generated/prisma/enums";
+import { Prisma } from "../generated/prisma/client";
+import { prisma } from "../utils/prisma";
+import { isSystemAdmin } from "./global-permission.service";
+import { createNotificationService } from "./notification.service";
+
+export class AdminUserNotFoundError extends Error {
+  constructor() {
+    super("User not found");
+    this.name = "AdminUserNotFoundError";
+  }
+}
+
+export class AdminSelfDeleteError extends Error {
+  constructor() {
+    super("Use the account settings to delete your own account");
+    this.name = "AdminSelfDeleteError";
+  }
+}
+
+export class LastAdminDeleteError extends Error {
+  constructor() {
+    super("The last System Admin cannot be deleted");
+    this.name = "LastAdminDeleteError";
+  }
+}
+
+export class TeamAdminDeleteError extends Error {
+  constructor() {
+    super("Delete this user's administered teams before deleting this user");
+    this.name = "TeamAdminDeleteError";
+  }
+}
+
+export async function runAccountMutation<T>(
+  operation: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await prisma.$transaction(operation, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      const shouldRetry =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2034" &&
+        attempt < maxAttempts;
+
+      if (!shouldRetry) {
+        throw error;
+      }
+    }
+  }
+
+  throw new Error("Account mutation retry limit exceeded");
+}
+
+export async function deleteAccountInTransaction(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  actorId: string | null,
+) {
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: {
+      username: true,
+      globalRole: true,
+      avatarUrl: true,
+
+      administeredTeams: {
+        select: { id: true },
+        take: 1,
+      },
+
+      sentFriends: {
+        select: { receiverId: true, status: true },
+      },
+
+      receivedFriends: {
+        select: { requestorId: true, status: true },
+      },
+
+      conversations: {
+        where: {
+          conversation: {
+            type: ConversationType.DIRECT,
+          },
+        },
+        select: { conversationId: true },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new AdminUserNotFoundError();
+  }
+
+  if (isSystemAdmin(user.globalRole)) {
+    const adminCount = await tx.user.count({
+      where: {
+        globalRole: GlobalRole.SUPER_ADMIN,
+      },
+    });
+
+    if (adminCount === 1) {
+      throw new LastAdminDeleteError();
+    }
+  }
+
+  if (actorId === userId) {
+    throw new AdminSelfDeleteError();
+  }
+
+  if (user.administeredTeams.length > 0) {
+    throw new TeamAdminDeleteError();
+  }
+
+  const directConversationIds = user.conversations.map(
+    (membership) => membership.conversationId,
+  );
+
+  if (directConversationIds.length > 0) {
+    await tx.conversation.deleteMany({
+      where: {
+        id: { in: directConversationIds },
+        type: ConversationType.DIRECT,
+      },
+    });
+  }
+
+  const affectedFriendIds = [
+    ...new Set([
+      ...user.sentFriends.map(
+        (friendship) => friendship.receiverId
+      ),
+      ...user.receivedFriends.map(
+        (friendship) => friendship.requestorId
+      ),
+    ]),
+  ];
+
+  const acceptedFriendIds = [
+    ...new Set([
+      ...user.sentFriends
+        .filter(
+          (friendship) =>
+            friendship.status === RequestStatus.ACCEPTED
+        )
+        .map((friendship) => friendship.receiverId),
+
+      ...user.receivedFriends
+        .filter(
+          (friendship) =>
+            friendship.status === RequestStatus.ACCEPTED
+        )
+        .map((friendship) => friendship.requestorId),
+    ]),
+  ];
+
+  await tx.user.delete({
+    where: { id: userId },
+  });
+
+  const notifications = [];
+
+  for (const friendId of acceptedFriendIds) {
+    notifications.push(
+      await createNotificationService(
+        {
+          recipientId: friendId,
+          actorId,
+          eventType: "FRIEND_ACCOUNT_DELETED",
+          title: "Friend account removed",
+          body: `${user.username}'s account was removed.`,
+          targetPath: "/app/people",
+        },
+        tx,
+      ),
+    );
+  }
+
+  return {
+    avatarUrl: user.avatarUrl,
+    affectedFriendIds,
+    notifications,
+  };
+}

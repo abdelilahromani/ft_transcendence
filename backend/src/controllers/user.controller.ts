@@ -4,11 +4,21 @@ import type {
   Response,
   NextFunction
 } from "express";
+import type { Server } from "socket.io";
+import { userRoom } from "../sockets/presence.socket";
+import { emitNotificationCreated } from "../sockets/notification.socket";
 
 import {
   platformUsersQueryValidator,
-  updateProfileSchema
+  updateProfileSchema,
+  deleteAccountSchema
 } from "../validators/user.validator";
+
+import {
+  AdminUserNotFoundError,
+  LastAdminDeleteError,
+  TeamAdminDeleteError,
+} from "../services/account-deletion.service";
 
 import {
   UsernameAlreadyTakenError,
@@ -17,6 +27,7 @@ import {
   updateAvatarService,
   getUserProfileService,
   getPlatformUsersService,
+  deleteOwnAccountService,
 } from "../services/user.service";
 import { validateAvatar } from "../middleware/avatar-upload";
 import { processAvatar } from "../utils/process-avatar";
@@ -185,6 +196,112 @@ export async function getUserProfile(
     if (error instanceof UserNotFoundError) {
       return res.status(404).json({
         message: error.message
+      });
+    }
+
+    next(error);
+  }
+}
+
+export async function deleteOwnAccount(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.auth?.userId;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const result = deleteAccountSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        message: "Invalid deletion confirmation",
+        details: z.flattenError(result.error),
+      });
+    }
+
+    const deletion = await deleteOwnAccountService(userId);
+    res.clearCookie("token", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+
+    const io = req.app.get("io") as Server | undefined;
+
+    try {
+      io?.in(userRoom(userId)).disconnectSockets(true);
+
+      if (io) {
+        for (const notification of deletion.notifications) {
+          emitNotificationCreated(io, notification);
+        }
+      }
+    } catch (socketError) {
+      console.error(
+        "Failed to notify sockets after account deletion",
+        socketError,
+      );
+    }
+
+    const refreshPresenceSnapshots = req.app.get(
+      "refreshPresenceSnapshots"
+    ) as
+      | ((userIds: string[]) => Promise<void>)
+      | undefined;
+
+    if (
+      refreshPresenceSnapshots &&
+      deletion.affectedFriendIds.length > 0
+    ) {
+      try {
+        await refreshPresenceSnapshots(
+          deletion.affectedFriendIds
+        );
+      } catch (refreshError) {
+        console.error(
+          "Failed to refresh presence after account deletion",
+          refreshError,
+        );
+      }
+    }
+
+    if (deletion.avatarUrl?.startsWith("/uploads/avatars/")) {
+      try {
+        await deleteAvatar(deletion.avatarUrl);
+      } catch (cleanupError) {
+        console.error(
+          "Failed to clean up deleted user's avatar",
+          cleanupError,
+        );
+      }
+    }
+
+    return res.status(204).send();
+
+  } catch (error) {
+    if (error instanceof AdminUserNotFoundError) {
+      return res.status(404).json({
+        message: error.message,
+      });
+    }
+
+    if (error instanceof LastAdminDeleteError) {
+      return res.status(409).json({
+        message: error.message,
+      });
+    }
+
+    if (error instanceof TeamAdminDeleteError) {
+      return res.status(409).json({
+        message:
+          "You must delete your administered teams before deleting your account",
       });
     }
 
