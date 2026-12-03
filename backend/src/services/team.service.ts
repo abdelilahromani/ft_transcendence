@@ -135,6 +135,11 @@ async function endTeamMembership(
       endDetails,
     );
 
+    await transaction.task.updateMany({
+      where: { teamId, assigneeId: userId },
+      data: { assigneeId: null },
+    });
+
     await transaction.teamMember.delete({
       where: {
         teamId_userId: {
