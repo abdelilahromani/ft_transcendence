@@ -2,6 +2,7 @@ import {
   TeamMembershipEndReason,
 } from "../generated/prisma/enums";
 import type { Notification } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import type {
   CreateTeamInput,
   UpdateTeamMemberRoleInput,
@@ -32,6 +33,44 @@ export class TeamAdminRequiredError extends Error {
     super("Only Admin accounts can create teams");
     this.name = "TeamAdminRequiredError";
   }
+}
+
+export class TeamNameAlreadyExistsError extends Error {
+  constructor() {
+    super("You already have a team with this name");
+    this.name = "TeamNameAlreadyExistsError";
+  }
+}
+
+async function assertTeamNameAvailable(
+  transaction: Prisma.TransactionClient,
+  adminId: string,
+  name: string,
+  excludeTeamId?: string,
+) {
+  const matches = await transaction.$queryRaw<{ id: string }[]>`
+    SELECT id
+    FROM teams
+    WHERE admin_id = ${adminId}::uuid
+      AND lower(btrim(name)) = lower(btrim(${name}))
+      AND (${excludeTeamId ?? null}::uuid IS NULL OR id <> ${excludeTeamId ?? null}::uuid)
+    LIMIT 1
+  `;
+
+  if (matches.length > 0) {
+    throw new TeamNameAlreadyExistsError();
+  }
+}
+
+function rethrowTeamNameConflict(error: unknown): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    throw new TeamNameAlreadyExistsError();
+  }
+
+  throw error;
 }
 
 export class TeamNotFoundError extends Error {
@@ -467,52 +506,60 @@ export async function updateTeamService(
     members: { select: { userId: true } },
   } as const;
 
-  return prisma.$transaction(async (tx) => {
-    const existingTeam = await tx.team.findUnique({
-      where: { id: teamId },
-      select: teamSelect,
-    });
-    if (!existingTeam) throw new TeamNotFoundError();
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const existingTeam = await tx.team.findUnique({
+        where: { id: teamId },
+        select: teamSelect,
+      });
+      if (!existingTeam) throw new TeamNotFoundError();
 
-    const changed =
-      (data.name !== undefined && data.name !== existingTeam.name) ||
-      (data.description !== undefined &&
-        data.description !== existingTeam.description);
-    const team = changed
-      ? await tx.team.update({
-          where: { id: teamId },
-          data,
-          select: teamSelect,
-        })
-      : existingTeam;
-    const notifications: Notification[] = [];
-    if (!changed) {
+      if (data.name !== undefined && data.name !== existingTeam.name) {
+        await assertTeamNameAvailable(tx, existingTeam.adminId, data.name, teamId);
+      }
+
+      const changed =
+        (data.name !== undefined && data.name !== existingTeam.name) ||
+        (data.description !== undefined &&
+          data.description !== existingTeam.description);
+      const team = changed
+        ? await tx.team.update({
+            where: { id: teamId },
+            data,
+            select: teamSelect,
+          })
+        : existingTeam;
+      const notifications: Notification[] = [];
+      if (!changed) {
+        const { members, ...publicTeam } = team;
+        return { team: publicTeam, notifications, changed };
+      }
+      const recipientIds = new Set([
+        team.adminId,
+        ...team.members.map((member) => member.userId),
+      ]);
+      for (const memberId of recipientIds) {
+        if (memberId === userId) continue;
+        notifications.push(
+          await createNotificationService(
+            {
+              recipientId: memberId,
+              actorId: userId,
+              eventType: "TEAM_UPDATED",
+              title: "Team updated",
+              body: `${team.name} details were updated.`,
+              targetPath: `/app/teams/${teamId}`,
+            },
+            tx,
+          ),
+        );
+      }
       const { members, ...publicTeam } = team;
       return { team: publicTeam, notifications, changed };
-    }
-    const recipientIds = new Set([
-      team.adminId,
-      ...team.members.map((member) => member.userId),
-    ]);
-    for (const memberId of recipientIds) {
-      if (memberId === userId) continue;
-      notifications.push(
-        await createNotificationService(
-          {
-            recipientId: memberId,
-            actorId: userId,
-            eventType: "TEAM_UPDATED",
-            title: "Team updated",
-            body: `${team.name} details were updated.`,
-            targetPath: `/app/teams/${teamId}`,
-          },
-          tx,
-        ),
-      );
-    }
-    const { members, ...publicTeam } = team;
-    return { team: publicTeam, notifications, changed };
-  });
+    });
+  } catch (error) {
+    rethrowTeamNameConflict(error);
+  }
 }
 
 export async function getTeamService(teamId: string, userId: string) {
@@ -670,39 +717,45 @@ export async function createTeamService(
   userId: string,
   data: CreateTeamInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        globalRole: true,
-      },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          globalRole: true,
+        },
+      });
+
+      if (!user) {
+        throw new UserNotFoundError();
+      }
+
+      if (!canCreateTeams(user.globalRole)) {
+        throw new TeamAdminRequiredError();
+      }
+
+      await assertTeamNameAvailable(tx, userId, data.name);
+
+      return tx.team.create({
+        data: {
+          name: data.name,
+          description: data.description,
+          createdById: userId,
+          adminId: userId,
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          createdById: true,
+          adminId: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
     });
-
-    if (!user) {
-      throw new UserNotFoundError();
-    }
-
-    if (!canCreateTeams(user.globalRole)) {
-      throw new TeamAdminRequiredError();
-    }
-
-    return tx.team.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        createdById: userId,
-        adminId: userId,
-      },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        createdById: true,
-        adminId: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-  });
+  } catch (error) {
+    rethrowTeamNameConflict(error);
+  }
 }

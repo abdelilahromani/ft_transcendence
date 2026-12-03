@@ -19,6 +19,7 @@ import {
   TeamAdminRemovalProtectedError,
   TeamAccessDeniedError,
   TeamManagementDeniedError,
+  TeamNameAlreadyExistsError,
   TeamMemberNotFoundError,
   TeamMemberRemovalDeniedError,
   TeamNotFoundError,
@@ -424,6 +425,14 @@ export async function updateTeam(
 
     res.status(200).json(team);
   } catch (error) {
+    if (error instanceof TeamNameAlreadyExistsError) {
+      res.status(409).json({
+        message: error.message,
+        details: { fieldErrors: { name: [error.message] } },
+      });
+      return;
+    }
+
     if (error instanceof TeamNotFoundError) {
       res.status(404).json({ message: error.message });
       return;
@@ -530,6 +539,14 @@ export async function createTeam(
     }
     res.status(201).json(team);
   } catch (error) {
+    if (error instanceof TeamNameAlreadyExistsError) {
+      res.status(409).json({
+        message: error.message,
+        details: { fieldErrors: { name: [error.message] } },
+      });
+      return;
+    }
+
     if (error instanceof UserNotFoundError) {
       res.status(404).json({ message: error.message });
       return;
