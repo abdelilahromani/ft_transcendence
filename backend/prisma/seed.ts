@@ -45,7 +45,7 @@ async function main() {
     },
     create: {
       id,
-      username: "nour",
+      username: "Admin",
       email,
       passwordHash,
       globalRole: "SUPER_ADMIN",
