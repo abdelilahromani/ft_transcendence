@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 import ConfirmModal from "../../components/ConfirmModal";
 import EndpointCard from "../../components/EndpointCard";
 import { useState } from "react";
-import { apiRequest, getApiErrorMessage } from "../../utils/apiClient";
 
 const API_KEY_URL = "/api-key";
 
@@ -27,15 +27,29 @@ const endpoints = [
       "limit: number (max 100)",
     ],
     curl: `curl "${BASE_URL}/api/public/tasks?page=1&limit=10" \\
-  -H "Authorization: Bearer YOUR_API_KEY"`,
+ -H "Authorization: Bearer YOUR_API_KEY"`,
     response: `{
   "tasks": [
     {
-      "id": "TASK_UUID",
-      "title": "Fix login page",
+      "id": "11111111-1111-4111-8111-111111111111",
+      "title": "Fix login",
+      "description": "Update validation",
       "status": "TODO",
-      "teamId": "TEAM_UUID",
-      "assigneeId": "USER_UUID"
+      "deadline": null,
+      "teamId": "22222222-2222-4222-8222-222222222222",
+      "assigneeId": "33333333-3333-4333-8333-333333333333",
+      "createdById": "44444444-4444-4444-8444-444444444444",
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "team": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "Development"
+      },
+      "assignee": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "username": "alex",
+        "avatarUrl": null
+      }
     }
   ],
   "pagination": {
@@ -47,7 +61,7 @@ const endpoints = [
   "filters": {
     "teams": [
       {
-        "id": "TEAM_UUID",
+        "id": "22222222-2222-4222-8222-222222222222",
         "name": "Development",
         "role": null,
         "isTeamAdmin": true
@@ -55,11 +69,13 @@ const endpoints = [
     ],
     "assignees": [
       {
-        "id": "USER_UUID",
+        "id": "33333333-3333-4333-8333-333333333333",
         "username": "alex",
         "avatarUrl": null,
         "memberships": [
-          { "teamId": "TEAM_UUID" }
+          {
+            "teamId": "22222222-2222-4222-8222-222222222222"
+          }
         ]
       }
     ]
@@ -72,22 +88,25 @@ const endpoints = [
     description: "Get a task by ID.",
     inputs: ["id: UUID (required)"],
     curl: `curl "${BASE_URL}/api/public/tasks/TASK_UUID" \\
-  -H "Authorization: Bearer YOUR_API_KEY"`,
+ -H "Authorization: Bearer YOUR_API_KEY"`,
     response: `{
   "task": {
-    "id": "TASK_UUID",
-    "title": "Fix login page",
-    "description": "Fix login validation",
+    "id": "11111111-1111-4111-8111-111111111111",
+    "title": "Fix login",
+    "description": "Update validation",
     "status": "TODO",
     "deadline": null,
-    "teamId": "TEAM_UUID",
-    "assigneeId": "USER_UUID",
+    "teamId": "22222222-2222-4222-8222-222222222222",
+    "assigneeId": "33333333-3333-4333-8333-333333333333",
+    "createdById": "44444444-4444-4444-8444-444444444444",
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-01T10:00:00.000Z",
     "team": {
-      "id": "TEAM_UUID",
+      "id": "22222222-2222-4222-8222-222222222222",
       "name": "Development"
     },
     "assignee": {
-      "id": "USER_UUID",
+      "id": "33333333-3333-4333-8333-333333333333",
       "username": "alex",
       "avatarUrl": null
     }
@@ -107,13 +126,13 @@ const endpoints = [
       "deadline: ISO date | null",
     ],
     curl: `curl -X POST "${BASE_URL}/api/public/tasks" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"title":"Fix login page","teamId":"TEAM_UUID"}'`,
+ -H "Authorization: Bearer YOUR_API_KEY" \\
+ -H "Content-Type: application/json" \\
+ -d '{"title":"Fix login","teamId":"TEAM_UUID"}'`,
     response: `{
   "task": {
     "id": "TASK_UUID",
-    "title": "Fix login page",
+    "title": "Fix login",
     "status": "TODO",
     "teamId": "TEAM_UUID",
     "assigneeId": null,
@@ -134,13 +153,13 @@ const endpoints = [
       "deadline: ISO date | null",
     ],
     curl: `curl -X PUT "${BASE_URL}/api/public/tasks/TASK_UUID" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"status":"IN_PROGRESS"}'`,
+ -H "Authorization: Bearer YOUR_API_KEY" \\
+ -H "Content-Type: application/json" \\
+ -d '{"status":"IN_PROGRESS"}'`,
     response: `{
   "task": {
     "id": "TASK_UUID",
-    "title": "Fix login page",
+    "title": "Fix login",
     "status": "IN_PROGRESS",
     "teamId": "TEAM_UUID"
   }
@@ -152,7 +171,7 @@ const endpoints = [
     description: "Delete a task.",
     inputs: ["id: UUID (required)"],
     curl: `curl -X DELETE "${BASE_URL}/api/public/tasks/TASK_UUID" \\
-  -H "Authorization: Bearer YOUR_API_KEY"`,
+ -H "Authorization: Bearer YOUR_API_KEY"`,
     response: `{
   "message": "Task deleted successfully"
 }`,
@@ -364,9 +383,7 @@ export default function Developer() {
             <div className="border-b border-ink-200 p-5">
               <p className="text-xs text-ink-500">TIME WINDOW</p>
               <p className="mt-2 text-xl font-bold">60s</p>
-              <p className="mt-1 text-xs text-ink-500">
-                Per rate-limit window
-              </p>
+              <p className="mt-1 text-xs text-ink-500">Per rate-limit window</p>
             </div>
 
             <div className="border-r border-ink-200 p-5">
