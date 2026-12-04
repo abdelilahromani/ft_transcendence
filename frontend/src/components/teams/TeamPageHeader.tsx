@@ -21,7 +21,7 @@ export default function TeamPageHeader({
     <header className="border-b border-ink-200 pb-8">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-ink-600">
+          <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-ink-500">
             {sectionLabel} · Since {formatTeamDate(team.createdAt)}
           </p>
 

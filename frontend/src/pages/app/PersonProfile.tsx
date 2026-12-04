@@ -77,7 +77,7 @@ export default function PersonProfile() {
       </Link>
 
       <header className="mt-6 border-b border-ink-200 pb-5">
-        <p className="text-xs font-bold uppercase tracking-widest text-brand-700">
+        <p className="text-xs font-bold uppercase tracking-widest text-ink-500">
           TeamRoom People
         </p>
 

@@ -83,7 +83,7 @@ export default function Profile() {
   return (
     <section className="mx-auto w-full max-w-5xl p-6">
       <header className="border-b border-ink-200 pb-5">
-        <p className="text-xs font-bold uppercase tracking-widest text-brand-700">
+        <p className="text-xs font-bold uppercase tracking-widest text-ink-500">
           Your account
         </p>
 

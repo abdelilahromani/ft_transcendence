@@ -33,7 +33,7 @@ export default function AdminConsole() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-10 sm:px-8">
       <header className="border-b border-ink-200 pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-500">
           System administration
         </p>
         <div className="mt-2 flex items-start gap-4">
