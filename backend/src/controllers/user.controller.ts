@@ -34,6 +34,7 @@ import { processAvatar } from "../utils/process-avatar";
 import { saveAvatar } from "../utils/save-avatar";
 import { deleteAvatar } from "../utils/delete-avatar";
 import { getCurrentUserService } from "../services/auth.service";
+import { emitAccountDeleted } from "../sockets/account.socket";
 
 export async function getPlatformUsers(
   req: Request,
@@ -239,6 +240,7 @@ export async function deleteOwnAccount(
       io?.in(userRoom(userId)).disconnectSockets(true);
 
       if (io) {
+        emitAccountDeleted(io, userId);
         for (const notification of deletion.notifications) {
           emitNotificationCreated(io, notification);
         }

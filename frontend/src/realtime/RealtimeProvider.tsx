@@ -14,7 +14,9 @@ import { conversationKeys } from "../hooks/useConversations";
 import { notificationKeys } from "../hooks/useNotification";
 import type { Message } from "../types/message";
 import type { AppNotification } from "../types/notification";
+import { platformUserKeys } from "../hooks/usePlatformUsers";
 import { adminAccessRequestKeys } from "../queryKeys/adminAccessRequestQueryKeys";
+import { adminUserKeys } from "../queryKeys/adminUserQueryKeys";
 import {
   RealtimeContext,
   type ConnectionStatus,
@@ -217,6 +219,27 @@ export function RealtimeProvider({
       }
     }
 
+    function handleAccountDeleted() {
+      const queryKeys = [
+        teamKeys.all,
+        teamInvitationKeys.all,
+        conversationKeys.all,
+        messageKeys.all,
+        ["tasks"],
+        ["friends"],
+        ["friendRequests"],
+        ["outgoingFriendRequests"],
+        ["platformUsers"],
+        platformUserKeys.all,
+        ["userProfile"],
+        adminUserKeys.all,
+      ];
+
+      for (const queryKey of queryKeys) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    }
+
     function handleAdminAccessRequestChanged() {
       void queryClient.invalidateQueries({
         queryKey: adminAccessRequestKeys.all,
@@ -241,6 +264,7 @@ export function RealtimeProvider({
     socket.on("team:invitation-changed", handleTeamInvitationChanged);
     socket.on("notification:created", handleNotificationCreated);
     socket.on("admin-access-request:changed", handleAdminAccessRequestChanged);
+    socket.on("account:deleted", handleAccountDeleted);
 
     socket.connect();
 
@@ -263,6 +287,7 @@ export function RealtimeProvider({
       socket.off("team:invitation-changed", handleTeamInvitationChanged);
       socket.off("notification:created", handleNotificationCreated);
       socket.off("admin-access-request:changed", handleAdminAccessRequestChanged);
+      socket.off("account:deleted", handleAccountDeleted);
 
       socket.disconnect();
     };
