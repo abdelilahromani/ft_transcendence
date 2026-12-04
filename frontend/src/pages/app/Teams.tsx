@@ -86,7 +86,7 @@ export default function Teams() {
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
       <header className="flex flex-col gap-5 border-b border-ink-200 pb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-500">
             My teams
           </p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-ink-900">

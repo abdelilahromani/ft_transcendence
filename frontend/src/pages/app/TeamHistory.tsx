@@ -15,7 +15,7 @@ export default function TeamHistory() {
   return (
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
       <header className="border-b border-ink-200 pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-500">
           Past memberships
         </p>
         <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
