@@ -22,4 +22,4 @@ RUN npm run build
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run start && npm run seed"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run seed && npm run start"]

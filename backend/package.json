@@ -10,7 +10,8 @@
     "build": "tsup src/server.ts --format esm --out-dir dist --clean --external dotenv",
     "start": "node dist/server.js",
     "prisma": "npx prisma migrate deploy && npx prisma generate",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "seed-demo": "tsx prisma/seed-demo.ts"
   },
   "dependencies": {
     "@getbrevo/brevo": "^6.2.0",
