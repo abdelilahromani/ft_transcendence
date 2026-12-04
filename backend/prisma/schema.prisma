@@ -195,6 +195,8 @@ model Team {
   conversation Conversation?
 
   @@index([adminId])
+  // A SQL expression index in the unique_team_name_per_admin migration
+  // enforces unique lower(trim(name)) per admin; Prisma cannot model it here.
   @@map("teams")
 }
 
