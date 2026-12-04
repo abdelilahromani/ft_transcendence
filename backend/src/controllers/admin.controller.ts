@@ -31,6 +31,7 @@ import {
 import { userRoom } from "../sockets/presence.socket";
 import { deleteAvatar } from "../utils/delete-avatar";
 import { emitNotificationCreated } from "../sockets/notification.socket";
+import { emitAccountDeleted } from "../sockets/account.socket";
 
 export async function deleteAdminUser(
   req: Request,
@@ -56,6 +57,7 @@ export async function deleteAdminUser(
     const io = req.app.get("io") as Server | undefined;
     io?.in(userRoom(result.data)).disconnectSockets(true);
     if (io) {
+      emitAccountDeleted(io, result.data);
       for (const notification of deletion.notifications) {
         emitNotificationCreated(io, notification);
       }
