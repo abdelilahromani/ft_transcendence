@@ -4,31 +4,29 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: teamroom-postgres
-
-    environment:
-      POSTGRES_USER: teamroom
-      POSTGRES_PASSWORD: teamroom_password
-      POSTGRES_DB: teamroom
-
+    env_file:
+      - ./backend/.env
     ports:
       - "5432:5432"
-
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: teamroom-backend
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     env_file:
       - ./backend/.env
-    environment:
-      DATABASE_URL: postgresql://teamroom:teamroom_password@postgres:5432/teamroom
-      NODE_ENV: production
-      FT_REDIRECT_URI: https://localhost:8443/api/auth/42/callback
-      FRONTEND_URL: https://localhost:8443
     expose:
       - "3000"
     volumes:
