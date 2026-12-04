@@ -70,25 +70,25 @@ export default function PersonProfile() {
     <section className="mx-auto max-w-5xl p-6">
       <Link
         to="/app/people"
-        className="inline-flex items-center gap-2 text-sm text-[#5a5a72] hover:text-[#c2410c]"
+        className="inline-flex items-center gap-2 text-sm text-ink-600 hover:text-brand-700"
       >
         <ArrowLeft className="size-4" />
         Back to People
       </Link>
 
-      <header className="mt-6 border-b border-gray-200 pb-5">
-        <p className="text-xs font-bold uppercase tracking-widest text-[#c2410c]">
+      <header className="mt-6 border-b border-ink-200 pb-5">
+        <p className="text-xs font-bold uppercase tracking-widest text-brand-700">
           TeamRoom People
         </p>
 
-        <h1 className="mt-1 text-2xl font-bold text-[#1a1a2e]">
+        <h1 className="mt-1 text-2xl font-bold text-ink-900">
           User profile
         </h1>
       </header>
 
-      <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+      <div className="mt-6 rounded-xl border border-ink-200 bg-white p-6">
         <div className="flex items-center gap-5">
-          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
             {user.avatarUrl ? (
               <img
                 src={user.avatarUrl}
@@ -101,11 +101,11 @@ export default function PersonProfile() {
           </div>
 
           <div className="min-w-0">
-            <h2 className="truncate text-xl font-bold text-[#1a1a2e]">
+            <h2 className="truncate text-xl font-bold text-ink-900">
               {user.username}
             </h2>
 
-            <p className="mt-1 text-sm text-[#5a5a72]">
+            <p className="mt-1 text-sm text-ink-600">
               TeamRoom member
             </p>
           </div>
@@ -114,7 +114,7 @@ export default function PersonProfile() {
             type="button"
             onClick={handleMessageClick}
             disabled={createDirectConversation.isPending}
-            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-[#f97345] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#e9653a] disabled:cursor-not-allowed disabled:opacity-50"
+            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-900 transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <MessageSquare
               className="size-4"

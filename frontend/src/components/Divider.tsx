@@ -4,6 +4,6 @@ type DividerProps = {
 
 export default function Divider({ className = "" }: DividerProps) {
   return (
-    <hr className={`w-full border-0 border-t border-gray-200 ${className}`} />
+    <hr className={`w-full border-0 border-t border-ink-200 ${className}`} />
   );
 }

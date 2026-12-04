@@ -127,10 +127,10 @@ export default function TeamSelect<T extends string>({
         disabled={disabled}
         onClick={() => (isOpen ? setIsOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
-        className={`group flex w-full cursor-pointer items-center justify-between text-left outline-none transition aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus-visible:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/15 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-[#9999a8] disabled:shadow-none ${
+        className={`group flex w-full cursor-pointer items-center justify-between text-left outline-none transition aria-[invalid=true]:border-red-400 aria-[invalid=true]:focus-visible:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/15 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 disabled:shadow-none ${
           isCompact
-            ? "min-h-9 gap-2 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 hover:border-gray-400 hover:bg-gray-50 focus-visible:border-[#ff8a62] focus-visible:ring-2 focus-visible:ring-[#ff6836]/15"
-            : "min-h-12 gap-3 rounded-xl border border-[#d8dbe3] bg-[#fafafd] px-3.5 py-2.5 shadow-[0_1px_2px_rgba(25,25,47,0.04)] hover:border-[#ff9a78] hover:bg-white focus-visible:border-[#ff6836] focus-visible:ring-3 focus-visible:ring-[#ff6836]/15"
+            ? "min-h-9 gap-2 rounded-lg border border-ink-300 bg-white px-2.5 py-1.5 hover:border-ink-400 hover:bg-ink-50 focus-visible:border-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500/15"
+            : "min-h-12 gap-3 rounded-xl border border-ink-300 bg-ink-50 px-3.5 py-2.5 shadow-[0_1px_2px_color-mix(in_srgb,var(--color-ink-900)_4%,transparent)] hover:border-brand-300 hover:bg-white focus-visible:border-brand-700 focus-visible:ring-3 focus-visible:ring-brand-500/15"
         }`}
       >
         <span
@@ -140,7 +140,7 @@ export default function TeamSelect<T extends string>({
           <span className="min-w-0">
             <span
               className={`block truncate text-sm font-bold ${
-                selectedOption ? "text-[#19192f]" : "text-[#66667c]"
+                selectedOption ? "text-ink-900" : "text-ink-500"
               }`}
             >
               {selectedOption?.label ?? placeholder}
@@ -149,10 +149,10 @@ export default function TeamSelect<T extends string>({
         </span>
 
         <span
-          className={`flex shrink-0 items-center justify-center text-[#55556e] transition group-hover:text-[#c53c08] group-disabled:bg-transparent group-disabled:shadow-none group-disabled:ring-0 ${
+          className={`flex shrink-0 items-center justify-center text-ink-600 transition group-hover:text-brand-700 group-disabled:bg-transparent group-disabled:shadow-none group-disabled:ring-0 ${
             isCompact
               ? "size-5"
-              : "size-7 rounded-lg bg-white shadow-sm ring-1 ring-gray-200"
+              : "size-7 rounded-lg bg-white shadow-sm ring-1 ring-ink-200"
           }`}
         >
           <ChevronDown
@@ -168,7 +168,7 @@ export default function TeamSelect<T extends string>({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute z-50 mt-2 max-h-64 min-w-56 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-[0_18px_45px_rgba(25,25,47,0.16)] ${
+          className={`absolute z-50 mt-2 max-h-64 min-w-56 overflow-y-auto rounded-xl border border-ink-200 bg-white p-1.5 shadow-[0_18px_45px_color-mix(in_srgb,var(--color-ink-900)_16%,transparent)] ${
             isCompact ? "right-0 w-64" : "w-full"
           }`}
         >
@@ -188,17 +188,17 @@ export default function TeamSelect<T extends string>({
                   chooseOption(option);
                 }}
                 className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition ${
-                  isActive ? "bg-[#fff1eb]" : "hover:bg-gray-50"
+                  isActive ? "bg-brand-50" : "hover:bg-ink-50"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   {option.leading}
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-[#19192f]">
+                    <span className="block truncate text-sm font-bold text-ink-900">
                       {option.label}
                     </span>
                     {option.description && (
-                      <span className="mt-0.5 block truncate text-xs text-[#68687d]">
+                      <span className="mt-0.5 block truncate text-xs text-ink-500">
                         {option.description}
                       </span>
                     )}
@@ -208,7 +208,7 @@ export default function TeamSelect<T extends string>({
                 <span
                   className={`flex size-6 shrink-0 items-center justify-center rounded-full ${
                     isSelected
-                      ? "bg-[#ff6836] text-[#19192f]"
+                      ? "bg-brand-500 text-ink-900"
                       : "text-transparent"
                   }`}
                 >

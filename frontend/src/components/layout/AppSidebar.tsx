@@ -65,7 +65,7 @@ export default function AppSidebar({
     <aside
       id="app-sidebar"
       aria-label="App navigation"
-      className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-gray-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-20 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
+      className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-ink-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-20 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
         mobileOpen
           ? "visible translate-x-0"
           : "invisible -translate-x-full lg:visible"
@@ -80,7 +80,7 @@ export default function AppSidebar({
         }
       }}
     >
-      <div className={`flex items-center justify-between gap-1 border-b border-gray-200 px-3 py-2.5 ${desktopCollapsed ? "lg:flex-col lg:px-1 lg:py-2" : ""}`}>
+      <div className={`flex items-center justify-between gap-1 border-b border-ink-200 px-3 py-2.5 ${desktopCollapsed ? "lg:flex-col lg:px-1 lg:py-2" : ""}`}>
         <Link to="/app" className="flex items-center gap-3">
           <div className="relative h-7 w-7 shrink-0">
             <svg
@@ -95,12 +95,12 @@ export default function AppSidebar({
                 width="12"
                 height="12"
                 rx="3"
-                fill="#FF6B35"
+                className="fill-brand-500"
               ></rect>
               <circle cx="16" cy="4.5" r="3" fill="currentColor"></circle>
               <circle cx="27.5" cy="16" r="3" fill="currentColor"></circle>
               <circle cx="16" cy="27.5" r="3" fill="currentColor"></circle>
-              <circle cx="4.5" cy="16" r="3" fill="#FFD23F"></circle>
+              <circle cx="4.5" cy="16" r="3" className="fill-gold-400"></circle>
             </svg>
           </div>
 
@@ -115,7 +115,7 @@ export default function AppSidebar({
               to="/app/teams?create=true"
               aria-label="Create team"
               title="Create team"
-              className={`cursor-pointer rounded-lg p-2 hover:bg-gray-200 ${desktopCollapsed ? "lg:hidden" : ""}`}
+              className={`cursor-pointer rounded-lg p-2 hover:bg-ink-200 ${desktopCollapsed ? "lg:hidden" : ""}`}
             >
               <Plus size={16} aria-hidden="true" />
             </Link>
@@ -124,7 +124,7 @@ export default function AppSidebar({
             type="button"
             aria-label="Close navigation"
             onClick={onCloseMobile}
-            className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
+            className="rounded-lg p-2 hover:bg-ink-100 lg:hidden"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -135,7 +135,7 @@ export default function AppSidebar({
               aria-expanded={true}
               onClick={onToggleDesktop}
               title="Collapse sidebar"
-              className="hidden rounded-lg p-2 hover:bg-gray-100 lg:inline-flex"
+              className="hidden rounded-lg p-2 hover:bg-ink-100 lg:inline-flex"
             >
               <PanelLeftClose className="size-4" aria-hidden="true" />
             </button>
@@ -143,7 +143,7 @@ export default function AppSidebar({
         </div>
       </div>
 
-      <nav className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-1 overflow-x-hidden overflow-y-auto p-2.5 text-gray-600">
+      <nav className="flex min-h-0 min-w-0 flex-1 flex-col gap-y-1 overflow-x-hidden overflow-y-auto p-2.5 text-ink-600">
         <SidebarLink to="/app" icon={Home} label="Home" end compact={desktopCollapsed} />
         <SidebarLink to="/app/tasks" icon={ListTodo} label="My tasks" compact={desktopCollapsed} />
         <SidebarLink to="/app/teams" icon={Users} label="Teams" end compact={desktopCollapsed} />
@@ -208,14 +208,14 @@ export default function AppSidebar({
         <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" compact={desktopCollapsed} />
       </nav>
       {desktopCollapsed && (
-        <div className="hidden justify-center border-t border-gray-200 p-2 lg:flex">
+        <div className="hidden justify-center border-t border-ink-200 p-2 lg:flex">
           <button
             type="button"
             aria-label="Expand sidebar"
             aria-expanded={false}
             onClick={onToggleDesktop}
             title="Expand sidebar"
-            className="rounded-lg p-2 hover:bg-gray-100"
+            className="rounded-lg p-2 hover:bg-ink-100"
           >
             <PanelLeftOpen className="size-4" aria-hidden="true" />
           </button>

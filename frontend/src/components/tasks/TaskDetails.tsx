@@ -49,7 +49,7 @@ export default function TaskDetails({
   };
 
   const statusColors = {
-    TODO: "bg-gray-100 text-gray-700",
+    TODO: "bg-ink-100 text-ink-700",
     IN_PROGRESS: "bg-blue-100 text-blue-700",
     DONE: "bg-green-100 text-green-700",
   };
@@ -60,16 +60,16 @@ export default function TaskDetails({
         role="dialog"
         aria-modal="true"
         aria-label="Task details"
-        className="w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl"
+        className="w-full max-w-2xl overflow-hidden rounded-xl border border-ink-200 bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-          <h2 className="text-lg font-bold text-gray-900">Task details</h2>
+        <div className="flex items-center justify-between border-b border-ink-200 px-6 py-4">
+          <h2 className="text-lg font-bold text-ink-900">Task details</h2>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="cursor-pointer text-gray-500 hover:text-gray-900"
+            className="cursor-pointer text-ink-500 hover:text-ink-900"
           >
             <X size={20} />
           </button>
@@ -77,16 +77,16 @@ export default function TaskDetails({
 
         <div className="grid gap-8 p-6 sm:grid-cols-[1fr_180px]">
           <div>
-            <h3 className="text-xl font-bold text-gray-900">{task.title}</h3>
+            <h3 className="text-xl font-bold text-ink-900">{task.title}</h3>
 
-            <p className="mt-3 whitespace-pre-wrap text-sm text-gray-600">
+            <p className="mt-3 whitespace-pre-wrap text-sm text-ink-600">
               {task.description || "No description provided."}
             </p>
           </div>
 
           <div className="space-y-5">
             <div>
-              <p className="mb-1 text-xs font-medium tracking-wider text-gray-500">
+              <p className="mb-1 text-xs font-medium tracking-wider text-ink-500">
                 STATUS
               </p>
               <span
@@ -97,14 +97,14 @@ export default function TaskDetails({
             </div>
 
             <div>
-              <p className="mb-1 text-xs font-medium tracking-wider text-gray-500">
+              <p className="mb-1 text-xs font-medium tracking-wider text-ink-500">
                 TEAM
               </p>
               <p className="text-sm font-medium">{task.team.name}</p>
             </div>
 
             <div>
-              <p className="mb-1 text-xs font-medium tracking-wider text-gray-500">
+              <p className="mb-1 text-xs font-medium tracking-wider text-ink-500">
                 ASSIGNEE
               </p>
               <p className="text-sm font-medium">
@@ -113,11 +113,11 @@ export default function TaskDetails({
             </div>
 
             <div>
-              <p className="mb-1 text-xs font-medium tracking-wider text-gray-500">
+              <p className="mb-1 text-xs font-medium tracking-wider text-ink-500">
                 DEADLINE
               </p>
               <div className="flex items-center gap-2 text-sm">
-                <CalendarDays size={15} className="text-gray-500" />
+                <CalendarDays size={15} className="text-ink-500" />
                 {task.deadline
                   ? new Date(task.deadline).toLocaleDateString()
                   : "No deadline"}
@@ -132,7 +132,7 @@ export default function TaskDetails({
           </p>
         )}
 
-        <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between border-t border-ink-200 px-6 py-4">
           <div>
             {canManage && (
               <button
@@ -150,7 +150,7 @@ export default function TaskDetails({
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50"
+              className="cursor-pointer rounded-md border border-ink-300 px-4 py-2 text-sm font-semibold hover:bg-ink-50"
             >
               Close
             </button>
@@ -159,7 +159,7 @@ export default function TaskDetails({
               <button
                 type="button"
                 onClick={onEdit}
-                className="cursor-pointer rounded-md bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                className="cursor-pointer rounded-md bg-brand-500 px-4 py-2 text-sm font-semibold text-ink-900 hover:bg-brand-600"
               >
                 {canManage ? "Edit task" : "Change status"}
               </button>

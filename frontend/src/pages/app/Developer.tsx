@@ -228,25 +228,25 @@ export default function Developer() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-8">
-      <p className="font-mono text-xs tracking-widest text-gray-500">MANAGE</p>
+      <p className="font-mono text-xs tracking-widest text-ink-500">MANAGE</p>
 
-      <h1 className="mt-2 text-2xl font-bold text-[#19192f]">Developer</h1>
+      <h1 className="mt-2 text-2xl font-bold text-ink-900">Developer</h1>
 
-      <p className="mt-2 text-sm text-gray-600">
+      <p className="mt-2 text-sm text-ink-600">
         Connect your applications to TeamRoom using the public API.
       </p>
 
-      <div className="my-6 border-t border-gray-200" />
+      <div className="my-6 border-t border-ink-200" />
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-lg border border-gray-200 bg-white">
-          <div className="border-b border-gray-200 px-5 py-4">
+        <section className="rounded-lg border border-ink-200 bg-white">
+          <div className="border-b border-ink-200 px-5 py-4">
             <h2 className="font-bold">API keys</h2>
           </div>
 
           <div className="space-y-4 p-5">
             {isPending ? (
-              <p className="text-sm text-gray-500">Loading...</p>
+              <p className="text-sm text-ink-500">Loading...</p>
             ) : isError ? (
               <p className="text-sm text-red-600">
                 {getApiErrorMessage(
@@ -257,7 +257,7 @@ export default function Developer() {
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <KeyRound size={20} className="text-gray-500" />
+                  <KeyRound size={20} className="text-ink-500" />
 
                   <div>
                     <p className="text-sm font-semibold">
@@ -265,11 +265,11 @@ export default function Developer() {
                     </p>
 
                     {data?.hasKey ? (
-                      <p className="mt-1 font-mono text-xs text-gray-500">
+                      <p className="mt-1 font-mono text-xs text-ink-500">
                         tr_XXXXXXXXXXXXXXX
                       </p>
                     ) : (
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-ink-500">
                         Create a key to access the public API.
                       </p>
                     )}
@@ -283,7 +283,7 @@ export default function Developer() {
                       saveKey.mutate("POST");
                     }}
                     disabled={busy}
-                    className="flex cursor-pointer items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="flex cursor-pointer items-center gap-2 rounded-md bg-brand-500 px-3 py-2 text-sm font-semibold text-ink-900 disabled:opacity-50"
                   >
                     <Plus size={15} />
                     {saveKey.isPending ? "Creating..." : "Create API key"}
@@ -293,7 +293,7 @@ export default function Developer() {
                     <button
                       onClick={() => openConfirmation("regenerate")}
                       disabled={busy}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-ink-300 px-3 py-2 text-sm hover:bg-ink-50 disabled:opacity-50"
                     >
                       <RefreshCw size={15} />
                       Regenerate
@@ -313,10 +313,10 @@ export default function Developer() {
             )}
 
             {newKey && (
-              <div className="rounded-md border border-orange-200 bg-orange-50 p-3">
+              <div className="rounded-md border border-brand-200 bg-brand-50 p-3">
                 <p className="text-sm font-semibold">Copy your API key</p>
 
-                <p className="mt-1 text-xs text-gray-600">
+                <p className="mt-1 text-xs text-ink-600">
                   This is the only time the full key will be displayed.
                 </p>
 
@@ -324,12 +324,12 @@ export default function Developer() {
                   <input
                     readOnly
                     value={newKey}
-                    className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 font-mono text-xs"
+                    className="min-w-0 flex-1 rounded-md border border-ink-300 bg-white px-2 py-2 font-mono text-xs"
                   />
 
                   <button
                     onClick={copyKey}
-                    className="flex cursor-pointer items-center gap-2 rounded-md bg-[#19192f] px-3 py-2 text-sm text-white"
+                    className="flex cursor-pointer items-center gap-2 rounded-md bg-ink-900 px-3 py-2 text-sm text-white"
                   >
                     <Copy size={15} />
                     {copied ? "Copied!" : "Copy"}
@@ -349,63 +349,63 @@ export default function Developer() {
           </div>
         </section>
 
-        <section className="rounded-lg border border-gray-200 bg-white">
-          <div className="border-b border-gray-200 px-5 py-4">
+        <section className="rounded-lg border border-ink-200 bg-white">
+          <div className="border-b border-ink-200 px-5 py-4">
             <h2 className="font-bold">Rate limits</h2>
           </div>
 
           <div className="grid grid-cols-2">
-            <div className="border-r border-b border-gray-200 p-5">
-              <p className="text-xs text-gray-500">REQUEST LIMIT</p>
+            <div className="border-r border-b border-ink-200 p-5">
+              <p className="text-xs text-ink-500">REQUEST LIMIT</p>
               <p className="mt-2 text-xl font-bold">60</p>
-              <p className="mt-1 text-xs text-gray-500">Requests per minute</p>
+              <p className="mt-1 text-xs text-ink-500">Requests per minute</p>
             </div>
 
-            <div className="border-b border-gray-200 p-5">
-              <p className="text-xs text-gray-500">TIME WINDOW</p>
+            <div className="border-b border-ink-200 p-5">
+              <p className="text-xs text-ink-500">TIME WINDOW</p>
               <p className="mt-2 text-xl font-bold">60s</p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-ink-500">
                 Per rate-limit window
               </p>
             </div>
 
-            <div className="border-r border-gray-200 p-5">
-              <p className="text-xs text-gray-500">LIMIT EXCEEDED</p>
+            <div className="border-r border-ink-200 p-5">
+              <p className="text-xs text-ink-500">LIMIT EXCEEDED</p>
               <p className="mt-2 text-xl font-bold">429</p>
-              <p className="mt-1 text-xs text-gray-500">Too Many Requests</p>
+              <p className="mt-1 text-xs text-ink-500">Too Many Requests</p>
             </div>
 
             <div className="p-5">
-              <p className="text-xs text-gray-500">RESPONSE HEADERS</p>
+              <p className="text-xs text-ink-500">RESPONSE HEADERS</p>
               <p className="mt-2 font-mono text-xs font-semibold">RateLimit</p>
-              <p className="mt-1 font-mono text-xs text-gray-500">
+              <p className="mt-1 font-mono text-xs text-ink-500">
                 RateLimit-Policy
               </p>
             </div>
           </div>
 
-          <p className="border-t border-gray-200 p-4 text-xs text-gray-500">
+          <p className="border-t border-ink-200 p-4 text-xs text-ink-500">
             Based on the public API rate-limit headers. Limits may change with
             backend configuration.
           </p>
         </section>
       </div>
 
-      <section className="mt-5 rounded-lg border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 px-5 py-4">
+      <section className="mt-5 rounded-lg border border-ink-200 bg-white">
+        <div className="border-b border-ink-200 px-5 py-4">
           <h2 className="font-bold">Authentication</h2>
         </div>
 
         <div className="space-y-3 p-5">
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-ink-600">
             Include your API key in the Authorization header.
           </p>
 
-          <pre className="overflow-x-auto rounded-md bg-[#19192f] p-4 text-sm text-white">
+          <pre className="overflow-x-auto rounded-md bg-ink-900 p-4 text-sm text-white">
             Authorization: Bearer YOUR_API_KEY
           </pre>
 
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-ink-500">
             Keep your key private. Don't put it in frontend code or public
             repositories.
           </p>
@@ -415,7 +415,7 @@ export default function Developer() {
       <section className="mt-8">
         <h2 className="mb-2 text-xl font-bold">Endpoint examples</h2>
 
-        <p className="mb-4 text-sm text-gray-500">
+        <p className="mb-4 text-sm text-ink-500">
           Click an endpoint to see its parameters, cURL request and JSON
           response. Replace placeholder IDs with real UUIDs.
         </p>

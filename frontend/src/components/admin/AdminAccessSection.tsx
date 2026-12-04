@@ -26,7 +26,7 @@ const statusStyles: Record<AdminAccessRequestStatus, string> = {
   PENDING: "border-amber-200 bg-amber-50 text-amber-700",
   APPROVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
   REJECTED: "border-red-200 bg-red-50 text-red-700",
-  CANCELLED: "border-gray-200 bg-gray-50 text-[#55556e]",
+  CANCELLED: "border-ink-200 bg-ink-50 text-ink-600",
 };
 
 const statusLabels: Record<AdminAccessRequestStatus, string> = {
@@ -58,7 +58,7 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
   return (
     <section
       aria-labelledby="admin-access-title"
-      className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white"
+      className="mt-6 overflow-hidden rounded-xl border border-ink-200 bg-white"
     >
       <div className="flex flex-col gap-4 border-l-4 border-emerald-500 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -66,10 +66,10 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
             <ShieldCheck size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="admin-access-title" className="font-bold text-[#1a1a2e]">
+            <h2 id="admin-access-title" className="font-bold text-ink-900">
               Admin access
             </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#5a5a72]">
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
               {systemAdmin
                 ? "Your account has System Admin permissions, including the Admin Console and platform-user management."
                 : "Your approved Admin account can create and administer its own teams. Platform administration remains restricted to the System Admin."}
@@ -115,18 +115,18 @@ function UserAdminAccess() {
   return (
     <section
       aria-labelledby="admin-access-title"
-      className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white"
+      className="mt-6 overflow-hidden rounded-xl border border-ink-200 bg-white"
     >
-      <header className="flex flex-col gap-3 border-b border-gray-200 px-5 py-5 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-ink-200 px-5 py-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#fff2ed] text-[#c2410c]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <ShieldCheck size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="admin-access-title" className="font-bold text-[#1a1a2e]">
+            <h2 id="admin-access-title" className="font-bold text-ink-900">
               Admin access
             </h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#5a5a72]">
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
               Request permission to create and administer your own teams.
               Platform-user management remains restricted to the System Admin.
             </p>
@@ -137,8 +137,8 @@ function UserAdminAccess() {
 
       {requestQuery.isPending ? (
         <div className="animate-pulse px-5 py-6" aria-label="Loading Admin access status">
-          <div className="h-4 w-48 rounded bg-gray-100" />
-          <div className="mt-3 h-20 rounded-lg bg-gray-100" />
+          <div className="h-4 w-48 rounded bg-ink-100" />
+          <div className="mt-3 h-20 rounded-lg bg-ink-100" />
         </div>
       ) : requestQuery.isError ? (
         <div className="px-5 py-6">
@@ -151,7 +151,7 @@ function UserAdminAccess() {
           <button
             type="button"
             onClick={() => void requestQuery.refetch()}
-            className="mt-3 rounded-md border border-[#cfd3da] bg-white px-3 py-2 text-sm font-bold text-[#1a1a2e] hover:bg-gray-50"
+            className="mt-3 rounded-md border border-ink-300 bg-white px-3 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             Try again
           </button>
@@ -179,10 +179,10 @@ function UserAdminAccess() {
               <ReviewedRequest request={request} compact />
             ) : (
               <div>
-                <p className="text-sm font-bold text-[#1a1a2e]">
+                <p className="text-sm font-bold text-ink-900">
                   No request submitted
                 </p>
-                <p className="mt-2 text-sm leading-6 text-[#5a5a72]">
+                <p className="mt-2 text-sm leading-6 text-ink-600">
                   Explain why you need platform administration access. A System
                   Admin must review your request before any permission changes.
                 </p>
@@ -240,14 +240,14 @@ function PendingRequest({
       <div className="flex items-start gap-3">
         <Clock3 className="mt-0.5 shrink-0 text-amber-600" size={18} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-[#1a1a2e]">
+          <p className="text-sm font-bold text-ink-900">
             Waiting for a System Admin
           </p>
-          <p className="mt-1 text-sm leading-6 text-[#5a5a72]">
+          <p className="mt-1 text-sm leading-6 text-ink-600">
             Submitted {formatRequestDate(request.createdAt)}. Your current
             permissions stay unchanged while this request is pending.
           </p>
-          <blockquote className="mt-4 rounded-lg bg-[#f7f8fa] px-4 py-3 text-sm leading-6 text-[#3f3f57]">
+          <blockquote className="mt-4 rounded-lg bg-ink-50 px-4 py-3 text-sm leading-6 text-ink-700">
             {request.reason}
           </blockquote>
           {error && (
@@ -259,7 +259,7 @@ function PendingRequest({
             type="button"
             disabled={isCancelling}
             onClick={onCancel}
-            className="mt-4 rounded-md border border-[#cfd3da] bg-white px-3 py-2 text-sm font-bold text-[#1a1a2e] hover:bg-gray-50 disabled:opacity-50"
+            className="mt-4 rounded-md border border-ink-300 bg-white px-3 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:opacity-50"
           >
             {isCancelling ? "Cancelling..." : "Cancel request"}
           </button>
@@ -283,25 +283,25 @@ function ReviewedRequest({
     <div className={compact ? "" : "border-l-4 border-emerald-500 px-5 py-6"}>
       <div className="flex items-start gap-3">
         <Icon
-          className={`mt-0.5 shrink-0 ${approved ? "text-emerald-600" : "text-[#77778c]"}`}
+          className={`mt-0.5 shrink-0 ${approved ? "text-emerald-600" : "text-ink-500"}`}
           size={18}
           aria-hidden="true"
         />
         <div>
-          <p className="text-sm font-bold text-[#1a1a2e]">
+          <p className="text-sm font-bold text-ink-900">
             {approved
               ? "Admin access approved"
               : request.status === "REJECTED"
                 ? "Previous request was not approved"
                 : "Previous request was cancelled"}
           </p>
-          <p className="mt-1 text-sm leading-6 text-[#5a5a72]">
+          <p className="mt-1 text-sm leading-6 text-ink-600">
             {approved
               ? "Your account permissions are being refreshed."
               : "You can send a new request with updated context."}
           </p>
           {request.reviewNote && (
-            <p className="mt-3 rounded-lg bg-[#f7f8fa] px-3 py-2 text-sm text-[#3f3f57]">
+            <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
               Review note: {request.reviewNote}
             </p>
           )}
@@ -331,10 +331,10 @@ function AdminAccessRequestForm({
   return (
     <form onSubmit={onSubmit}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor="admin-access-reason" className="text-[13px] font-bold text-[#1a1a2e]">
+        <label htmlFor="admin-access-reason" className="text-[13px] font-bold text-ink-900">
           Reason for access
         </label>
-        <span className="font-mono text-[11px] text-[#77778c]">
+        <span className="font-mono text-[11px] text-ink-500">
           {reason.length}/1000
         </span>
       </div>
@@ -348,10 +348,10 @@ function AdminAccessRequestForm({
         aria-invalid={Boolean(fieldError)}
         aria-describedby={fieldError ? "admin-access-reason-error" : undefined}
         placeholder="Describe what you need to manage and why."
-        className={`mt-2 w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-sm leading-6 text-[#1a1a2e] focus:outline-none ${
+        className={`mt-2 w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-sm leading-6 text-ink-900 focus:outline-none ${
           fieldError
             ? "border-red-500 focus:border-red-500"
-            : "border-[#cfd3da] focus:border-[#c2410c]"
+            : "border-ink-300 focus:border-brand-700"
         }`}
       />
       {fieldError && (
@@ -367,7 +367,7 @@ function AdminAccessRequestForm({
       <button
         type="submit"
         disabled={isPending || trimmedReason.length === 0}
-        className="mt-3 h-9 rounded-md bg-[#FF6B35] px-4 text-sm font-bold text-[#1a1a2e] hover:bg-[#E85A2A] disabled:opacity-50"
+        className="mt-3 h-9 rounded-md bg-brand-500 px-4 text-sm font-bold text-ink-900 hover:bg-brand-600 disabled:opacity-50"
       >
         {isPending ? "Sending request..." : "Request Admin access"}
       </button>

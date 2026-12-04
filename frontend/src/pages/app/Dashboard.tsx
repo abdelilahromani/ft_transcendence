@@ -61,14 +61,14 @@ function getConversationPath(conversation: Conversation) {
 
 function TaskRow({ task }: { task: Task }) {
   return (
-    <li className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-2 border-t border-ink-200 px-4 py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="truncate font-semibold text-slate-950">{task.title}</p>
-        <p className="text-xs text-slate-500">{task.team.name}</p>
+        <p className="truncate font-semibold text-ink-950">{task.title}</p>
+        <p className="text-xs text-ink-500">{task.team.name}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <TaskStatus status={task.status} />
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-ink-500">
           {formatDeadline(task.deadline)}
         </span>
       </div>
@@ -78,10 +78,10 @@ function TaskRow({ task }: { task: Task }) {
 
 function WorkCard({ task }: { task: Task }) {
   return (
-    <li className="min-w-0 border-t border-slate-200 p-4 sm:odd:border-r">
-      <p className="truncate text-xs text-slate-500">{task.team.name}</p>
-      <p className="mt-2 font-semibold text-slate-950">{task.title}</p>
-      <p className="mt-3 text-xs text-slate-500">
+    <li className="min-w-0 border-t border-ink-200 p-4 sm:odd:border-r">
+      <p className="truncate text-xs text-ink-500">{task.team.name}</p>
+      <p className="mt-2 font-semibold text-ink-950">{task.title}</p>
+      <p className="mt-3 text-xs text-ink-500">
         {task.assignee?.username ?? "Unassigned"} · {formatDeadline(task.deadline)}
       </p>
     </li>
@@ -92,10 +92,10 @@ function DashboardTeamRow({ team }: { team: Team }) {
   const role = team.isTeamAdmin ? "ADMIN" : team.role;
 
   return (
-    <li className="border-t border-slate-200 first:border-t-0">
+    <li className="border-t border-ink-200 first:border-t-0">
       <Link
         to={`/app/teams/${team.id}`}
-        className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+        className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700"
       >
         <span
           className="flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
@@ -106,12 +106,12 @@ function DashboardTeamRow({ team }: { team: Team }) {
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-slate-950 transition-colors group-hover:text-orange-700">
+          <span className="block truncate text-sm font-semibold text-ink-950 transition-colors group-hover:text-brand-700">
             {team.name}
           </span>
           <span className="mt-1 flex items-center gap-2">
             <DashboardMemberAvatarStack team={team} />
-            <span className="whitespace-nowrap text-xs text-slate-500">
+            <span className="whitespace-nowrap text-xs text-ink-500">
               {team.memberCount} {team.memberCount === 1 ? "person" : "people"}
             </span>
           </span>
@@ -163,7 +163,7 @@ function DashboardMemberAvatarStack({ team }: { team: Team }) {
       })}
 
       {overflowCount > 0 && (
-        <span className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[8px] font-bold text-slate-600">
+        <span className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-ink-100 text-[8px] font-bold text-ink-600">
           +{overflowCount}
         </span>
       )}
@@ -229,7 +229,7 @@ export default function Dashboard() {
   }
 
   if (userQuery.isPending || todoQuery.isPending || progressQuery.isPending) {
-    return <p className="p-8 text-slate-600">Loading dashboard...</p>;
+    return <p className="p-8 text-ink-600">Loading dashboard...</p>;
   }
 
   const todoTasks = todoQuery.data.tasks;
@@ -260,15 +260,15 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 border-b border-ink-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-xs uppercase tracking-[0.2em] text-ink-500">
             {today}
           </p>
-          <h1 className="mt-2 text-3xl font-bold text-slate-950">
+          <h1 className="mt-2 text-3xl font-bold text-ink-950">
             Today, together
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-600">
             {getGreeting()}, {userQuery.data.username}. You have{" "}
             <strong>
               {openCount} open {openCount === 1 ? "task" : "tasks"}
@@ -280,7 +280,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => setCreateTaskOpen(true)}
-            className="inline-flex w-fit items-center gap-2 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
+            className="inline-flex w-fit items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-ink-900 hover:bg-brand-600"
           >
             <Plus size={16} aria-hidden="true" />
             Create task
@@ -288,47 +288,47 @@ export default function Dashboard() {
         )}
       </header>
 
-      <section className="mt-6 grid overflow-hidden rounded-lg border border-slate-200 bg-white lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <section className="mt-6 grid overflow-hidden rounded-lg border border-ink-200 bg-white lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-600">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
             Next up
           </p>
           {featuredTask ? (
             <>
-              <h2 className="mt-3 text-xl font-bold text-slate-950">
+              <h2 className="mt-3 text-xl font-bold text-ink-950">
                 {featuredTask.title}
               </h2>
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-600">
                 <span>{featuredTask.team.name}</span>
                 <TaskStatus status={featuredTask.status} />
                 <span>{formatDeadline(featuredTask.deadline)}</span>
               </div>
-              <div className="mt-6 grid gap-4 border-t border-slate-200 pt-4 text-sm sm:grid-cols-3">
+              <div className="mt-6 grid gap-4 border-t border-ink-200 pt-4 text-sm sm:grid-cols-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Assigned to</p>
-                  <p className="mt-1 font-semibold text-slate-950">
+                  <p className="text-xs uppercase tracking-wide text-ink-500">Assigned to</p>
+                  <p className="mt-1 font-semibold text-ink-950">
                     {featuredTask.assignee?.username ?? "Unassigned"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Status</p>
-                  <p className="mt-1 font-semibold text-slate-950">
+                  <p className="text-xs uppercase tracking-wide text-ink-500">Status</p>
+                  <p className="mt-1 font-semibold text-ink-950">
                     {featuredTask.status === "IN_PROGRESS" ? "In progress" : "To do"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Team</p>
-                  <p className="mt-1 font-semibold text-slate-950">{featuredTask.team.name}</p>
+                  <p className="text-xs uppercase tracking-wide text-ink-500">Team</p>
+                  <p className="mt-1 font-semibold text-ink-950">{featuredTask.team.name}</p>
                 </div>
               </div>
             </>
           ) : (
-            <p className="mt-4 text-sm text-slate-600">
+            <p className="mt-4 text-sm text-ink-600">
               No open tasks assigned to you right now.
             </p>
           )}
         </div>
-        <div className="flex min-h-56 min-w-0 flex-col bg-[#07518b] p-5 text-white sm:p-6">
+        <div className="flex min-h-56 min-w-0 flex-col bg-ocean-700 p-5 text-white sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">
             {featuredTeamChat
               ? `From ${getConversationName(featuredTeamChat, userQuery.data.id)} chat`
@@ -345,7 +345,7 @@ export default function Dashboard() {
               </p>
               <Link
                 to={getConversationPath(featuredTeamChat)}
-                className="mt-auto inline-flex w-fit items-center gap-2 pt-6 text-sm font-semibold text-orange-200 hover:text-white"
+                className="mt-auto inline-flex w-fit items-center gap-2 pt-6 text-sm font-semibold text-brand-200 hover:text-white"
               >
                 <MessageSquare size={16} aria-hidden="true" />
                 Open team chat <ArrowRight size={15} aria-hidden="true" />
@@ -356,7 +356,7 @@ export default function Dashboard() {
               <p className="mt-4 text-lg font-semibold">
                 Team conversations will appear here when messages arrive.
               </p>
-              <Link to="/app/messages" className="mt-auto pt-6 text-sm font-semibold text-orange-200 hover:text-white">
+              <Link to="/app/messages" className="mt-auto pt-6 text-sm font-semibold text-brand-200 hover:text-white">
                 Open messages →
               </Link>
             </>
@@ -367,36 +367,36 @@ export default function Dashboard() {
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="min-w-0 space-y-6">
           {featuredTask && (
-            <section className="border-l-4 border-orange-500 py-1 pl-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            <section className="border-l-4 border-brand-500 py-1 pl-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-500">
                 Focus · {featuredTask.team.name}
               </p>
-              <p className="mt-2 font-semibold text-slate-950">
+              <p className="mt-2 font-semibold text-ink-950">
                 {featuredTask.description?.trim() || featuredTask.title}
               </p>
             </section>
           )}
 
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 className="font-semibold text-slate-950">Assigned to you</h2>
-              <Link to="/app/tasks" className="text-sm font-semibold text-orange-700 hover:underline">
+          <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+            <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
+              <h2 className="font-semibold text-ink-950">Assigned to you</h2>
+              <Link to="/app/tasks" className="text-sm font-semibold text-brand-700 hover:underline">
                 All my tasks
               </Link>
             </div>
             {assignedTasks.length > 0 ? (
               <ul>{assignedTasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
             ) : (
-              <p className="p-4 text-sm text-slate-600">No open tasks assigned to you.</p>
+              <p className="p-4 text-sm text-ink-600">No open tasks assigned to you.</p>
             )}
           </section>
 
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-4 py-3">
-              <h2 className="font-semibold text-slate-950">Work moving forward</h2>
+          <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+            <div className="border-b border-ink-200 px-4 py-3">
+              <h2 className="font-semibold text-ink-950">Work moving forward</h2>
             </div>
             {teamProgressQuery.isPending ? (
-              <p className="p-4 text-sm text-slate-600">Loading team work...</p>
+              <p className="p-4 text-sm text-ink-600">Loading team work...</p>
             ) : teamProgressQuery.isError ? (
               <p role="alert" className="p-4 text-sm text-red-700">
                 Could not load team work.
@@ -408,50 +408,50 @@ export default function Dashboard() {
                 ))}
               </ul>
             ) : (
-              <p className="p-4 text-sm text-slate-600">No team tasks in progress.</p>
+              <p className="p-4 text-sm text-ink-600">No team tasks in progress.</p>
             )}
           </section>
         </div>
 
         <div className="min-w-0 space-y-6">
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 className="font-semibold text-slate-950">Recent messages</h2>
-              <Link to="/app/messages" className="text-sm font-semibold text-orange-700 hover:underline">
+          <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+            <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
+              <h2 className="font-semibold text-ink-950">Recent messages</h2>
+              <Link to="/app/messages" className="text-sm font-semibold text-brand-700 hover:underline">
                 All messages
               </Link>
             </div>
             {conversationsQuery.isPending ? (
-              <p className="p-4 text-sm text-slate-600">Loading messages...</p>
+              <p className="p-4 text-sm text-ink-600">Loading messages...</p>
             ) : conversationsQuery.isError ? (
               <p role="alert" className="p-4 text-sm text-red-700">
                 Could not load recent messages.
               </p>
             ) : recentConversations.length === 0 ? (
-              <p className="p-4 text-sm text-slate-600">No messages yet.</p>
+              <p className="p-4 text-sm text-ink-600">No messages yet.</p>
             ) : (
               <ul>
                 {recentConversations.map((conversation) => {
                   const message = conversation.lastMessage!;
                   return (
-                    <li key={conversation.id} className="border-t border-slate-200 first:border-t-0">
+                    <li key={conversation.id} className="border-t border-ink-200 first:border-t-0">
                       <Link
                         to={getConversationPath(conversation)}
-                        className="flex min-w-0 gap-3 px-4 py-3 hover:bg-orange-50"
+                        className="flex min-w-0 gap-3 px-4 py-3 hover:bg-brand-50"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-white">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink-800 text-xs font-bold text-white">
                           {message.sender.username.slice(0, 2).toUpperCase()}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-slate-950">
+                          <span className="block truncate text-sm font-semibold text-ink-950">
                             {message.senderId === userQuery.data.id ? "You" : message.sender.username}
                             {" in "}
                             {getConversationName(conversation, userQuery.data.id)}
                           </span>
-                          <span className="mt-1 block truncate text-sm text-slate-600">
+                          <span className="mt-1 block truncate text-sm text-ink-600">
                             {message.content}
                           </span>
-                          <time dateTime={message.createdAt} className="mt-1 block text-xs text-slate-500">
+                          <time dateTime={message.createdAt} className="mt-1 block text-xs text-ink-500">
                             {formatMessageTime(message.createdAt)}
                           </time>
                         </span>
@@ -463,15 +463,15 @@ export default function Dashboard() {
             )}
           </section>
 
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+            <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
               <div>
-                <h2 className="font-semibold text-slate-950">Your teams</h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <h2 className="font-semibold text-ink-950">Your teams</h2>
+                <p className="mt-0.5 text-xs text-ink-500">
                   Workspaces you can access now
                 </p>
               </div>
-              <Link to="/app/teams" className="text-sm font-semibold text-orange-700 hover:underline">
+              <Link to="/app/teams" className="text-sm font-semibold text-brand-700 hover:underline">
                 All teams
               </Link>
             </div>
@@ -479,8 +479,8 @@ export default function Dashboard() {
               <div className="space-y-3 p-4" aria-label="Loading teams">
                 {[1, 2].map((item) => (
                   <div key={item} className="flex animate-pulse items-center gap-3">
-                    <span className="size-10 rounded-xl bg-slate-200" />
-                    <span className="h-4 flex-1 rounded bg-slate-200" />
+                    <span className="size-10 rounded-xl bg-ink-200" />
+                    <span className="h-4 flex-1 rounded bg-ink-200" />
                   </div>
                 ))}
               </div>
@@ -492,15 +492,15 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => void teamsQuery.refetch()}
-                  className="shrink-0 text-sm font-semibold text-orange-700 hover:underline"
+                  className="shrink-0 text-sm font-semibold text-brand-700 hover:underline"
                 >
                   Try again
                 </button>
               </div>
             ) : dashboardTeams.length === 0 ? (
               <div className="p-4">
-                <p className="text-sm font-medium text-slate-700">No teams yet.</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="text-sm font-medium text-ink-700">No teams yet.</p>
+                <p className="mt-1 text-xs text-ink-500">
                   Teams appear here after you create one or accept an invitation.
                 </p>
               </div>

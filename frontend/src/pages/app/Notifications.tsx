@@ -33,15 +33,15 @@ export default function Notifications() {
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
-      <header className="border-b border-gray-200 pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
+      <header className="border-b border-ink-200 pb-8">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
           Your updates
         </p>
-        <h1 className="mt-2 text-4xl font-bold text-[#19192f]">
+        <h1 className="mt-2 text-4xl font-bold text-ink-900">
           Notifications
         </h1>
         {!notificationsQuery.isPending && !notificationsQuery.isError && (
-          <p className="mt-3 text-[#55556e]">
+          <p className="mt-3 text-ink-600">
             {notificationsQuery.data?.unreadCount ?? 0} unread
           </p>
         )}
@@ -54,22 +54,22 @@ export default function Notifications() {
       )}
 
       {notificationsQuery.isPending ? (
-        <p className="mt-8 text-[#55556e]">Loading notifications…</p>
+        <p className="mt-8 text-ink-600">Loading notifications…</p>
       ) : notificationsQuery.isError ? (
         <div className="mt-8">
           <p role="alert">Could not load notifications.</p>
           <button
             type="button"
             onClick={() => void notificationsQuery.refetch()}
-            className="mt-3 font-semibold text-[#c54c25]"
+            className="mt-3 font-semibold text-brand-700"
           >
             Retry
           </button>
         </div>
       ) : notifications.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <Bell className="mx-auto text-gray-400" aria-hidden="true" />
-          <p className="mt-3 text-[#55556e]">No notifications yet.</p>
+        <div className="mt-8 rounded-xl border border-ink-200 bg-white p-10 text-center">
+          <Bell className="mx-auto text-ink-400" aria-hidden="true" />
+          <p className="mt-3 text-ink-600">No notifications yet.</p>
         </div>
       ) : (
         <ul className="mt-8 space-y-3">
@@ -78,21 +78,21 @@ export default function Notifications() {
               key={notification.id}
               className={`rounded-xl border p-5 ${
                 notification.readAt === null
-                  ? "border-orange-200 bg-[#fff8f3]"
-                  : "border-gray-200 bg-white"
+                  ? "border-brand-200 bg-brand-50"
+                  : "border-ink-200 bg-white"
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-[#19192f]">
+                  <h2 className="font-semibold text-ink-900">
                     {notification.title}
                   </h2>
-                  <p className="mt-1 text-sm text-[#55556e]">
+                  <p className="mt-1 text-sm text-ink-600">
                     {notification.body}
                   </p>
                   <time
                     dateTime={notification.createdAt}
-                    className="mt-2 block text-xs text-[#77778c]"
+                    className="mt-2 block text-xs text-ink-500"
                   >
                     {new Date(notification.createdAt).toLocaleString()}
                   </time>
@@ -103,7 +103,7 @@ export default function Notifications() {
                     type="button"
                     disabled={markRead.isPending}
                     onClick={() => markRead.mutate(notification.id)}
-                    className="text-sm font-semibold text-[#c54c25] disabled:opacity-50"
+                    className="text-sm font-semibold text-brand-700 disabled:opacity-50"
                   >
                     Mark as read
                   </button>
@@ -121,7 +121,7 @@ export default function Notifications() {
                       notification.readAt === null,
                     )
                   }
-                  className="mt-4 inline-block text-sm font-semibold text-[#c54c25] disabled:opacity-50"
+                  className="mt-4 inline-block text-sm font-semibold text-brand-700 disabled:opacity-50"
                 >
                   View related item →
                 </button>
@@ -138,18 +138,18 @@ export default function Notifications() {
               type="button"
               disabled={page === 1}
               onClick={() => setPage((current) => current - 1)}
-              className="font-semibold text-[#c54c25] disabled:opacity-50"
+              className="font-semibold text-brand-700 disabled:opacity-50"
             >
               Previous
             </button>
-            <span className="text-sm text-[#55556e]">
+            <span className="text-sm text-ink-600">
               Page {page} of {notificationsQuery.data?.pagination.totalPages}
             </span>
             <button
               type="button"
               disabled={page >= (notificationsQuery.data?.pagination.totalPages ?? 0)}
               onClick={() => setPage((current) => current + 1)}
-              className="font-semibold text-[#c54c25] disabled:opacity-50"
+              className="font-semibold text-brand-700 disabled:opacity-50"
             >
               Next
             </button>

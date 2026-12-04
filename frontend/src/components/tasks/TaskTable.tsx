@@ -25,8 +25,8 @@ export default function TaskTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[740px] text-left">
-        <thead className="border-b border-gray-200 bg-gray-50">
-          <tr className="font-mono text-[11px] uppercase tracking-widest text-gray-500">
+        <thead className="border-b border-ink-200 bg-ink-50">
+          <tr className="font-mono text-[11px] uppercase tracking-widest text-ink-500">
             <th className="px-5 py-4 font-medium">Task</th>
             <th className="px-5 py-4 font-medium">Status</th>
             <th className="px-5 py-4 font-medium">Assignee</th>
@@ -39,11 +39,11 @@ export default function TaskTable({
           {tasks.map((task) => (
             <tr
               key={task.id}
-              className="border-t border-gray-200 transition-colors hover:bg-gray-50"
+              className="border-t border-ink-200 transition-colors hover:bg-ink-50"
             >
               <td className="px-5 py-4 max-w-56">
                 <button
-                  className="mt-1 cursor-pointer text-left text-sm font-bold hover:text-orange-600 hover:underline"
+                  className="mt-1 cursor-pointer text-left text-sm font-bold hover:text-brand-700 hover:underline"
                   onClick={() => onTaskClick(task)}
                 >
                   {task.title}
@@ -74,16 +74,16 @@ export default function TaskTable({
                       className="h-7 w-7 rounded-full object-cover"
                     />
 
-                    <span className="whitespace-nowrap font-medium text-[#19192f]">
+                    <span className="whitespace-nowrap font-medium text-ink-900">
                       {task.assignee.username}
                     </span>
                   </div>
                 ) : (
-                  <span className="text-gray-400">Unassigned</span>
+                  <span className="text-ink-400">Unassigned</span>
                 )}
               </td>
 
-              <td className="px-5 py-4 text-sm text-gray-600">
+              <td className="px-5 py-4 text-sm text-ink-600">
                 {task.deadline ? (
                   <span className="flex items-center gap-2">
                     <CalendarClock size={16} />
@@ -97,7 +97,7 @@ export default function TaskTable({
                 )}
               </td>
 
-              <td className="px-5 py-4 text-sm text-gray-600">
+              <td className="px-5 py-4 text-sm text-ink-600">
                 {task.team?.name}
               </td>
             </tr>
@@ -105,7 +105,7 @@ export default function TaskTable({
         </tbody>
       </table>
       {tasks.length === 0 && (
-        <p className="px-5 py-10 text-center text-sm text-gray-500">
+        <p className="px-5 py-10 text-center text-sm text-ink-500">
           No tasks found.
         </p>
       )}

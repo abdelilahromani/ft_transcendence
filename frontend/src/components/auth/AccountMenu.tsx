@@ -53,7 +53,7 @@ export default function AccountMenu({
   }
 
   return (
-    <div className="relative mt-auto border-t border-gray-200 px-1.5 py-2 sm:px-2.5">
+    <div className="relative mt-auto border-t border-ink-200 px-1.5 py-2 sm:px-2.5">
       {menuOpen && (
         <>
           <button
@@ -66,7 +66,7 @@ export default function AccountMenu({
           <div
             role="menu"
             aria-label="Account"
-            className={`absolute bottom-full left-2 right-2 z-30 mb-1 rounded-lg border border-gray-200 bg-white p-1 shadow-xl ${compact ? "lg:bottom-2 lg:left-full lg:right-auto lg:ml-2 lg:w-44" : ""}`}
+            className={`absolute bottom-full left-2 right-2 z-30 mb-1 rounded-lg border border-ink-200 bg-white p-1 shadow-xl ${compact ? "lg:bottom-2 lg:left-full lg:right-auto lg:ml-2 lg:w-44" : ""}`}
           >
             <button
               type="button"
@@ -76,7 +76,7 @@ export default function AccountMenu({
                 navigate("/app/profile");
                 onNavigate?.();
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-[#1a1a2e] hover:bg-gray-100"
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-ink-900 hover:bg-ink-100"
             >
               <UserRound className="size-4" aria-hidden="true" />
               Your profile
@@ -104,9 +104,9 @@ export default function AccountMenu({
         aria-expanded={menuOpen}
         aria-label="Account menu"
         title={compact ? "Account menu" : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-gray-100 ${compact ? "lg:justify-center" : ""}`}
+        className={`flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-ink-100 ${compact ? "lg:justify-center" : ""}`}
       >
-        <div className="flex size-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+        <div className="flex size-[30px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
           {user?.avatarUrl ? (
             <img
               src={user.avatarUrl}
@@ -119,16 +119,16 @@ export default function AccountMenu({
         </div>
 
         <div className={`min-w-0 flex-1 ${compact ? "lg:hidden" : ""}`}>
-          <span className="block truncate text-[13px] font-bold text-[#1a1a2e]">
+          <span className="block truncate text-[13px] font-bold text-ink-900">
             {user?.username ?? "Account"}
           </span>
-          <span className="block text-[12px] text-gray-500">
+          <span className="block text-[12px] text-ink-500">
             {role}
           </span>
         </div>
 
         <ChevronsUpDown
-          className={`size-3.5 text-gray-400 ${compact ? "lg:hidden" : ""}`}
+          className={`size-3.5 text-ink-400 ${compact ? "lg:hidden" : ""}`}
           aria-hidden="true"
         />
       </button>
@@ -143,12 +143,12 @@ export default function AccountMenu({
           >
             <h2
               id="logout-title"
-              className="text-lg font-bold text-[#1a1a2e]"
+              className="text-lg font-bold text-ink-900"
             >
               Sign out of TeamRoom?
             </h2>
 
-            <p className="mt-2 text-sm text-gray-600">
+            <p className="mt-2 text-sm text-ink-600">
               You will need to sign in again to access your workspace.
             </p>
 
@@ -163,7 +163,7 @@ export default function AccountMenu({
                 type="button"
                 disabled={loading}
                 onClick={() => setConfirmOpen(false)}
-                className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-md border border-ink-300 px-4 py-2 text-sm font-medium hover:bg-ink-50 disabled:opacity-50"
               >
                 Cancel
               </button>

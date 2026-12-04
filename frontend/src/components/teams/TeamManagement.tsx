@@ -57,7 +57,7 @@ export default function TeamManagement({
     <section aria-labelledby="team-management-title" className="mt-8">
       <h2
         id="team-management-title"
-        className="mb-4 text-lg font-bold text-[#19192f]"
+        className="mb-4 text-lg font-bold text-ink-900"
       >
         Team management
       </h2>
@@ -75,10 +75,10 @@ export default function TeamManagement({
               <LogOut className="mt-0.5 text-red-600" size={19} />
             )}
             <div>
-              <h3 className="font-bold text-[#19192f]">
+              <h3 className="font-bold text-ink-900">
                 {canDeleteTeam ? "Delete this team" : "Leave this team"}
               </h3>
-              <p className="mt-1 text-sm text-[#55556e]">
+              <p className="mt-1 text-sm text-ink-600">
                 {canDeleteTeam
                   ? "Permanently remove the team and all of its memberships."
                   : "You will lose access to the team and its shared work."}

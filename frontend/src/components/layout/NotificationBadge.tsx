@@ -13,7 +13,7 @@ export default function NotificationBadge({
 
   return (
     <span
-      className={`flex min-w-5 items-center justify-center rounded-full bg-[#fff2ed] px-1.5 text-[10px] font-bold text-[#c54c25] ${className}`}
+      className={`flex min-w-5 items-center justify-center rounded-full bg-brand-50 px-1.5 text-[10px] font-bold text-brand-700 ${className}`}
       aria-label={`${count} ${label}`}
     >
       {count > 99 ? "99+" : count}

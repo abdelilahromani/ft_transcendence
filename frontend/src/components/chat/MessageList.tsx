@@ -28,7 +28,7 @@ export default function MessageList({
   if (messages.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-ink-500">
           No messages yet. Start the conversation.
         </p>
       </div>
@@ -42,7 +42,7 @@ export default function MessageList({
           type="button"
           disabled={isLoadingOlder}
           onClick={onLoadOlder}
-          className="mx-auto block rounded-md px-3 py-2 text-sm font-semibold text-[#c2410c] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mx-auto block rounded-md px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoadingOlder
             ? "Loading..."
@@ -63,7 +63,7 @@ export default function MessageList({
                 : "justify-start"
             }`}
           >
-            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#1a1a2e] text-white">
+            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
               {message.sender.avatarUrl ? (
                 <img
                   src={message.sender.avatarUrl}
@@ -92,7 +92,7 @@ export default function MessageList({
                     : ""
                 }`}
               >
-                <span className="font-semibold text-[#1a1a2e]">
+                <span className="font-semibold text-ink-900">
                   {isCurrentUser
                     ? "You"
                     : message.sender.username}
@@ -100,7 +100,7 @@ export default function MessageList({
 
                 <time
                   dateTime={message.createdAt}
-                  className="text-xs text-gray-400"
+                  className="text-xs text-ink-400"
                 >
                   {formatMessageTime(message.createdAt)}
                 </time>
@@ -109,8 +109,8 @@ export default function MessageList({
               <p
                 className={`mt-1 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-sm leading-6 ${
                   isCurrentUser
-                    ? "rounded-tr-sm bg-[#f97345] text-white"
-                    : "rounded-tl-sm bg-gray-100 text-[#303044]"
+                    ? "rounded-tr-sm bg-brand-500 text-ink-900"
+                    : "rounded-tl-sm bg-ink-100 text-ink-800"
                 }`}
               >
                 {message.content}

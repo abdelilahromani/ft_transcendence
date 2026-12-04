@@ -35,16 +35,16 @@ export default function TeamsSection({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        className="mb-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-gray-100"
+        className="mb-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ink-100"
       >
         <ChevronDown
           size={13}
-          className={`text-gray-400 transition-transform ${
+          className={`text-ink-400 transition-transform ${
             isOpen ? "" : "-rotate-90"
           }`}
         />
 
-        <span className="font-mono text-[10px] tracking-[0.18em] text-gray-500">
+        <span className="font-mono text-[10px] tracking-[0.18em] text-ink-500">
           TEAMS
         </span>
       </button>
@@ -52,7 +52,7 @@ export default function TeamsSection({
       {isOpen && (
         <div className="space-y-0.5">
           {isLoading && (
-            <p className="px-3 py-2 text-xs text-gray-400">Loading teams...</p>
+            <p className="px-3 py-2 text-xs text-ink-400">Loading teams...</p>
           )}
 
           {hasError && (

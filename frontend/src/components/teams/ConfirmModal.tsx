@@ -46,21 +46,21 @@ export default function ConfirmModal({
     <div
       role="presentation"
       onMouseDown={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#19192f]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/45 p-4"
     >
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-description"
-        className="w-full max-w-md rounded-2xl border border-gray-200 bg-white shadow-xl"
+        className="w-full max-w-md rounded-2xl border border-ink-200 bg-white shadow-xl"
       >
         <div className="flex items-start justify-between gap-4 px-6 pt-6">
           <div>
-            <h2 id="confirm-title" className="text-xl font-bold text-[#19192f]">
+            <h2 id="confirm-title" className="text-xl font-bold text-ink-900">
               {title}
             </h2>
-            <p id="confirm-description" className="mt-2 text-sm text-[#55556e]">
+            <p id="confirm-description" className="mt-2 text-sm text-ink-600">
               {description}
             </p>
           </div>
@@ -69,7 +69,7 @@ export default function ConfirmModal({
             onClick={onClose}
             disabled={isPending}
             aria-label="Close"
-            className="cursor-pointer rounded-lg p-2 text-[#55556e] hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg p-2 text-ink-600 hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -81,12 +81,12 @@ export default function ConfirmModal({
           </p>
         )}
 
-        <div className="mt-6 flex justify-end gap-3 border-t border-gray-200 px-6 py-5">
+        <div className="mt-6 flex justify-end gap-3 border-t border-ink-200 px-6 py-5">
           <button
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
@@ -97,7 +97,7 @@ export default function ConfirmModal({
             className={`cursor-pointer rounded-lg px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 ${
               tone === "danger"
                 ? "bg-red-600 text-white hover:bg-red-700"
-                : "bg-[#ff6836] text-[#19192f] hover:bg-[#f45a27]"
+                : "bg-brand-500 text-ink-900 hover:bg-brand-600"
             }`}
           >
             {isPending ? pendingLabel : confirmLabel}

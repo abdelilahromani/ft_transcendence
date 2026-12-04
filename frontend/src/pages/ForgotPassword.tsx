@@ -44,23 +44,23 @@ export default function ForgotPassword() {
     >
       {success ? (
         <div className="mt-8 text-center">
-          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-orange-50">
-            <MailCheck className="size-8 text-[#FF6B35]" />
+          <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand-50">
+            <MailCheck className="size-8 text-brand-500" />
           </div>
 
-          <p role="status" className="mt-5 text-sm leading-6 text-[#5a5a72]">
+          <p role="status" className="mt-5 text-sm leading-6 text-ink-600">
             If an eligible account exists, a password reset link will be sent to
             your email address.
           </p>
 
-          <p className="mt-3 text-xs text-gray-500">
+          <p className="mt-3 text-xs text-ink-500">
             Check your inbox and spam folder. The link expires in 15 minutes.
           </p>
 
           <button
             type="button"
             onClick={() => setSuccess(false)}
-            className="mt-5 text-sm font-bold text-[#E85A2A] hover:underline"
+            className="mt-5 text-sm font-bold text-brand-700 hover:underline"
           >
             Try again
           </button>
@@ -94,8 +94,8 @@ export default function ForgotPassword() {
         </form>
       )}
 
-      <p className="mt-6 text-center text-sm text-[#5a5a72]">
-        <Link to="/login" className="font-bold text-[#E85A2A] hover:underline">
+      <p className="mt-6 text-center text-sm text-ink-600">
+        <Link to="/login" className="font-bold text-brand-700 hover:underline">
           Back to sign in
         </Link>
       </p>

@@ -119,7 +119,7 @@ export default function Login() {
       <a
         href="/api/auth/42"
         onClick={clearOAuthError}
-        className="mt-8 flex h-9 w-full items-center justify-center rounded-md border border-[#cfd3da] bg-white text-[14px] font-bold text-[#1a1a2e] hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#c2410c]/30"
+        className="mt-8 flex h-9 w-full items-center justify-center rounded-md border border-ink-300 bg-white text-[14px] font-bold text-ink-900 hover:bg-ink-50 focus:outline-none focus:ring-2 focus:ring-brand-700/30"
       >
         Continue with 42
       </a>
@@ -131,11 +131,11 @@ export default function Login() {
       )}
 
       <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-[#e5e7eb]" />
-        <span className="text-[12px] text-[#75758c]">
+        <div className="h-px flex-1 bg-ink-200" />
+        <span className="text-[12px] text-ink-500">
           or continue with email
         </span>
-        <div className="h-px flex-1 bg-[#e5e7eb]" />
+        <div className="h-px flex-1 bg-ink-200" />
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -169,7 +169,7 @@ export default function Login() {
         <div className="text-right">
           <Link
             to="/forgot-password"
-            className="text-[13px] font-medium text-[#E85A2A] hover:underline"
+            className="text-[13px] font-medium text-brand-700 hover:underline"
           >
             Forgot password?
           </Link>
@@ -185,7 +185,7 @@ export default function Login() {
               <Link
                 to="/check-email"
                 state={{ email: verificationEmail }}
-                className="inline-block text-[13px] font-semibold text-[#E85A2A] hover:underline"
+                className="inline-block text-[13px] font-semibold text-brand-700 hover:underline"
               >
                 Verify your email
               </Link>
@@ -198,11 +198,11 @@ export default function Login() {
         </AuthSubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-[13px] text-[#5a5a72]">
+      <p className="mt-6 text-center text-[13px] text-ink-600">
         Don't have an account?{" "}
         <Link
           to="/register"
-          className="font-bold text-[#E85A2A] hover:underline"
+          className="font-bold text-brand-700 hover:underline"
         >
           Create account
         </Link>

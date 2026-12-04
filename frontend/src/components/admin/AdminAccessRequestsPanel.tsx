@@ -40,7 +40,7 @@ const statusStyles: Record<AdminAccessRequestStatus, string> = {
   PENDING: "border-amber-200 bg-amber-50 text-amber-700",
   APPROVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
   REJECTED: "border-red-200 bg-red-50 text-red-700",
-  CANCELLED: "border-gray-200 bg-gray-50 text-[#55556e]",
+  CANCELLED: "border-ink-200 bg-ink-50 text-ink-600",
 };
 
 export default function AdminAccessRequestsPanel() {
@@ -115,10 +115,10 @@ export default function AdminAccessRequestsPanel() {
     <section aria-labelledby="admin-requests-title" className="mt-7">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 id="admin-requests-title" className="text-xl font-bold text-[#19192f]">
+          <h2 id="admin-requests-title" className="text-xl font-bold text-ink-900">
             Access request ledger
           </h2>
-          <p className="mt-1 text-sm leading-6 text-[#55556e]">
+          <p className="mt-1 text-sm leading-6 text-ink-600">
             Approval promotes a USER account to ADMIN. System Admin access is
             never granted by this workflow. Every decision is recorded.
           </p>
@@ -127,7 +127,7 @@ export default function AdminAccessRequestsPanel() {
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search Admin access requests</span>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#77778c]"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500"
               size={15}
               aria-hidden="true"
             />
@@ -137,12 +137,12 @@ export default function AdminAccessRequestsPanel() {
               onChange={(event) => setSearchInput(event.target.value)}
               maxLength={100}
               placeholder="Search user, email, or reason"
-              className="h-9 w-full rounded-md border border-[#cfd3da] bg-white pr-3 pl-9 text-sm focus:border-[#c2410c] focus:outline-none"
+              className="h-9 w-full rounded-md border border-ink-300 bg-white pr-3 pl-9 text-sm focus:border-brand-700 focus:outline-none"
             />
           </label>
           <button
             type="submit"
-            className="h-9 rounded-md border border-[#cfd3da] bg-white px-3 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            className="h-9 rounded-md border border-ink-300 bg-white px-3 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             Search
           </button>
@@ -159,10 +159,10 @@ export default function AdminAccessRequestsPanel() {
               setStatus(filter);
               setPage(1);
             }}
-            className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c]/35 focus-visible:ring-offset-2 ${
+            className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/35 focus-visible:ring-offset-2 ${
               status === filter
-                ? "border-[#11111d] bg-[#11111d] text-white shadow-sm"
-                : "border-gray-200 bg-white text-[#55556e] hover:border-gray-300 hover:bg-gray-50"
+                ? "border-ink-950 bg-ink-950 text-white shadow-sm"
+                : "border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50"
             }`}
           >
             {formatStatus(filter)}
@@ -170,7 +170,7 @@ export default function AdminAccessRequestsPanel() {
         ))}
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <div className="mt-5 overflow-hidden rounded-xl border border-ink-200 bg-white">
         {requestsQuery.isPending ? (
           <RequestListLoading />
         ) : requestsQuery.isError ? (
@@ -180,14 +180,14 @@ export default function AdminAccessRequestsPanel() {
           />
         ) : requests.length === 0 ? (
           <div className="px-6 py-14 text-center">
-            <Inbox className="mx-auto text-gray-400" size={26} aria-hidden="true" />
-            <p className="mt-3 font-bold text-[#19192f]">No matching requests</p>
-            <p className="mt-1 text-sm text-[#55556e]">
+            <Inbox className="mx-auto text-ink-400" size={26} aria-hidden="true" />
+            <p className="mt-3 font-bold text-ink-900">No matching requests</p>
+            <p className="mt-1 text-sm text-ink-600">
               New requests will appear here when they match this view.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-200">
+          <div className="divide-y divide-ink-200">
             {requests.map((request) => (
               <RequestRow
                 key={request.id}
@@ -241,7 +241,7 @@ function RequestRow({
   return (
     <article className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#19192f] text-sm font-bold text-white">
+        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-sm font-bold text-white">
           {request.requester.avatarUrl ? (
             <img
               src={request.requester.avatarUrl}
@@ -254,27 +254,27 @@ function RequestRow({
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate font-bold text-[#19192f]">
+            <h3 className="truncate font-bold text-ink-900">
               {request.requester.username}
             </h3>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${statusStyles[request.status]}`}>
               {formatStatus(request.status)}
             </span>
           </div>
-          <p className="truncate text-sm text-[#77778c]">
+          <p className="truncate text-sm text-ink-500">
             {request.requester.email}
           </p>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#3f3f57]">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-700">
             {request.reason}
           </p>
-          <p className="mt-2 font-mono text-[11px] text-[#77778c]">
+          <p className="mt-2 font-mono text-[11px] text-ink-500">
             Submitted {formatDate(request.createdAt)}
             {request.reviewedBy && (
               <> · Reviewed by {request.reviewedBy.username}</>
             )}
           </p>
           {request.reviewNote && (
-            <p className="mt-2 text-xs leading-5 text-[#55556e]">
+            <p className="mt-2 text-xs leading-5 text-ink-600">
               Review note: {request.reviewNote}
             </p>
           )}
@@ -286,7 +286,7 @@ function RequestRow({
           <button
             type="button"
             onClick={onReject}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-gray-300 bg-white px-3 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-ink-300 bg-white px-3 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             <X size={15} aria-hidden="true" />
             Reject
@@ -294,7 +294,7 @@ function RequestRow({
           <button
             type="button"
             onClick={onApprove}
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-[#FF6B35] px-3 text-sm font-bold text-[#19192f] hover:bg-[#E85A2A]"
+            className="inline-flex h-9 items-center gap-2 rounded-md bg-brand-500 px-3 text-sm font-bold text-ink-900 hover:bg-brand-600"
           >
             <Check size={15} aria-hidden="true" />
             Approve
@@ -346,37 +346,37 @@ function ReviewRequestModal({
         aria-describedby="review-request-description"
         className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
       >
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
           Access decision
         </p>
-        <h2 id="review-request-title" className="mt-2 text-xl font-bold text-[#19192f]">
+        <h2 id="review-request-title" className="mt-2 text-xl font-bold text-ink-900">
           {approving ? "Approve" : "Reject"} {action.request.requester.username}
         </h2>
         <p
           id="review-request-description"
-          className="mt-2 text-sm leading-6 text-[#55556e]"
+          className="mt-2 text-sm leading-6 text-ink-600"
         >
           {approving
             ? "Approval immediately promotes this account to ADMIN for team creation and administration."
             : "Rejection keeps the account as USER. The requester may submit another request later."}
         </p>
 
-        <div className="mt-5 rounded-lg border border-gray-200 bg-[#f8f8fa] px-4 py-3">
+        <div className="mt-5 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#77778c]">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-500">
               Request reason
             </p>
-            <p className="truncate text-xs text-[#77778c]">
+            <p className="truncate text-xs text-ink-500">
               {action.request.requester.email}
             </p>
           </div>
-          <p className="mt-2 text-sm leading-6 text-[#3f3f57]">
+          <p className="mt-2 text-sm leading-6 text-ink-700">
             {action.request.reason}
           </p>
         </div>
 
-        <label htmlFor="admin-review-note" className="mt-5 block text-[13px] font-bold text-[#19192f]">
-          Review note <span className="font-normal text-[#77778c]">(optional)</span>
+        <label htmlFor="admin-review-note" className="mt-5 block text-[13px] font-bold text-ink-900">
+          Review note <span className="font-normal text-ink-500">(optional)</span>
         </label>
         <textarea
           id="admin-review-note"
@@ -391,7 +391,7 @@ function ReviewRequestModal({
           className={`mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm leading-6 focus:outline-none ${
             noteError
               ? "border-red-500 focus:border-red-500"
-              : "border-[#cfd3da] focus:border-[#c2410c]"
+              : "border-ink-300 focus:border-brand-700"
           }`}
         />
         <div className="mt-1 flex items-start justify-between gap-3">
@@ -406,7 +406,7 @@ function ReviewRequestModal({
           ) : (
             <span />
           )}
-          <p className="shrink-0 font-mono text-[11px] text-[#77778c]">
+          <p className="shrink-0 font-mono text-[11px] text-ink-500">
             {note.length}/1000
           </p>
         </div>
@@ -422,7 +422,7 @@ function ReviewRequestModal({
             type="button"
             disabled={isPending}
             onClick={onClose}
-            className="h-9 rounded-md border border-gray-300 bg-white px-4 text-sm font-bold text-[#19192f] hover:bg-gray-50 disabled:opacity-50"
+            className="h-9 rounded-md border border-ink-300 bg-white px-4 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:opacity-50"
           >
             Cancel
           </button>
@@ -432,7 +432,7 @@ function ReviewRequestModal({
             onClick={onConfirm}
             className={`h-9 rounded-md px-4 text-sm font-bold disabled:opacity-50 ${
               approving
-                ? "bg-[#FF6B35] text-[#19192f] hover:bg-[#E85A2A]"
+                ? "bg-brand-500 text-ink-900 hover:bg-brand-600"
                 : "bg-red-600 text-white hover:bg-red-700"
             }`}
           >
@@ -450,12 +450,12 @@ function ReviewRequestModal({
 
 function RequestListLoading() {
   return (
-    <div className="divide-y divide-gray-200" aria-label="Loading Admin access requests">
+    <div className="divide-y divide-ink-200" aria-label="Loading Admin access requests">
       {[1, 2, 3].map((item) => (
         <div key={item} className="animate-pulse p-5">
-          <div className="h-4 w-40 rounded bg-gray-100" />
-          <div className="mt-3 h-3 w-64 max-w-full rounded bg-gray-100" />
-          <div className="mt-4 h-10 max-w-2xl rounded bg-gray-100" />
+          <div className="h-4 w-40 rounded bg-ink-100" />
+          <div className="mt-3 h-3 w-64 max-w-full rounded bg-ink-100" />
+          <div className="mt-4 h-10 max-w-2xl rounded bg-ink-100" />
         </div>
       ))}
     </div>
@@ -471,16 +471,16 @@ function RequestListError({
 }) {
   return (
     <div className="px-6 py-12 text-center">
-      <p role="alert" className="font-bold text-[#19192f]">
+      <p role="alert" className="font-bold text-ink-900">
         Could not load access requests
       </p>
-      <p className="mt-2 text-sm text-[#55556e]">
+      <p className="mt-2 text-sm text-ink-600">
         {getApiErrorMessage(error, "Try loading this list again.")}
       </p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-4 rounded-md border border-gray-300 px-3 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+        className="mt-4 rounded-md border border-ink-300 px-3 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
       >
         Try again
       </button>

@@ -18,18 +18,18 @@ export default function TeamPageHeader({
   action,
 }: Props) {
   return (
-    <header className="border-b border-gray-200 pb-8">
+    <header className="border-b border-ink-200 pb-8">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-[#55556e]">
+          <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-ink-600">
             {sectionLabel} · Since {formatTeamDate(team.createdAt)}
           </p>
 
-          <h1 className="mt-4 text-4xl font-bold tracking-tight text-[#19192f]">
+          <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-900">
             {title}
           </h1>
 
-          <p className="mt-3 max-w-3xl text-lg text-[#55556e]">
+          <p className="mt-3 max-w-3xl text-lg text-ink-600">
             {description}
           </p>
         </div>

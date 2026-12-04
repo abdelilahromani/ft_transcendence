@@ -123,16 +123,16 @@ export default function TeamMembers() {
       <div className="mx-auto max-w-6xl px-8 py-10">
         <Link
           to={`/app/teams/${teamId}`}
-          className="inline-flex items-center gap-2 text-sm font-bold text-[#55556e] hover:text-[#19192f]"
+          className="inline-flex items-center gap-2 text-sm font-bold text-ink-600 hover:text-ink-900"
         >
           <ArrowLeft size={16} />
           Back to team
         </Link>
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <h1 className="text-xl font-bold text-[#19192f]">
+        <div className="mt-8 rounded-xl border border-ink-200 bg-white p-10 text-center">
+          <h1 className="text-xl font-bold text-ink-900">
             Could not load members
           </h1>
-          <p className="mt-2 text-sm text-[#55556e]">
+          <p className="mt-2 text-sm text-ink-600">
             {error instanceof Error ? error.message : "Try again in a moment."}
           </p>
           <button
@@ -140,7 +140,7 @@ export default function TeamMembers() {
             onClick={() =>
               void Promise.all([teamQuery.refetch(), membersQuery.refetch()])
             }
-            className="mt-5 cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            className="mt-5 cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             Try again
           </button>
@@ -163,12 +163,12 @@ export default function TeamMembers() {
       <section aria-labelledby="team-members-title" className="mt-8">
         <h2
           id="team-members-title"
-          className="mb-4 text-lg font-bold text-[#19192f]"
+          className="mb-4 text-lg font-bold text-ink-900"
         >
           Team members
         </h2>
 
-        <div className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+        <div className="divide-y divide-ink-200 rounded-xl border border-ink-200 bg-white">
           <MemberRow
             member={{
               ...team.admin,
@@ -274,12 +274,12 @@ function canRemoveMember(
 function MembersLoading() {
   return (
     <div className="mx-auto max-w-6xl animate-pulse px-8 py-10">
-      <div className="h-4 w-36 rounded bg-gray-200" />
-      <div className="mt-5 h-10 w-56 rounded bg-gray-200" />
-      <div className="mt-10 space-y-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200">
+      <div className="h-4 w-36 rounded bg-ink-200" />
+      <div className="mt-5 h-10 w-56 rounded bg-ink-200" />
+      <div className="mt-10 space-y-px overflow-hidden rounded-xl border border-ink-200 bg-ink-200">
         {[1, 2, 3].map((item) => (
           <div key={item} className="h-20 bg-white p-4">
-            <div className="h-11 w-11 rounded-full bg-gray-200" />
+            <div className="h-11 w-11 rounded-full bg-ink-200" />
           </div>
         ))}
       </div>

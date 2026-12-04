@@ -60,16 +60,16 @@ export default function Invitations() {
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10 sm:px-8">
-      <header className="border-b border-gray-200 pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
+      <header className="border-b border-ink-200 pb-8">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
           Team access
         </p>
         <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-4xl font-bold tracking-tight text-[#19192f]">
+            <h1 className="text-4xl font-bold tracking-tight text-ink-900">
               Invitations
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-[#55556e]">
+            <p className="mt-3 max-w-2xl text-base leading-7 text-ink-600">
               A team appears in your workspace only after you accept its
               invitation.
             </p>
@@ -85,12 +85,12 @@ export default function Invitations() {
       {invitationsQuery.isPending ? (
         <InvitationPageLoading />
       ) : invitationsQuery.isError ? (
-        <div className="mt-8 rounded-2xl border border-gray-200 bg-white px-6 py-12 text-center">
-          <Inbox className="mx-auto text-gray-400" size={28} />
-          <h2 className="mt-4 text-lg font-bold text-[#19192f]">
+        <div className="mt-8 rounded-2xl border border-ink-200 bg-white px-6 py-12 text-center">
+          <Inbox className="mx-auto text-ink-400" size={28} />
+          <h2 className="mt-4 text-lg font-bold text-ink-900">
             Could not load invitations
           </h2>
-          <p className="mt-2 text-sm text-[#55556e]">
+          <p className="mt-2 text-sm text-ink-600">
             {invitationsQuery.error instanceof Error
               ? invitationsQuery.error.message
               : "Try loading your invitations again."}
@@ -98,20 +98,20 @@ export default function Invitations() {
           <button
             type="button"
             onClick={() => void invitationsQuery.refetch()}
-            className="mt-5 cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+            className="mt-5 cursor-pointer rounded-lg border border-ink-300 px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
           >
             Try again
           </button>
         </div>
       ) : invitations.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-gray-200 bg-white px-6 py-14 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#fff2ed] text-[#c54c25]">
+        <div className="mt-8 rounded-2xl border border-ink-200 bg-white px-6 py-14 text-center">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <Inbox aria-hidden="true" size={22} />
           </span>
-          <h2 className="mt-4 text-lg font-bold text-[#19192f]">
+          <h2 className="mt-4 text-lg font-bold text-ink-900">
             Your invitation inbox is clear
           </h2>
-          <p className="mt-2 text-sm text-[#55556e]">
+          <p className="mt-2 text-sm text-ink-600">
             New team invitations will appear here.
           </p>
         </div>
@@ -122,21 +122,21 @@ export default function Invitations() {
               <div>
                 <h2
                   id="pending-invitations-title"
-                  className="text-xl font-bold text-[#19192f]"
+                  className="text-xl font-bold text-ink-900"
                 >
                   Needs your response
                 </h2>
-                <p className="mt-1 text-sm text-[#55556e]">
+                <p className="mt-1 text-sm text-ink-600">
                   Accept to join, or refuse without changing team access.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[#77778c]">
+              <span className="font-mono text-xs text-ink-500">
                 {pendingInvitations.length} PENDING
               </span>
             </div>
 
             {pendingInvitations.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-gray-300 bg-white px-5 py-8 text-center text-sm text-[#55556e]">
+              <div className="mt-4 rounded-xl border border-dashed border-ink-300 bg-white px-5 py-8 text-center text-sm text-ink-600">
                 No invitations need your response.
               </div>
             ) : (
@@ -181,15 +181,15 @@ export default function Invitations() {
             <section aria-labelledby="invitation-history-title" className="mt-12">
               <h2
                 id="invitation-history-title"
-                className="text-xl font-bold text-[#19192f]"
+                className="text-xl font-bold text-ink-900"
               >
                 History
               </h2>
-              <p className="mt-1 text-sm text-[#55556e]">
+              <p className="mt-1 text-sm text-ink-600">
                 Invitations you already answered.
               </p>
 
-              <div className="mt-4 divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+              <div className="mt-4 divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200 bg-white">
                 {invitationHistory.map((invitation) => (
                   <InvitationHistoryRow
                     key={invitation.id}
@@ -226,13 +226,13 @@ function PendingInvitationCard({
   onRefuse,
 }: PendingCardProps) {
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-[0_8px_28px_rgba(25,25,47,0.05)] sm:p-6">
-      <span className="absolute inset-y-0 left-0 w-1 bg-[#ff6836]" />
+    <article className="relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 shadow-[0_8px_28px_color-mix(in_srgb,var(--color-ink-900)_5%,transparent)] sm:p-6">
+      <span className="absolute inset-y-0 left-0 w-1 bg-brand-500" />
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
         <TeamMark invitation={invitation} />
 
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-bold text-[#19192f]">
+          <h3 className="truncate text-lg font-bold text-ink-900">
             {invitation.team.name}
           </h3>
           <div className="mt-2 flex items-center gap-2">
@@ -243,13 +243,13 @@ function PendingInvitationCard({
                 className="size-6 rounded-full object-cover"
               />
             ) : (
-              <span className="flex size-6 items-center justify-center rounded-full bg-[#19192f] text-[9px] font-bold text-white">
+              <span className="flex size-6 items-center justify-center rounded-full bg-ink-900 text-[9px] font-bold text-white">
                 {getTeamInitials(invitation.inviter.username)}
               </span>
             )}
-            <p className="text-sm text-[#55556e]">
+            <p className="text-sm text-ink-600">
               Invited by{" "}
-              <span className="font-bold text-[#19192f]">
+              <span className="font-bold text-ink-900">
                 {invitation.inviter.username}
               </span>{" "}
               · {formatTeamDate(invitation.createdAt)}
@@ -262,7 +262,7 @@ function PendingInvitationCard({
             type="button"
             onClick={onRefuse}
             disabled={disabled}
-            className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isRefusing ? "Refusing..." : "Refuse"}
           </button>
@@ -270,7 +270,7 @@ function PendingInvitationCard({
             type="button"
             onClick={onAccept}
             disabled={disabled}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check aria-hidden="true" size={16} />
             {isAccepting ? "Accepting..." : "Accept"}
@@ -302,10 +302,10 @@ function InvitationHistoryRow({
     <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center">
       <TeamMark invitation={invitation} compact />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bold text-[#19192f]">
+        <p className="truncate font-bold text-ink-900">
           {invitation.team.name}
         </p>
-        <p className="mt-0.5 text-sm text-[#55556e]">
+        <p className="mt-0.5 text-sm text-ink-600">
           Invited by {invitation.inviter.username} ·{" "}
           {formatTeamDate(invitation.createdAt)}
         </p>
@@ -327,7 +327,7 @@ function InvitationHistoryRow({
       {accepted && canOpenTeam ? (
         <Link
           to={`/app/teams/${invitation.teamId}`}
-          className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-[#c54c25] hover:text-[#9e3818]"
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-800"
         >
           Open team
           <ArrowRight aria-hidden="true" size={14} />
@@ -365,9 +365,9 @@ function InvitationPageLoading() {
       {[1, 2].map((item) => (
         <div
           key={item}
-          className="h-28 animate-pulse rounded-2xl border border-gray-200 bg-white p-5"
+          className="h-28 animate-pulse rounded-2xl border border-ink-200 bg-white p-5"
         >
-          <div className="h-full max-w-lg rounded-xl bg-gray-100" />
+          <div className="h-full max-w-lg rounded-xl bg-ink-100" />
         </div>
       ))}
     </div>

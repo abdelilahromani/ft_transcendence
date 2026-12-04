@@ -21,7 +21,7 @@ export default function AuthSubmitButton({
       type="submit"
       disabled={loading || disabled}
       aria-busy={loading}
-      className={`h-9 w-full rounded-md bg-[#FF6B35] px-4 text-[14px] font-bold text-[#1a1a2e] transition-colors hover:bg-[#E85A2A] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`h-9 w-full rounded-md bg-brand-500 px-4 text-[14px] font-bold text-ink-900 transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {loading ? loadingLabel : children}
     </button>

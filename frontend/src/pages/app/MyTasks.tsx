@@ -144,21 +144,21 @@ export default function MyTasks() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
-      <p className="font-mono text-xs tracking-widest text-gray-500">
+      <p className="font-mono text-xs tracking-widest text-ink-500">
         ACROSS YOUR TEAMS
       </p>
 
-      <h1 className="mt-2 text-2xl font-bold text-[#19192f]">My tasks</h1>
+      <h1 className="mt-2 text-2xl font-bold text-ink-900">My tasks</h1>
 
       <div className="flex items-center justify-between">
-        <p className="mt-2 text-xs text-gray-600">
+        <p className="mt-2 text-xs text-ink-600">
           Everything assigned to you, from every team you belong to.
         </p>
 
         {canCreate && (
           <button
             onClick={() => setModalTask(null)}
-            className="flex items-center gap-2 rounded-md bg-orange-500 px-3 py-2 text-sm font-bold text-gray-900"
+            className="flex items-center gap-2 rounded-md bg-brand-500 px-3 py-2 text-sm font-bold text-ink-900"
           >
             <Plus size={15} />
             Create task
@@ -168,10 +168,10 @@ export default function MyTasks() {
 
       <Divider className="my-4" />
 
-      <div className="mb-5 flex flex-col gap-4 rounded-md border border-gray-200 bg-white p-3">
+      <div className="mb-5 flex flex-col gap-4 rounded-md border border-ink-200 bg-white p-3">
         <div className="relative">
           <input
-            className="w-full rounded-md border border-gray-300 p-2 pl-8 text-sm outline-none transition-colors focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+            className="w-full rounded-md border border-ink-300 p-2 pl-8 text-sm outline-none transition-colors focus:border-brand-700 focus:ring-2 focus:ring-brand-500/20"
             placeholder="Search by title or description"
             type="search"
             value={search}
@@ -182,7 +182,7 @@ export default function MyTasks() {
           />
 
           <Search
-            className="absolute top-1/2 left-2.5 -translate-y-1/2 text-gray-500"
+            className="absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-500"
             size={15}
           />
         </div>
@@ -259,12 +259,12 @@ export default function MyTasks() {
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-sm text-gray-600">
+          <span className="text-sm text-ink-600">
             {tasks.length} of {data?.pagination.total ?? 0} tasks
           </span>
 
           <button
-            className="cursor-pointer text-sm font-semibold text-orange-700 hover:underline"
+            className="cursor-pointer text-sm font-semibold text-brand-700 hover:underline"
             onClick={clearFilters}
           >
             Clear filters
@@ -281,7 +281,7 @@ export default function MyTasks() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-ink-200 bg-white">
         {isPending ? (
           <p className="p-5">Loading tasks...</p>
         ) : isError ? (

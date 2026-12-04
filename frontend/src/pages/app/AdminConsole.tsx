@@ -32,19 +32,19 @@ export default function AdminConsole() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10 sm:px-8">
-      <header className="border-b border-gray-200 pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#c54c25]">
+      <header className="border-b border-ink-200 pb-8">
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
           System administration
         </p>
         <div className="mt-2 flex items-start gap-4">
-          <span className="mt-1 hidden size-11 shrink-0 items-center justify-center rounded-xl bg-[#19192f] text-white sm:flex">
+          <span className="mt-1 hidden size-11 shrink-0 items-center justify-center rounded-xl bg-ink-900 text-white sm:flex">
             <ShieldCheck size={21} aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-4xl font-bold tracking-tight text-[#19192f]">
+            <h1 className="text-4xl font-bold tracking-tight text-ink-900">
               Admin Console
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-[#55556e]">
+            <p className="mt-3 max-w-2xl text-base leading-7 text-ink-600">
               Review Admin access requests and manage platform accounts. Team
               membership and team-level roles remain separate.
             </p>
@@ -55,7 +55,7 @@ export default function AdminConsole() {
       <div
         role="tablist"
         aria-label="Admin Console sections"
-        className="mt-7 flex gap-2 border-b border-gray-200"
+        className="mt-7 flex gap-2 border-b border-ink-200"
       >
         {permissions.canReviewAdminAccessRequests && (
           <ConsoleTab
@@ -110,13 +110,13 @@ function ConsoleTab({
       aria-selected={active}
       onClick={onClick}
       className={`relative flex items-center gap-2 px-3 pb-3 text-sm font-bold transition-colors ${
-        active ? "text-[#19192f]" : "text-[#77778c] hover:text-[#19192f]"
+        active ? "text-ink-900" : "text-ink-500 hover:text-ink-900"
       }`}
     >
       <Icon size={16} aria-hidden="true" />
       {label}
       {active && (
-        <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[#ff6836]" />
+        <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-brand-500" />
       )}
     </button>
   );

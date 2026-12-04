@@ -66,9 +66,9 @@ export default function MessageComposer({
       onSubmit={handleSubmit}
       className="space-y-2"
     >
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-ink-500">
         Sending to{" "}
-        <strong className="font-semibold text-[#1a1a2e]">
+        <strong className="font-semibold text-ink-900">
           {isTeam
             ? `everyone in ${recipientName}`
             : recipientName}
@@ -90,13 +90,13 @@ export default function MessageComposer({
           rows={2}
           placeholder={`Reply to ${recipientName}...`}
           aria-label={`Message ${recipientName}`}
-          className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm text-[#1a1a2e] outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+          className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-ink-300 px-3 py-2 text-sm text-ink-900 outline-none transition focus:border-brand-700 focus:ring-2 focus:ring-brand-50"
         />
 
         <button
           type="submit"
           disabled={!canSend}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#f97345] px-4 text-sm font-semibold text-white transition hover:bg-[#e9653a] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-ink-900 transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="size-4" aria-hidden="true" />
 

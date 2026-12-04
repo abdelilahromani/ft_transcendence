@@ -52,18 +52,18 @@ export default function VerifyEmail() {
           </>
         ) : status === "loading" ? (
           <>
-            <Loader2 className="mx-auto size-12 animate-spin text-[#FF6B35]" />
-            <p role="status" className="mt-4 text-sm text-gray-600">
+            <Loader2 className="mx-auto size-12 animate-spin text-brand-500" />
+            <p role="status" className="mt-4 text-sm text-ink-600">
               Verifying your email...
             </p>
           </>
         ) : status === "success" ? (
           <>
             <CheckCircle2 className="mx-auto size-12 text-green-600" />
-            <h2 className="mt-4 text-lg font-bold text-[#1a1a2e]">
+            <h2 className="mt-4 text-lg font-bold text-ink-900">
               Email verified successfully!
             </h2>
-            <p className="mt-2 text-sm text-gray-600">
+            <p className="mt-2 text-sm text-ink-600">
               Your TeamRoom account is now activated.
               You can sign in.
             </p>
@@ -79,7 +79,7 @@ export default function VerifyEmail() {
 
         <Link
           to="/login"
-          className="mt-6 flex h-10 w-full items-center justify-center rounded-md bg-[#FF6B35] text-sm font-bold text-[#1a1a2e] hover:bg-[#E85A2A]"
+          className="mt-6 flex h-10 w-full items-center justify-center rounded-md bg-brand-500 text-sm font-bold text-ink-900 hover:bg-brand-600"
         >
           Go to sign in
         </Link>

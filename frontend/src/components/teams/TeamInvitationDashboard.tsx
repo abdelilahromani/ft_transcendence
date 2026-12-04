@@ -125,19 +125,19 @@ export default function TeamInvitationDashboard({
     <section aria-labelledby="invitation-dashboard-title" className="mt-8">
       <h2
         id="invitation-dashboard-title"
-        className="mb-4 text-lg font-bold text-[#19192f]"
+        className="mb-4 text-lg font-bold text-ink-900"
       >
         Invitation management
       </h2>
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div className="border-b border-gray-200 bg-[#fafafd] px-5 py-5 sm:px-6">
+      <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+        <div className="border-b border-ink-200 bg-ink-50 px-5 py-5 sm:px-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h3 className="text-xl font-bold text-[#19192f]">
+              <h3 className="text-xl font-bold text-ink-900">
                 Invitations
               </h3>
-              <p className="mt-1.5 max-w-xl text-sm leading-6 text-[#55556e]">
+              <p className="mt-1.5 max-w-xl text-sm leading-6 text-ink-600">
                 Sending an invitation does not grant access. A person appears
                 in the member list only after accepting.
               </p>
@@ -148,7 +148,7 @@ export default function TeamInvitationDashboard({
                 <button
                   type="button"
                   onClick={onInvite}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#ff6836] px-5 py-3 text-sm font-bold text-[#19192f] transition hover:bg-[#f45a27] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ff6836]/20"
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-500 px-5 py-3 text-sm font-bold text-ink-900 transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-700"
                 >
                   <UserPlus aria-hidden="true" size={18} />
                   Invite member
@@ -157,7 +157,7 @@ export default function TeamInvitationDashboard({
 
               <div
                 aria-label="Invitation status totals"
-                className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#55556e]"
+                className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-600"
               >
                 {statuses.map((status) => (
                   <span key={status} className="inline-flex items-center gap-2">
@@ -165,7 +165,7 @@ export default function TeamInvitationDashboard({
                       aria-hidden="true"
                       className={`size-2 rounded-full ${statusDetails[status].dot}`}
                     />
-                    <span className="font-bold text-[#19192f]">
+                    <span className="font-bold text-ink-900">
                       {
                         invitations.filter(
                           (invitation) => invitation.status === status,
@@ -184,10 +184,10 @@ export default function TeamInvitationDashboard({
           <InvitationLoading />
         ) : isError ? (
           <div className="px-6 py-10 text-center">
-            <p role="alert" className="font-bold text-[#19192f]">
+            <p role="alert" className="font-bold text-ink-900">
               Could not load invitations
             </p>
-            <p className="mt-1 text-sm text-[#55556e]">
+            <p className="mt-1 text-sm text-ink-600">
               {error instanceof Error
                 ? error.message
                 : "Try loading the invitation queue again."}
@@ -195,33 +195,33 @@ export default function TeamInvitationDashboard({
             <button
               type="button"
               onClick={onRetry}
-              className="mt-4 cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-bold text-[#19192f] hover:bg-gray-50"
+              className="mt-4 cursor-pointer rounded-lg border border-ink-300 px-4 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
             >
               Try again
             </button>
           </div>
         ) : invitations.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-[#fff2ed] text-[#c54c25]">
+            <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-brand-50 text-brand-700">
               <UserPlus aria-hidden="true" size={20} />
             </span>
-            <h3 className="mt-3 font-bold text-[#19192f]">
+            <h3 className="mt-3 font-bold text-ink-900">
               No invitations yet
             </h3>
-            <p className="mt-1 text-sm text-[#55556e]">
+            <p className="mt-1 text-sm text-ink-600">
               Use “Invite member” to send the first request.
             </p>
           </div>
         ) : (
           <div>
-            <div className="hidden grid-cols-[minmax(0,1fr)_auto_auto_minmax(190px,auto)] gap-5 border-b border-gray-200 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#77778c] md:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_auto_auto_minmax(190px,auto)] gap-5 border-b border-ink-200 px-5 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-500 md:grid">
               <span>User</span>
               <span>Status</span>
               <span>Sent</span>
               <span className="text-right">Actions</span>
             </div>
 
-            <div className="divide-y divide-gray-200">
+            <div className="divide-y divide-ink-200">
               {invitations.map((invitation) => (
                 <InvitationRow
                   key={invitation.id}
@@ -323,10 +323,10 @@ function InvitationRow({
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate font-bold text-[#19192f]">
+          <p className="truncate font-bold text-ink-900">
             {invitation.invitee.username}
           </p>
-          <p className="truncate text-sm text-[#55556e]">
+          <p className="truncate text-sm text-ink-600">
             Invited by {invitation.inviter.username}
           </p>
         </div>
@@ -339,7 +339,7 @@ function InvitationRow({
         {status.label}
       </span>
 
-      <p className="text-sm text-[#55556e]">
+      <p className="text-sm text-ink-600">
         <span className="mr-1 md:hidden">Sent</span>
         {formatTeamDate(invitation.createdAt)}
       </p>
@@ -350,7 +350,7 @@ function InvitationRow({
             type="button"
             onClick={onDelete}
             disabled={isBusy}
-            className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-bold text-[#19192f] hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg border border-ink-300 bg-white px-3 py-2 text-xs font-bold text-ink-900 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isDeleting ? "Cancelling..." : "Cancel"}
           </button>
@@ -362,7 +362,7 @@ function InvitationRow({
               type="button"
               onClick={onResend}
               disabled={isBusy}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#ff6836] px-3 py-2 text-xs font-bold text-[#19192f] hover:bg-[#f45a27] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-xs font-bold text-ink-900 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw aria-hidden="true" size={13} />
               {isResending ? "Sending..." : "Send again"}
@@ -372,7 +372,7 @@ function InvitationRow({
               onClick={onDelete}
               disabled={isBusy}
               aria-label={`Delete invitation for ${invitation.invitee.username}`}
-              className="cursor-pointer rounded-lg border border-gray-300 p-2 text-[#55556e] hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="cursor-pointer rounded-lg border border-ink-300 p-2 text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Trash2 aria-hidden="true" size={15} />
             </button>
@@ -397,16 +397,16 @@ function InvitationRow({
 
 function InvitationLoading() {
   return (
-    <div className="divide-y divide-gray-200" aria-label="Loading invitations">
+    <div className="divide-y divide-ink-200" aria-label="Loading invitations">
       {[1, 2].map((item) => (
         <div
           key={item}
           className="grid animate-pulse gap-4 px-5 py-4 md:grid-cols-[1fr_auto_auto_190px]"
         >
-          <div className="h-10 max-w-64 rounded-lg bg-gray-100" />
-          <div className="h-7 w-20 rounded-full bg-gray-100" />
-          <div className="h-5 w-24 rounded bg-gray-100" />
-          <div className="h-8 w-28 justify-self-end rounded bg-gray-100" />
+          <div className="h-10 max-w-64 rounded-lg bg-ink-100" />
+          <div className="h-7 w-20 rounded-full bg-ink-100" />
+          <div className="h-5 w-24 rounded bg-ink-100" />
+          <div className="h-8 w-28 justify-self-end rounded bg-ink-100" />
         </div>
       ))}
     </div>

@@ -59,7 +59,7 @@ export default function DeleteAccountModal({
         }
       }}
       className="m-auto w-[90%] max-w-md rounded-xl
-        border border-gray-200 bg-white p-6 shadow-xl
+        border border-ink-200 bg-white p-6 shadow-xl
         backdrop:bg-black/50"
     >
       <div className="flex items-center gap-3">
@@ -69,13 +69,13 @@ export default function DeleteAccountModal({
 
         <h2
           id="delete-account-title"
-          className="text-lg font-bold text-[#1a1a2e]"
+          className="text-lg font-bold text-ink-900"
         >
           Delete your account?
         </h2>
       </div>
 
-      <p className="mt-4 text-sm leading-6 text-gray-600">
+      <p className="mt-4 text-sm leading-6 text-ink-600">
         Your profile, friendships, direct conversations and messages will be
         permanently deleted. Your team's tasks will be preserved.
       </p>
@@ -111,9 +111,9 @@ export default function DeleteAccountModal({
             type="button"
             onClick={onClose}
             disabled={mutation.isPending}
-            className="rounded-md border border-gray-300
+            className="rounded-md border border-ink-300
               px-4 py-2 text-sm font-bold
-              hover:bg-gray-50 disabled:opacity-50"
+              hover:bg-ink-50 disabled:opacity-50"
           >
             Cancel
           </button>

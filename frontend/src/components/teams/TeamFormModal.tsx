@@ -81,16 +81,16 @@ export default function TeamFormModal({
     <div
       role="presentation"
       onMouseDown={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#19192f]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/45 p-4"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="team-form-title"
-        className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-xl"
+        className="w-full max-w-lg rounded-2xl border border-ink-200 bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-5">
-          <h2 id="team-form-title" className="text-xl font-bold text-[#19192f]">
+        <div className="flex items-center justify-between border-b border-ink-200 px-6 py-5">
+          <h2 id="team-form-title" className="text-xl font-bold text-ink-900">
             {title}
           </h2>
 
@@ -99,7 +99,7 @@ export default function TeamFormModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close"
-            className="cursor-pointer rounded-lg p-2 text-[#55556e] hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-lg p-2 text-ink-600 hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -107,7 +107,7 @@ export default function TeamFormModal({
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
           <div>
-            <label htmlFor="team-name" className="text-sm font-bold text-[#19192f]">
+            <label htmlFor="team-name" className="text-sm font-bold text-ink-900">
               Team name
             </label>
             <input
@@ -123,10 +123,10 @@ export default function TeamFormModal({
               autoFocus
               aria-invalid={Boolean(nameError)}
               aria-describedby={nameError ? "team-name-error" : undefined}
-              className={`mt-2 w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-[#19192f] outline-none focus:ring-2 ${
+              className={`mt-2 w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 outline-none focus:ring-2 ${
                 nameError
                   ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-                  : "border-gray-300 focus:border-[#ff6836] focus:ring-[#ff6836]/15"
+                  : "border-ink-300 focus:border-brand-700 focus:ring-brand-500/15"
               }`}
               placeholder="For example, Launch crew"
             />
@@ -141,11 +141,11 @@ export default function TeamFormModal({
             <div className="flex items-center justify-between gap-3">
               <label
                 htmlFor="team-description"
-                className="text-sm font-bold text-[#19192f]"
+                className="text-sm font-bold text-ink-900"
               >
                 Description
               </label>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-ink-400">
                 {description.length}/500
               </span>
             </div>
@@ -163,10 +163,10 @@ export default function TeamFormModal({
               aria-describedby={
                 descriptionError ? "team-description-error" : undefined
               }
-              className={`mt-2 w-full resize-none rounded-lg border bg-white px-3 py-2.5 text-sm text-[#19192f] outline-none focus:ring-2 ${
+              className={`mt-2 w-full resize-none rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 outline-none focus:ring-2 ${
                 descriptionError
                   ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
-                  : "border-gray-300 focus:border-[#ff6836] focus:ring-[#ff6836]/15"
+                  : "border-ink-300 focus:border-brand-700 focus:ring-brand-500/15"
               }`}
               placeholder="What does this team work on?"
             />
@@ -187,19 +187,19 @@ export default function TeamFormModal({
             </p>
           )}
 
-          <div className="flex justify-end gap-3 border-t border-gray-200 pt-5">
+          <div className="flex justify-end gap-3 border-t border-ink-200 pt-5">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="cursor-pointer rounded-lg border border-ink-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="cursor-pointer rounded-lg bg-[#ff6836] px-4 py-2.5 text-sm font-bold text-[#19192f] hover:bg-[#f45a27] disabled:cursor-not-allowed disabled:opacity-60"
+              className="cursor-pointer rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? pendingLabel : submitLabel}
             </button>
