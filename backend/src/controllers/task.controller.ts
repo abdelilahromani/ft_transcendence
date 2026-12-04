@@ -77,8 +77,10 @@ export async function createTask(
       serviceResult.task,
     );
 
-    if (io && serviceResult.notification) {
-      emitNotificationCreated(io, serviceResult.notification);
+    if (io) {
+      for (const notification of serviceResult.notifications) {
+        emitNotificationCreated(io, notification);
+      }
     }
 
     return res.status(201).json({

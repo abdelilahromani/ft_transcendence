@@ -352,6 +352,78 @@ test("task events and recipient notifications reach authorized users", async () 
     assert.equal(memberDeletedEvent.id, createdBody.task.id);
     assert.equal((await memberTaskDeleted).eventType, "TASK_DELETED");
 
+    const memberUnassignedCreated = waitForNotificationEvent(memberSocket);
+    const unassignedCreateResponse = await fetch(`${baseUrl}/api/tasks`, {
+      method: "POST",
+      headers: {
+        cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ title: "Unassigned team task", teamId: team.id }),
+    });
+    assert.equal(unassignedCreateResponse.status, 201);
+    const unassignedBody = (await unassignedCreateResponse.json()) as {
+      task: TaskEvent;
+    };
+    const createdAlert = await memberUnassignedCreated;
+    assert.equal(createdAlert.eventType, "TASK_CREATED");
+    assert.equal(createdAlert.recipientId, member.id);
+
+    const memberUnassignedUpdated = waitForNotificationEvent(memberSocket);
+    const unassignedUpdateResponse = await fetch(
+      `${baseUrl}/api/tasks/${unassignedBody.task.id}`,
+      {
+        method: "PUT",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ title: "Updated unassigned team task" }),
+      },
+    );
+    assert.equal(unassignedUpdateResponse.status, 200);
+    const updatedAlert = await memberUnassignedUpdated;
+    assert.equal(updatedAlert.eventType, "TASK_UPDATED");
+    assert.equal(updatedAlert.recipientId, member.id);
+
+    const noChangeResponse = await fetch(
+      `${baseUrl}/api/tasks/${unassignedBody.task.id}`,
+      {
+        method: "PUT",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ title: "Updated unassigned team task" }),
+      },
+    );
+    assert.equal(noChangeResponse.status, 200);
+    assert.equal(
+      await prisma.notification.count({
+        where: {
+          recipientId: member.id,
+          eventType: { in: ["TASK_CREATED", "TASK_UPDATED"] },
+          targetPath: `/app/teams/${team.id}/tasks`,
+        },
+      }),
+      2,
+    );
+
+    const memberUnassignedDeleted = waitForNotificationEvent(memberSocket);
+    const unassignedDeleteResponse = await fetch(
+      `${baseUrl}/api/tasks/${unassignedBody.task.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}`,
+        },
+      },
+    );
+    assert.equal(unassignedDeleteResponse.status, 200);
+    const deletedAlert = await memberUnassignedDeleted;
+    assert.equal(deletedAlert.eventType, "TASK_DELETED");
+    assert.equal(deletedAlert.recipientId, member.id);
+
     const savedNotifications = await prisma.notification.findMany({
       where: { recipientId: member.id },
       orderBy: { createdAt: "asc" },
@@ -361,8 +433,11 @@ test("task events and recipient notifications reach authorized users", async () 
       [
         "TASK_ASSIGNED",
         "TASK_ASSIGNED",
+        "TASK_CREATED",
+        "TASK_DELETED",
         "TASK_DELETED",
         "TASK_UNASSIGNED",
+        "TASK_UPDATED",
         "TASK_UPDATED",
       ],
     );
