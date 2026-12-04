@@ -1,4 +1,4 @@
-import type { Notification } from "../generated/prisma/client";
+import type { Notification, Prisma } from "../generated/prisma/client";
 import { prisma } from "../utils/prisma";
 import type {
   CreateTaskInput,
@@ -24,6 +24,59 @@ async function isTeamMember(userId: string, teamId: string) {
 async function canManageTasks(userId: string, teamId: string) {
   const access = await getTeamAccessContext(teamId, userId);
   return access?.isTeamAdmin || access?.role === "MANAGER";
+}
+
+type TeamTaskEvent = "TASK_CREATED" | "TASK_UPDATED" | "TASK_DELETED";
+
+async function notifyUnassignedTeam(
+  tx: Prisma.TransactionClient,
+  task: { teamId: string; title: string },
+  actorId: string,
+  eventType: TeamTaskEvent,
+  excludedUserIds: string[] = [],
+): Promise<Notification[]> {
+  const team = await tx.team.findUnique({
+    where: { id: task.teamId },
+    select: {
+      adminId: true,
+      members: { select: { userId: true } },
+    },
+  });
+
+  if (!team) return [];
+
+  const eventText: Record<TeamTaskEvent, { title: string; verb: string }> = {
+    TASK_CREATED: { title: "Task created", verb: "created" },
+    TASK_UPDATED: { title: "Task updated", verb: "updated" },
+    TASK_DELETED: { title: "Task deleted", verb: "deleted" },
+  };
+
+  const recipients = new Set([
+    team.adminId,
+    ...team.members.map((member) => member.userId),
+  ]);
+  const excluded = new Set([actorId, ...excludedUserIds]);
+  const notifications: Notification[] = [];
+
+  for (const recipientId of recipients) {
+    if (excluded.has(recipientId)) continue;
+
+    notifications.push(
+      await createNotificationService(
+        {
+          recipientId,
+          actorId,
+          eventType,
+          title: eventText[eventType].title,
+          body: `Task "${task.title}" was ${eventText[eventType].verb} in your team.`,
+          targetPath: `/app/teams/${task.teamId}/tasks`,
+        },
+        tx,
+      ),
+    );
+  }
+
+  return notifications;
 }
 
 async function getAccessibleTask(id: string, userId: string) {
@@ -106,7 +159,7 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
     }
   }
 
-  const { task, notification } = await prisma.$transaction(async (tx) => {
+  const { task, notifications } = await prisma.$transaction(async (tx) => {
     const task = await tx.task.create({
       data: {
         title: data.title,
@@ -119,9 +172,12 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
       },
     });
 
-    const notification =
-      task.assigneeId && task.assigneeId !== userId
-        ? await createNotificationService(
+    const notifications: Notification[] = [];
+
+    if (task.assigneeId) {
+      if (task.assigneeId !== userId) {
+        notifications.push(
+          await createNotificationService(
             {
               recipientId: task.assigneeId,
               actorId: userId,
@@ -131,13 +187,19 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
               targetPath: "/app/tasks",
             },
             tx,
-          )
-        : null;
+          ),
+        );
+      }
+    } else {
+      notifications.push(
+        ...(await notifyUnassignedTeam(tx, task, userId, "TASK_CREATED")),
+      );
+    }
 
-    return { task, notification };
+    return { task, notifications };
   });
 
-  return { success: true as const, task, notification };
+  return { success: true as const, task, notifications };
 }
 
 export async function getTasksService(userId: string, query: TasksQueryInput) {
@@ -443,6 +505,18 @@ export async function updateTaskService(
       );
     }
 
+    if (!task.assigneeId && (assignmentChanged || detailsChanged)) {
+      notifications.push(
+        ...(await notifyUnassignedTeam(
+          tx,
+          task,
+          userId,
+          "TASK_UPDATED",
+          existingTask.assigneeId ? [existingTask.assigneeId] : [],
+        )),
+      );
+    }
+
     return { task, notifications };
   });
 
@@ -489,6 +563,10 @@ export async function deleteTaskService(id: string, userId: string) {
           },
           tx,
         ),
+      );
+    } else if (!task.assigneeId) {
+      notifications.push(
+        ...(await notifyUnassignedTeam(tx, task, userId, "TASK_DELETED")),
       );
     }
 
