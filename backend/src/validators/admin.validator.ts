@@ -11,8 +11,6 @@ export const adminUsersQueryValidator = z.strictObject({
       GlobalRole.SUPER_ADMIN,
       GlobalRole.ADMIN,
       GlobalRole.USER,
-      GlobalRole.MODERATOR,
-      GlobalRole.GUEST,
     ])
     .optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -40,8 +38,6 @@ export const updateAdminUserRoleValidator = z.strictObject({
   globalRole: z.enum([
     GlobalRole.ADMIN,
     GlobalRole.USER,
-    GlobalRole.MODERATOR,
-    GlobalRole.GUEST,
   ]),
 });
 

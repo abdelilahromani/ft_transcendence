@@ -59,17 +59,11 @@ test("only ADMIN and SUPER_ADMIN accounts can create a team", async () => {
 
   try {
     const admin = await createUser("creation_admin", GlobalRole.ADMIN);
+    const systemAdmin = await createUser("creation_system", GlobalRole.SUPER_ADMIN);
     const user = await createUser("creation_user", GlobalRole.USER);
-    const moderator = await createUser(
-      "creation_moderator",
-      GlobalRole.MODERATOR,
-    );
-    const guest = await createUser("creation_guest", GlobalRole.GUEST);
 
-    for (const account of [user, moderator, guest]) {
-      const response = await request(account.id, { name: "Forbidden team" });
-      assert.equal(response.status, 403);
-    }
+    const forbidden = await request(user.id, { name: "Forbidden team" });
+    assert.equal(forbidden.status, 403);
 
     await assert.rejects(
       createTeamService(user.id, { name: "Service bypass" }),
@@ -78,7 +72,14 @@ test("only ADMIN and SUPER_ADMIN accounts can create a team", async () => {
 
     const invalid = await request(admin.id, { name: "" });
     assert.equal(invalid.status, 400);
-    assert.ok(invalid.body.errors.name);
+    assert.ok(invalid.body.errors.fieldErrors.name);
+
+    const createdBySystem = await request(systemAdmin.id, {
+      name: `System Admin team ${suffix}`,
+    });
+    assert.equal(createdBySystem.status, 201);
+    teamIds.push(createdBySystem.body.id);
+    assert.equal(createdBySystem.body.adminId, systemAdmin.id);
 
     const created = await request(admin.id, {
       name: `Admin team ${suffix}`,

@@ -60,17 +60,19 @@ test("System Admin global-role management enforces secure transitions", async ()
     const firstAdmin = await createUser("role_first_admin", GlobalRole.SUPER_ADMIN);
     const secondAdmin = await createUser("role_second_admin", GlobalRole.SUPER_ADMIN);
     const user = await createUser("role_user", GlobalRole.USER);
-    const moderator = await createUser("role_moderator", GlobalRole.MODERATOR);
-    const guest = await createUser("role_guest", GlobalRole.GUEST);
-
     assert.equal(
-      (await changeRole(user.id, guest.id, GlobalRole.USER)).status,
+      (await changeRole(user.id, secondAdmin.id, GlobalRole.USER)).status,
       403,
     );
     assert.equal(
       (await changeRole(firstAdmin.id, user.id, "SUPER_ADMIN")).status,
       400,
     );
+    for (const retiredRole of ["MODERATOR", "GUEST"]) {
+      const result = await changeRole(firstAdmin.id, user.id, retiredRole);
+      assert.equal(result.status, 400);
+      assert.ok(result.body.errors.fieldErrors.globalRole);
+    }
     assert.equal(
       (await changeRole(firstAdmin.id, randomUUID(), GlobalRole.USER)).status,
       404,
@@ -94,18 +96,10 @@ test("System Admin global-role management enforces secure transitions", async ()
 
     const unchanged = await changeRole(
       firstAdmin.id,
-      moderator.id,
-      GlobalRole.MODERATOR,
+      user.id,
+      GlobalRole.USER,
     );
     assert.equal(unchanged.status, 409);
-
-    const legacyTransition = await changeRole(
-      firstAdmin.id,
-      guest.id,
-      GlobalRole.MODERATOR,
-    );
-    assert.equal(legacyTransition.status, 200);
-    assert.equal(legacyTransition.body.globalRole, GlobalRole.MODERATOR);
 
     const selfDemotion = await changeRole(
       firstAdmin.id,

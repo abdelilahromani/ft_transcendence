@@ -31,16 +31,12 @@ const roleFilters: RoleFilter[] = [
   "SUPER_ADMIN",
   "ADMIN",
   "USER",
-  "MODERATOR",
-  "GUEST",
 ];
 
 const roleStyles: Record<AdminUserGlobalRole, string> = {
   SUPER_ADMIN: "border-ink-300 bg-ink-900 text-white",
   ADMIN: "border-brand-200 bg-brand-50 text-brand-700",
   USER: "border-ink-200 bg-ink-50 text-ink-600",
-  MODERATOR: "border-blue-200 bg-blue-50 text-blue-700",
-  GUEST: "border-purple-200 bg-purple-50 text-purple-700",
 };
 
 export default function AdminUsersPanel() {
@@ -452,7 +448,7 @@ function ManageUserModal({
               aria-describedby={roleError ? "global-role-error" : undefined}
               className="mt-4 flex flex-wrap gap-2"
             >
-              {(["SUPER_ADMIN", "ADMIN", "USER", "MODERATOR", "GUEST"] as const).map(
+              {(["SUPER_ADMIN", "ADMIN", "USER"] as const).map(
                 (role) => (
                   <button
                     key={role}

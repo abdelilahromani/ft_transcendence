@@ -57,11 +57,7 @@ test("only System Admins can list and filter Admin access requests", async () =>
 
   try {
     const admin = await createUser("list_admin", GlobalRole.SUPER_ADMIN);
-    const moderator = await createUser(
-      "list_moderator",
-      GlobalRole.MODERATOR,
-    );
-    const guest = await createUser("list_guest", GlobalRole.GUEST);
+    const teamAdmin = await createUser("list_team_admin", GlobalRole.ADMIN);
     const pendingUser = await createUser("list_pending", GlobalRole.USER);
     const rejectedUser = await createUser("list_rejected", GlobalRole.USER);
     const cancelledUser = await createUser("list_cancelled", GlobalRole.USER);
@@ -104,7 +100,7 @@ test("only System Admins can list and filter Admin access requests", async () =>
     });
 
     assert.equal((await list()).status, 401);
-    for (const denied of [pendingUser, moderator, guest]) {
+    for (const denied of [pendingUser, teamAdmin]) {
       assert.equal((await list(denied.id)).status, 403);
     }
 

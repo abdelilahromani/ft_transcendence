@@ -1,9 +1,6 @@
-export type AdminUserGlobalRole =
-  | "SUPER_ADMIN"
-  | "ADMIN"
-  | "USER"
-  | "MODERATOR"
-  | "GUEST";
+import type { AuthUser } from "../utils/authApi";
+
+export type AdminUserGlobalRole = AuthUser["globalRole"];
 
 export type AdminUser = {
   id: string;

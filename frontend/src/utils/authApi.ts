@@ -23,7 +23,7 @@ export type AuthUser = {
   username: string;
   email: string;
   avatarUrl: string | null;
-  globalRole: "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "USER" | "GUEST";
+  globalRole: "SUPER_ADMIN" | "ADMIN" | "USER";
 };
 
 export const authKeys = {

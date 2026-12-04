@@ -42,12 +42,6 @@ test("only USER accounts can create one pending Admin access request", async () 
       "request_system_admin",
       GlobalRole.SUPER_ADMIN,
     );
-    const moderator = await createUser(
-      "request_moderator",
-      GlobalRole.MODERATOR,
-    );
-    const guest = await createUser("request_guest", GlobalRole.GUEST);
-
     await assert.rejects(
       createAdminAccessRequestService(user.id, { reason: "   " }),
       AdminAccessRequestReasonRequiredError,
@@ -111,7 +105,7 @@ test("only USER accounts can create one pending Admin access request", async () 
       AdminAccessRequestStatus.PENDING,
     );
 
-    for (const account of [systemAdmin, admin, moderator, guest]) {
+    for (const account of [systemAdmin, admin]) {
       await assert.rejects(
         createAdminAccessRequestService(account.id, {
           reason: "Not an eligible USER account",

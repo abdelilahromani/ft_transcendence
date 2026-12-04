@@ -70,14 +70,10 @@ test("admin user API respects global roles", async () => {
 
   try {
     const admin = await createUser("admin", suffix, GlobalRole.SUPER_ADMIN);
-    const moderator = await createUser(
-      "moderator",
-      suffix,
-      GlobalRole.MODERATOR,
-    );
+    const adminAccount = await createUser("team_admin", suffix, GlobalRole.ADMIN);
     const normalUser = await createUser("user", suffix, GlobalRole.USER);
-    const guest = await createUser("guest", suffix, GlobalRole.GUEST);
-    users.push(admin, moderator, normalUser, guest);
+    const teamMember = await createUser("team_member", suffix, GlobalRole.USER);
+    users.push(admin, adminAccount, normalUser, teamMember);
 
     const noAuth = await request("/api/admin/users");
     assert.equal(noAuth.status, 401);
@@ -87,14 +83,11 @@ test("admin user API respects global roles", async () => {
     assert(adminList.body.users.some((user: TestUser) => user.id === admin.id));
     assert.equal("passwordHash" in adminList.body.users[0], false);
 
-    const moderatorList = await request("/api/admin/users", moderator.id);
-    assert.equal(moderatorList.status, 403);
+    const teamAdminList = await request("/api/admin/users", adminAccount.id);
+    assert.equal(teamAdminList.status, 403);
 
     const userList = await request("/api/admin/users", normalUser.id);
     assert.equal(userList.status, 403);
-
-    const guestList = await request("/api/admin/users", guest.id);
-    assert.equal(guestList.status, 403);
 
     const adminDetails = await request(
       `/api/admin/users/${normalUser.id}`,
@@ -104,11 +97,11 @@ test("admin user API respects global roles", async () => {
     assert.equal(adminDetails.body.username, normalUser.username);
     assert.equal("passwordHash" in adminDetails.body, false);
 
-    const moderatorDetails = await request(
+    const teamAdminDetails = await request(
       `/api/admin/users/${normalUser.id}`,
-      moderator.id,
+      adminAccount.id,
     );
-    assert.equal(moderatorDetails.status, 403);
+    assert.equal(teamAdminDetails.status, 403);
 
     const invalidId = await request("/api/admin/users/not-a-uuid", admin.id);
     assert.equal(invalidId.status, 400);
@@ -119,15 +112,15 @@ test("admin user API respects global roles", async () => {
     );
     assert.equal(missingUser.status, 404);
 
-    const moderatorUpdate = await request(
+    const teamAdminUpdate = await request(
       `/api/admin/users/${normalUser.id}`,
-      moderator.id,
+      adminAccount.id,
       {
         method: "PATCH",
-        body: { globalRole: GlobalRole.MODERATOR },
+        body: { username: `forbidden_${suffix}` },
       },
     );
-    assert.equal(moderatorUpdate.status, 403);
+    assert.equal(teamAdminUpdate.status, 403);
 
     const updatedUser = await request(
       `/api/admin/users/${normalUser.id}`,
@@ -146,22 +139,22 @@ test("admin user API respects global roles", async () => {
     assert.equal("passwordHash" in updatedUser.body, false);
 
     const updatedRole = await request(
-      `/api/admin/users/${normalUser.id}/role`,
+      `/api/admin/users/${adminAccount.id}/role`,
       admin.id,
       {
         method: "PATCH",
-        body: { globalRole: GlobalRole.MODERATOR },
+        body: { globalRole: GlobalRole.USER },
       },
     );
     assert.equal(updatedRole.status, 200);
-    assert.equal(updatedRole.body.globalRole, GlobalRole.MODERATOR);
+    assert.equal(updatedRole.body.globalRole, GlobalRole.USER);
 
     const duplicateEmail = await request(
       `/api/admin/users/${normalUser.id}`,
       admin.id,
       {
         method: "PATCH",
-        body: { email: `${guest.username}@test.local` },
+        body: { email: `${teamMember.username}@test.local` },
       },
     );
     assert.equal(duplicateEmail.status, 409);
@@ -226,7 +219,7 @@ test("admin user API respects global roles", async () => {
               role: TeamRole.MEMBER,
             },
             {
-              userId: guest.id,
+              userId: teamMember.id,
               role: TeamRole.MEMBER,
             },
           ],
@@ -236,22 +229,22 @@ test("admin user API respects global roles", async () => {
     });
     teamId = team.id;
 
-    const teamAdminToGuest = await request(
+    const teamAdminDemotion = await request(
       `/api/admin/users/${normalUser.id}/role`,
       admin.id,
       {
         method: "PATCH",
-        body: { globalRole: GlobalRole.GUEST },
+        body: { globalRole: GlobalRole.USER },
       },
     );
-    assert.equal(teamAdminToGuest.status, 409);
+    assert.equal(teamAdminDemotion.status, 409);
 
-    const moderatorDelete = await request(
-      `/api/admin/users/${guest.id}`,
-      moderator.id,
+    const memberDeleteDenied = await request(
+      `/api/admin/users/${teamMember.id}`,
+      adminAccount.id,
       { method: "DELETE" },
     );
-    assert.equal(moderatorDelete.status, 403);
+    assert.equal(memberDeleteDenied.status, 403);
 
     const selfDelete = await request(
       `/api/admin/users/${admin.id}`,
@@ -310,23 +303,23 @@ test("admin user API respects global roles", async () => {
     );
     assert.equal(secondAdminDelete.status, 204);
 
-    const guestDelete = await request(
-      `/api/admin/users/${guest.id}`,
+    const memberDelete = await request(
+      `/api/admin/users/${teamMember.id}`,
       admin.id,
       { method: "DELETE" },
     );
-    assert.equal(guestDelete.status, 204);
+    assert.equal(memberDelete.status, 204);
 
-    const deletedGuest = await prisma.user.findUnique({
-      where: { id: guest.id },
+    const deletedMember = await prisma.user.findUnique({
+      where: { id: teamMember.id },
     });
-    assert.equal(deletedGuest, null);
+    assert.equal(deletedMember, null);
 
     const deletedMembership = await prisma.teamMember.findUnique({
       where: {
         teamId_userId: {
           teamId,
-          userId: guest.id,
+          userId: teamMember.id,
         },
       },
     });

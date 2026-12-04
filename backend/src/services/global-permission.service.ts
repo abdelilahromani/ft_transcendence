@@ -30,22 +30,6 @@ const GLOBAL_PERMISSION_MATRIX = {
     canManagePlatformUsers: false,
     canCreateTeams: false,
   }),
-  // MODERATOR and GUEST are legacy roles. They do not participate in the
-  // ADMIN-request workflow and receive no new global permissions here.
-  [GlobalRole.MODERATOR]: Object.freeze({
-    canRequestAdminAccess: false,
-    canAccessAdminConsole: false,
-    canReviewAdminAccessRequests: false,
-    canManagePlatformUsers: false,
-    canCreateTeams: false,
-  }),
-  [GlobalRole.GUEST]: Object.freeze({
-    canRequestAdminAccess: false,
-    canAccessAdminConsole: false,
-    canReviewAdminAccessRequests: false,
-    canManagePlatformUsers: false,
-    canCreateTeams: false,
-  }),
 } satisfies Record<GlobalRole, GlobalPermissions>;
 
 export function getGlobalPermissions(

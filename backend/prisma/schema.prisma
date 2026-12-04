@@ -28,8 +28,6 @@ enum GlobalRole {
   SUPER_ADMIN
   ADMIN
   USER
-  MODERATOR
-  GUEST
 }
 
 enum AdminAccessRequestStatus {

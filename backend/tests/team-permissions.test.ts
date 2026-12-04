@@ -86,11 +86,7 @@ test("team API applies global and team permissions together", async () => {
     );
     const manager = await createUser("permission_manager", suffix);
     const member = await createUser("permission_member", suffix);
-    const guest = await createUser(
-      "permission_guest",
-      suffix,
-      GlobalRole.GUEST,
-    );
+    const secondMember = await createUser("permission_member_two", suffix);
     const candidate = await createUser("permission_candidate", suffix);
     const admin = await createUser(
       "permission_admin",
@@ -102,20 +98,16 @@ test("team API applies global and team permissions together", async () => {
       suffix,
       GlobalRole.ADMIN,
     );
-    const moderator = await createUser(
-      "permission_moderator",
-      suffix,
-      GlobalRole.MODERATOR,
-    );
+    const outsider = await createUser("permission_outsider", suffix);
     users.push(
       teamAdmin,
       manager,
       member,
-      guest,
+      secondMember,
       candidate,
       admin,
       adminMember,
-      moderator,
+      outsider,
     );
 
     const team = await prisma.team.create({
@@ -127,7 +119,7 @@ test("team API applies global and team permissions together", async () => {
           create: [
             { userId: manager.id, role: TeamRole.MANAGER },
             { userId: member.id, role: TeamRole.MEMBER },
-            { userId: guest.id, role: TeamRole.MEMBER },
+            { userId: secondMember.id, role: TeamRole.MEMBER },
             { userId: adminMember.id, role: TeamRole.MEMBER },
           ],
         },
@@ -139,12 +131,12 @@ test("team API applies global and team permissions together", async () => {
     const teamPath = `/api/teams/${teamId}`;
     const membersPath = `${teamPath}/members`;
 
-    for (const user of [teamAdmin, manager, member, guest, adminMember]) {
+    for (const user of [teamAdmin, manager, member, secondMember, adminMember]) {
       const details = await request("GET", teamPath, user.id);
       assert.equal(details.status, 200);
     }
 
-    for (const user of [admin, moderator]) {
+    for (const user of [admin, outsider]) {
       const details = await request("GET", teamPath, user.id);
       assert.equal(details.status, 403);
 
@@ -154,20 +146,20 @@ test("team API applies global and team permissions together", async () => {
       assert.equal(update.status, 403);
     }
 
-    const guestWrites = [
-      request("POST", "/api/teams", guest.id, { name: "Guest team" }),
-      request("PATCH", teamPath, guest.id, { name: "Guest update" }),
-      request("DELETE", teamPath, guest.id),
-      request("POST", `${teamPath}/invitations`, guest.id, {
+    const secondMemberWrites = [
+      request("POST", "/api/teams", secondMember.id, { name: "Member team" }),
+      request("PATCH", teamPath, secondMember.id, { name: "Member update" }),
+      request("DELETE", teamPath, secondMember.id),
+      request("POST", `${teamPath}/invitations`, secondMember.id, {
         inviteeId: candidate.id,
       }),
-      request("PATCH", `${membersPath}/${member.id}`, guest.id, {
+      request("PATCH", `${membersPath}/${member.id}`, secondMember.id, {
         role: TeamRole.MANAGER,
       }),
-      request("DELETE", `${membersPath}/${member.id}`, guest.id),
+      request("DELETE", `${membersPath}/${member.id}`, secondMember.id),
     ];
 
-    for (const response of await Promise.all(guestWrites)) {
+    for (const response of await Promise.all(secondMemberWrites)) {
       assert.equal(response.status, 403);
     }
 
@@ -239,7 +231,7 @@ test("team API applies global and team permissions together", async () => {
     });
     assert.deepEqual(
       new Set(updatedTeamAlerts.map((alert) => alert.recipientId)),
-      new Set([manager.id, member.id, guest.id, adminMember.id, candidate.id]),
+      new Set([manager.id, member.id, secondMember.id, adminMember.id, candidate.id]),
     );
     const unchangedTeam = await request("PATCH", teamPath, teamAdmin.id, {
       name: teamAdminUpdate.body.name,
@@ -269,7 +261,7 @@ test("team API applies global and team permissions together", async () => {
     });
     assert.deepEqual(
       new Set(deletedTeamAlerts.map((alert) => alert.recipientId)),
-      new Set([manager.id, member.id, guest.id, adminMember.id, candidate.id]),
+      new Set([manager.id, member.id, secondMember.id, adminMember.id, candidate.id]),
     );
     teamId = undefined;
   } finally {

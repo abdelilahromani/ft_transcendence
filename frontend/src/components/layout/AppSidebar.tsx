@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import SidebarLink from "./SidebarLink";
 import {
   Bell,
+  ChevronDown,
   CodeXml,
   Home,
   History,
@@ -42,6 +44,7 @@ export default function AppSidebar({
   desktopCollapsed,
   onToggleDesktop,
 }: AppSidebarProps) {
+  const [manageOpen, setManageOpen] = useState(true);
   const { data: currentUser } = useCurrentUser();
   useSynchronizeAdminAccessPermissions(currentUser);
   const { data: teams = [], isPending, isError } = useTeams();
@@ -183,20 +186,6 @@ export default function AppSidebar({
           label="People"
           compact={desktopCollapsed}
         />
-        {globalPermissions.canAccessAdminConsole && (
-          <SidebarLink
-            to="/app/admin"
-            icon={ShieldCheck}
-            label="Admin Console"
-            badge={
-              globalPermissions.canReviewAdminAccessRequests
-                ? pendingAdminRequests?.pagination.total
-                : undefined
-            }
-            badgeLabel="pending Admin access requests"
-            compact={desktopCollapsed}
-          />
-        )}
         <TeamsSection
           teams={teams}
           conversations={conversations}
@@ -205,7 +194,49 @@ export default function AppSidebar({
           compact={desktopCollapsed}
           onNavigate={onCloseMobile}
         />
-        <SidebarLink to="/app/developer" icon={CodeXml} label="Developer" compact={desktopCollapsed} />
+        <section className={`mt-6 peer-data-[empty=true]/teams:mt-0 ${desktopCollapsed ? "lg:mt-0" : ""}`}>
+          <button
+            type="button"
+            aria-expanded={manageOpen}
+            aria-controls="sidebar-manage-links"
+            onClick={() => setManageOpen((open) => !open)}
+            className={`mb-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-ink-100 ${desktopCollapsed ? "lg:hidden" : ""}`}
+          >
+            <ChevronDown
+              size={13}
+              aria-hidden="true"
+              className={`text-ink-400 transition-transform ${manageOpen ? "" : "-rotate-90"}`}
+            />
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-500">
+              Manage
+            </span>
+          </button>
+          <div
+            id="sidebar-manage-links"
+            className={`space-y-1 ${manageOpen ? "" : desktopCollapsed ? "hidden lg:block" : "hidden"}`}
+          >
+            {globalPermissions.canAccessAdminConsole && (
+              <SidebarLink
+                to="/app/admin"
+                icon={ShieldCheck}
+                label="Administration"
+                badge={
+                  globalPermissions.canReviewAdminAccessRequests
+                    ? pendingAdminRequests?.pagination.total
+                    : undefined
+                }
+                badgeLabel="pending Admin access requests"
+                compact={desktopCollapsed}
+              />
+            )}
+            <SidebarLink
+              to="/app/developer"
+              icon={CodeXml}
+              label="Developer"
+              compact={desktopCollapsed}
+            />
+          </div>
+        </section>
       </nav>
       {desktopCollapsed && (
         <div className="hidden justify-center border-t border-ink-200 p-2 lg:flex">
