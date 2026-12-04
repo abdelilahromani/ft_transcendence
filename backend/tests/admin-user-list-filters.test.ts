@@ -59,25 +59,19 @@ test("only System Admins can list, search, and filter platform users", async () 
     );
     const userOne = await createUser("platform_alpha", GlobalRole.USER);
     const userTwo = await createUser("platform_beta", GlobalRole.USER);
-    const moderator = await createUser(
-      "platform_moderator",
-      GlobalRole.MODERATOR,
-    );
-    const guest = await createUser("platform_guest", GlobalRole.GUEST);
-
     assert.equal((await list()).status, 401);
-    for (const denied of [secondAdmin, userOne, moderator, guest]) {
+    for (const denied of [secondAdmin, userOne]) {
       assert.equal((await list(denied.id)).status, 403);
     }
 
     assert.equal((await list(admin.id)).status, 200);
     const all = await list(admin.id, `?search=${suffix}`);
     assert.equal(all.status, 200);
-    assert.equal(all.body.users.length, 6);
+    assert.equal(all.body.users.length, 4);
     assert.deepEqual(all.body.pagination, {
       page: 1,
       limit: 20,
-      total: 6,
+      total: 4,
       totalPages: 1,
     });
     assert.equal(
@@ -127,16 +121,14 @@ test("only System Admins can list, search, and filter platform users", async () 
     assert.deepEqual(sorted.body.pagination, {
       page: 2,
       limit: 2,
-      total: 6,
-      totalPages: 3,
+      total: 4,
+      totalPages: 2,
     });
     const expectedOrder = [
       admin.username,
       secondAdmin.username,
       userOne.username,
       userTwo.username,
-      moderator.username,
-      guest.username,
     ].sort();
     assert.deepEqual(
       sorted.body.users.map((user: { username: string }) => user.username),
@@ -145,6 +137,8 @@ test("only System Admins can list, search, and filter platform users", async () 
 
     for (const invalidQuery of [
       "?globalRole=OWNER",
+      "?globalRole=MODERATOR",
+      "?globalRole=GUEST",
       "?page=0",
       "?limit=101",
       "?search=",

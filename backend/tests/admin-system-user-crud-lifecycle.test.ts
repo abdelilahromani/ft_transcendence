@@ -68,7 +68,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
       GlobalRole.SUPER_ADMIN,
     );
     const normalUser = await createUser("crud_normal_user", GlobalRole.USER);
-    const managedUser = await createUser("crud_managed_user", GlobalRole.USER);
+    const managedUser = await createUser("crud_managed_user", GlobalRole.ADMIN);
 
     const protectedOperations = [
       { path: "/users", method: "GET" as const },
@@ -81,7 +81,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
       {
         path: `/users/${managedUser.id}/role`,
         method: "PATCH" as const,
-        body: { globalRole: GlobalRole.MODERATOR },
+        body: { globalRole: GlobalRole.USER },
       },
       { path: `/users/${managedUser.id}`, method: "DELETE" as const },
     ];
@@ -121,7 +121,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     });
     assert.equal(details.status, 200);
     assert.equal(details.body.id, managedUser.id);
-    assert.equal(details.body.globalRole, GlobalRole.USER);
+    assert.equal(details.body.globalRole, GlobalRole.ADMIN);
     assert.equal("passwordHash" in details.body, false);
 
     const updatedUsername = `crud_updated_${suffix}`;
@@ -137,7 +137,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     assert.equal(updated.status, 200);
     assert.equal(updated.body.username, updatedUsername);
     assert.equal(updated.body.email, updatedEmail);
-    assert.equal(updated.body.globalRole, GlobalRole.USER);
+    assert.equal(updated.body.globalRole, GlobalRole.ADMIN);
     assert.equal("notification" in updated.body, false);
     assert.equal(
       await prisma.notification.count({
@@ -153,10 +153,10 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     const roleChanged = await api(`/users/${managedUser.id}/role`, {
       userId: firstAdmin.id,
       method: "PATCH",
-      body: { globalRole: GlobalRole.MODERATOR },
+      body: { globalRole: GlobalRole.USER },
     });
     assert.equal(roleChanged.status, 200);
-    assert.equal(roleChanged.body.globalRole, GlobalRole.MODERATOR);
+    assert.equal(roleChanged.body.globalRole, GlobalRole.USER);
     assert.equal(
       await prisma.notification.count({
         where: {
@@ -171,7 +171,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     const unchangedRole = await api(`/users/${managedUser.id}/role`, {
       userId: firstAdmin.id,
       method: "PATCH",
-      body: { globalRole: GlobalRole.MODERATOR },
+      body: { globalRole: GlobalRole.USER },
     });
     assert.equal(unchangedRole.status, 409);
     assert.equal(

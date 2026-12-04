@@ -48,9 +48,9 @@ test("register API", async () => {
     assert.equal(created.body.passwordHash, undefined);
 
     for (const attemptedRole of [
-      GlobalRole.MODERATOR,
-      GlobalRole.GUEST,
-      GlobalRole.USER,
+      "MODERATOR",
+      "GUEST",
+      GlobalRole.SUPER_ADMIN,
     ]) {
       const roleLabel = attemptedRole.toLowerCase();
       const attemptedRoleEmail = `${roleLabel}_${suffix}@test.local`;

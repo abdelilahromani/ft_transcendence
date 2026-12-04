@@ -1,15 +1,12 @@
+import type { AuthUser } from "../utils/authApi";
+
 export type AdminAccessRequestStatus =
   | "PENDING"
   | "APPROVED"
   | "REJECTED"
   | "CANCELLED";
 
-export type AdminAccessRequesterGlobalRole =
-  | "SUPER_ADMIN"
-  | "ADMIN"
-  | "USER"
-  | "MODERATOR"
-  | "GUEST";
+export type AdminAccessRequesterGlobalRole = AuthUser["globalRole"];
 
 export type AdminAccessRequester = {
   id: string;

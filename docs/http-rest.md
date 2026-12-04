@@ -124,7 +124,7 @@ Task operations are `GET/POST /tasks`, then `GET/PUT/DELETE /tasks/:id`. Query f
 
 ### Administration and API keys
 
-Admin user routes require JWT, user loading, and ADMIN/MODERATOR role; mutations are further restricted as declared in [`admin.routes.ts`](../backend/src/routes/admin.routes.ts).
+Admin user routes require an authenticated `SUPER_ADMIN` account. See [`admin.routes.ts`](../backend/src/routes/admin.routes.ts) for the route guards.
 
 API-key management at `/api-key` requires the JWT session and uses `req.auth.userId` to get, create, regenerate, or revoke the current user's key. Public task API-key verification at `/public/tasks` uses a Bearer key and rate limiting.
 

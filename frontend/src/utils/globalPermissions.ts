@@ -38,8 +38,6 @@ const GLOBAL_PERMISSION_MATRIX = {
     canManagePlatformUsers: false,
     canCreateTeams: false,
   }),
-  MODERATOR: NO_GLOBAL_PERMISSIONS,
-  GUEST: NO_GLOBAL_PERMISSIONS,
 } satisfies Record<AuthUser["globalRole"], GlobalPermissions>;
 
 export function getGlobalPermissions(

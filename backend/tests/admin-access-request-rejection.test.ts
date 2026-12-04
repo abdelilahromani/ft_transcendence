@@ -71,10 +71,7 @@ test("a System Admin rejects a pending request with reviewer information", async
       "rejection_second_admin",
       GlobalRole.SUPER_ADMIN,
     );
-    const moderator = await createUser(
-      "rejection_moderator",
-      GlobalRole.MODERATOR,
-    );
+    const teamAdmin = await createUser("rejection_team_admin", GlobalRole.ADMIN);
     const requester = await createUser("rejection_requester", GlobalRole.USER);
     const noNoteRequester = await createUser(
       "rejection_no_note",
@@ -95,7 +92,7 @@ test("a System Admin rejects a pending request with reviewer information", async
       403,
     );
     assert.equal(
-      (await review("reject", request.id, moderator.id)).status,
+      (await review("reject", request.id, teamAdmin.id)).status,
       403,
     );
     assert.equal(

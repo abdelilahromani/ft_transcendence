@@ -55,19 +55,8 @@ test("global permissions separate SUPER_ADMIN, ADMIN, and USER accounts", () => 
   assert.equal(canCreateTeams(GlobalRole.USER), false);
 });
 
-test("legacy global roles receive no advanced-permission capabilities", () => {
-  for (const role of [GlobalRole.MODERATOR, GlobalRole.GUEST]) {
-    assert.equal(isSystemAdmin(role), false);
-    assert.equal(canRequestAdminAccess(role), false);
-    assert.equal(canAccessAdminConsole(role), false);
-    assert.equal(canReviewAdminAccessRequests(role), false);
-    assert.equal(canManagePlatformUsers(role), false);
-    assert.equal(canCreateTeams(role), false);
-    assert.equal(
-      Object.values(getGlobalPermissions(role)).some(Boolean),
-      false,
-    );
-  }
+test("only supported global roles are defined", () => {
+  assert.deepEqual(Object.values(GlobalRole).sort(), ["ADMIN", "SUPER_ADMIN", "USER"]);
 });
 
 test("the centralized permission matrix cannot be mutated at runtime", () => {

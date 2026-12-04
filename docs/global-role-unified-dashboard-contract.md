@@ -26,10 +26,8 @@ The scopes can overlap: for example, an account may be a global `USER` and a
   privileges.
 - Logging in never replaces the role already stored for an existing account.
 
-`MODERATOR` and `GUEST` currently exist in the Prisma enum, but they are not
-part of this new request-and-approval workflow and must not appear as public
-registration choices. Their migration or removal is a separate audited task;
-they must not be removed implicitly while implementing this contract.
+The migration converts legacy `MODERATOR` and `GUEST` accounts to `USER` and
+preserves their team memberships. These accounts can now request Admin access.
 
 ### Team roles
 
@@ -130,7 +128,6 @@ not grant access.
 - Changing team invitation, membership-history, task, chat, or socket behavior.
 - Granting team access solely because an account is a global `ADMIN`.
 - Using team `MANAGER` as a platform-administration role.
-- Removing legacy `MODERATOR` or `GUEST` data without a dedicated migration.
 
 ## Acceptance criteria
 

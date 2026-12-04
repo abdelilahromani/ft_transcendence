@@ -95,8 +95,8 @@ test("team membership API respects team roles", async () => {
     const member = await createUser("member", suffix);
     const newMember = await createUser("new_member", suffix);
     const outsider = await createUser("outsider", suffix);
-    const guest = await createUser("guest", suffix, GlobalRole.GUEST);
-    users.push(teamAdmin, manager, member, newMember, outsider, guest);
+    const secondMember = await createUser("second_member", suffix);
+    users.push(teamAdmin, manager, member, newMember, outsider, secondMember);
 
     const team = await prisma.team.create({
       data: {
@@ -112,7 +112,7 @@ test("team membership API respects team roles", async () => {
       data: [
         { teamId, userId: manager.id, role: TeamRole.MANAGER },
         { teamId, userId: member.id, role: TeamRole.MEMBER },
-        { teamId, userId: guest.id, role: TeamRole.MEMBER },
+        { teamId, userId: secondMember.id, role: TeamRole.MEMBER },
       ],
     });
 
@@ -157,13 +157,13 @@ test("team membership API respects team roles", async () => {
     assert.equal(list.status, 200);
     assert.equal(list.body.members.length, 3);
 
-    const guestList = await request("GET", membersPath, guest.id);
-    assert.equal(guestList.status, 200);
+    const secondMemberList = await request("GET", membersPath, secondMember.id);
+    assert.equal(secondMemberList.status, 200);
 
-    const guestCreate = await request("POST", "/api/teams", guest.id, {
-      name: "Guest team",
+    const secondMemberCreate = await request("POST", "/api/teams", secondMember.id, {
+      name: "Member team",
     });
-    assert.equal(guestCreate.status, 403);
+    assert.equal(secondMemberCreate.status, 403);
 
     const outsiderList = await request("GET", membersPath, outsider.id);
     assert.equal(outsiderList.status, 403);
@@ -508,7 +508,7 @@ test("team membership API respects team roles", async () => {
     const membershipsBeforeLeaving = await prisma.teamMember.findMany({
       where: {
         teamId,
-        userId: { in: [manager.id, member.id, guest.id] },
+        userId: { in: [manager.id, member.id, secondMember.id] },
       },
       select: {
         userId: true,
@@ -539,24 +539,24 @@ test("team membership API respects team roles", async () => {
     );
     assert.equal(memberLeave.status, 204);
 
-    const guestLeave = await request(
+    const secondMemberLeave = await request(
       "DELETE",
       `${membersPath}/me`,
-      guest.id,
+      secondMember.id,
     );
-    assert.equal(guestLeave.status, 204);
+    assert.equal(secondMemberLeave.status, 204);
 
     const leaveAlerts = await prisma.notification.findMany({
       where: {
         recipientId: teamAdmin.id,
         eventType: "TEAM_MEMBER_LEFT",
-        actorId: { in: [manager.id, guest.id] },
+        actorId: { in: [manager.id, secondMember.id] },
       },
       select: { actorId: true },
     });
     assert.deepEqual(
       new Set(leaveAlerts.map((alert) => alert.actorId)),
-      new Set([manager.id, guest.id]),
+      new Set([manager.id, secondMember.id]),
     );
 
     const leaveEndedAt = new Date();
@@ -574,7 +574,7 @@ test("team membership API respects team roles", async () => {
     const leftHistories = await prisma.teamMembershipHistory.findMany({
       where: {
         teamId,
-        userId: { in: [manager.id, member.id, guest.id] },
+        userId: { in: [manager.id, member.id, secondMember.id] },
         endedReason: TeamMembershipEndReason.LEFT,
       },
       include: {

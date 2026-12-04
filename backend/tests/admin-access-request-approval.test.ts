@@ -70,10 +70,7 @@ test("a System Admin securely approves a pending request atomically", async () =
       "approval_second_admin",
       GlobalRole.SUPER_ADMIN,
     );
-    const moderator = await createUser(
-      "approval_moderator",
-      GlobalRole.MODERATOR,
-    );
+    const teamAdmin = await createUser("approval_team_admin", GlobalRole.ADMIN);
     const requester = await createUser("approval_requester", GlobalRole.USER);
     const ineligibleRequester = await createUser(
       "approval_ineligible",
@@ -94,7 +91,7 @@ test("a System Admin securely approves a pending request atomically", async () =
 
     assert.equal((await approve(request.id)).status, 401);
     assert.equal((await approve(request.id, requester.id)).status, 403);
-    assert.equal((await approve(request.id, moderator.id)).status, 403);
+    assert.equal((await approve(request.id, teamAdmin.id)).status, 403);
     assert.equal((await approve("not-a-uuid", admin.id)).status, 400);
     assert.equal(
       (await approve(randomUUID(), admin.id)).status,
@@ -143,7 +140,7 @@ test("a System Admin securely approves a pending request atomically", async () =
     );
     await prisma.user.update({
       where: { id: ineligibleRequester.id },
-      data: { globalRole: GlobalRole.MODERATOR },
+      data: { globalRole: GlobalRole.ADMIN },
     });
     const ineligibleApproval = await approve(
       ineligibleRequest.id,

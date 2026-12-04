@@ -14,8 +14,6 @@ const globalRoleLabels = {
   SUPER_ADMIN: "System administrator",
   ADMIN: "Administrator",
   USER: "User",
-  MODERATOR: "Moderator",
-  GUEST: "Guest",
 } satisfies Record<AuthUser["globalRole"], string>;
 
 export default function AccountMenu({

@@ -1,6 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-type GlobalRole = "SUPER_ADMIN" | "ADMIN" | "MODERATOR" | "USER" | "GUEST";
+import type { AuthUser } from "../../src/utils/authApi";
+
+type GlobalRole = AuthUser["globalRole"];
 
 type TestUser = {
   id: string;
