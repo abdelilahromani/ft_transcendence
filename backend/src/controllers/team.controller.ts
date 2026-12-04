@@ -524,7 +524,7 @@ export async function createTeam(
   if (!result.success) {
     res.status(400).json({
       message: "Invalid team data",
-      errors: z.flattenError(result.error).fieldErrors,
+      errors: z.flattenError(result.error),
     });
     return;
   }
