@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   Search,
   Trash2,
@@ -23,6 +23,7 @@ import {
   getApiFormError,
 } from "../../utils/apiClient";
 import AdminPagination from "./AdminPagination";
+import AdminDialog from "./AdminDialog";
 
 type RoleFilter = AdminUserGlobalRole | "ALL";
 
@@ -56,6 +57,15 @@ export default function AdminUsersPanel() {
   });
   const users = usersQuery.data?.users ?? [];
   const pagination = usersQuery.data?.pagination;
+  const lastPage = Math.max(1, pagination?.totalPages ?? 1);
+  const outOfRangeResponse = pagination && pagination.page > lastPage;
+  const isLoadingList =
+    usersQuery.isPending ||
+    usersQuery.isPlaceholderData ||
+    outOfRangeResponse;
+  if (pagination && !usersQuery.isPlaceholderData && page > lastPage) {
+    setPage(lastPage);
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,7 +133,7 @@ export default function AdminUsersPanel() {
       </div>
 
       <div className="mt-5 overflow-hidden rounded-xl border border-ink-200 bg-white">
-        {usersQuery.isPending ? (
+        {isLoadingList ? (
           <UserListLoading />
         ) : usersQuery.isError ? (
           <UserListError
@@ -150,7 +160,7 @@ export default function AdminUsersPanel() {
             ))}
           </div>
         )}
-        {pagination && (
+        {pagination && !isLoadingList && (
           <AdminPagination
             page={pagination.page}
             totalPages={pagination.totalPages}
@@ -245,32 +255,20 @@ function ManageUserModal({
   const roleError = getApiFieldError(updateRole.error, "globalRole");
   const isMutating =
     updateUser.isPending || updateRole.isPending || deleteUser.isPending;
-  const detailsChanged =
-    username.trim() !== savedUser.username || email.trim() !== savedUser.email;
+  const usernameChanged = username.trim() !== savedUser.username;
+  const emailChanged = email.trim() !== savedUser.email;
+  const detailsChanged = usernameChanged || emailChanged;
   const roleChanged = selectedRole !== savedUser.globalRole;
-  const promotionRequiresRequest =
-    selectedRole === "ADMIN" &&
-    savedUser.globalRole !== "ADMIN" &&
-    savedUser.globalRole !== "SUPER_ADMIN";
-
-  useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isMutating) {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [isMutating, onClose]);
+  const canChangeRole =
+    !isCurrentUser &&
+    roleChanged &&
+    canSelectRole(savedUser.globalRole, selectedRole);
 
   async function saveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = {
-      ...(username.trim() !== savedUser.username
-        ? { username: username.trim() }
-        : {}),
-      ...(email.trim() !== savedUser.email ? { email: email.trim() } : {}),
+      ...(usernameChanged ? { username: username.trim() } : {}),
+      ...(emailChanged ? { email: email.trim() } : {}),
     };
 
     try {
@@ -281,6 +279,9 @@ function ManageUserModal({
       setSavedUser(updatedUser);
       setUsername(updatedUser.username);
       setEmail(updatedUser.email);
+      if (!roleChanged || !canSelectRole(updatedUser.globalRole, selectedRole)) {
+        setSelectedRole(updatedUser.globalRole);
+      }
     } catch {
       return;
     }
@@ -293,6 +294,8 @@ function ManageUserModal({
         data: { globalRole: selectedRole },
       });
       setSavedUser(updatedUser);
+      if (!usernameChanged) setUsername(updatedUser.username);
+      if (!emailChanged) setEmail(updatedUser.email);
       setSelectedRole(updatedUser.globalRole);
     } catch {
       return;
@@ -309,289 +312,284 @@ function ManageUserModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="manage-user-title"
-        aria-describedby="manage-user-description"
-        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl"
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-ink-200 px-6 py-5">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
-              Platform account
-            </p>
-            <h2 id="manage-user-title" className="mt-1 text-xl font-bold text-ink-900">
-              Manage {savedUser.username}
-            </h2>
-            <p
-              id="manage-user-description"
-              className="mt-1 break-all text-sm text-ink-500"
-            >
-              {savedUser.email} · {formatRole(savedUser.globalRole)} account
-            </p>
+    <AdminDialog
+      titleId="manage-user-title"
+      descriptionId="manage-user-description"
+      busy={isMutating}
+      onClose={onClose}
+      className="max-w-2xl overflow-y-auto"
+    >
+      <header className="flex items-start justify-between gap-4 border-b border-ink-200 px-6 py-5">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
+            Platform account
+          </p>
+          <h2 id="manage-user-title" className="mt-1 text-xl font-bold text-ink-900">
+            Manage {savedUser.username}
+          </h2>
+          <p
+            id="manage-user-description"
+            className="mt-1 break-all text-sm text-ink-500"
+          >
+            {savedUser.email} · {formatRole(savedUser.globalRole)} account
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close user management"
+          autoFocus
+          disabled={isMutating}
+          onClick={onClose}
+          className="rounded-md p-2 text-ink-600 hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div className="space-y-8 px-6 py-6">
+        <form onSubmit={saveDetails}>
+          <h3 className="font-bold text-ink-900">Account details</h3>
+          <p className="mt-1 text-sm text-ink-600">
+            Update the username or email stored for this account.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="text-[13px] font-bold text-ink-900">
+              Username
+              <input
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  updateUser.reset();
+                }}
+                minLength={3}
+                maxLength={30}
+                required
+                disabled={isMutating}
+                aria-invalid={Boolean(usernameError)}
+                aria-describedby={
+                  usernameError ? "admin-username-error" : undefined
+                }
+                className={`mt-1.5 h-9 w-full rounded-md border bg-white px-2.5 text-sm font-normal focus:outline-none ${
+                  usernameError
+                    ? "border-red-500 focus:border-red-500"
+                    : "border-ink-300 focus:border-brand-700"
+                }`}
+              />
+              {usernameError && (
+                <span
+                  id="admin-username-error"
+                  role="alert"
+                  className="mt-1 block font-normal text-red-600"
+                >
+                  {usernameError}
+                </span>
+              )}
+            </label>
+            <label className="text-[13px] font-bold text-ink-900">
+              Email
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  updateUser.reset();
+                }}
+                required
+                disabled={isMutating}
+                aria-invalid={Boolean(emailError)}
+                aria-describedby={
+                  emailError ? "admin-email-error" : undefined
+                }
+                className={`mt-1.5 h-9 w-full rounded-md border bg-white px-2.5 text-sm font-normal focus:outline-none ${
+                  emailError
+                    ? "border-red-500 focus:border-red-500"
+                    : "border-ink-300 focus:border-brand-700"
+                }`}
+              />
+              {emailError && (
+                <span
+                  id="admin-email-error"
+                  role="alert"
+                  className="mt-1 block font-normal text-red-600"
+                >
+                  {emailError}
+                </span>
+              )}
+            </label>
           </div>
+          {updateUser.isError && !usernameError && !emailError && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {getApiFormError(updateUser.error, "Could not update this account.")}
+            </p>
+          )}
+          {updateUser.isSuccess && (
+            <p role="status" className="mt-3 text-sm text-emerald-700">
+              Account details updated.
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={!detailsChanged || isMutating}
+            className="mt-4 h-9 rounded-md bg-ink-900 px-4 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-40"
+          >
+            {updateUser.isPending ? "Saving..." : "Save details"}
+          </button>
+        </form>
+
+        <section className="border-t border-ink-200 pt-7" aria-labelledby="global-role-title">
+          <h3 id="global-role-title" className="font-bold text-ink-900">
+            Global role
+          </h3>
+          <p className="mt-1 text-sm leading-6 text-ink-600">
+            This controls platform permissions, not roles inside individual teams.
+          </p>
+          <div
+            role="group"
+            aria-labelledby="global-role-title"
+            aria-invalid={Boolean(roleError)}
+            aria-describedby={roleError ? "global-role-error" : undefined}
+            className="mt-4 flex flex-wrap gap-2"
+          >
+            {(["SUPER_ADMIN", "ADMIN", "USER"] as const).map(
+              (role) => (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={selectedRole === role}
+                  disabled={
+                    isMutating ||
+                    isCurrentUser ||
+                    !canSelectRole(savedUser.globalRole, role)
+                  }
+                  onClick={() => {
+                    setSelectedRole(role);
+                    updateRole.reset();
+                  }}
+                  className={`rounded-md border px-3 py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${
+                    selectedRole === role
+                      ? "border-ink-950 bg-ink-950 text-white shadow-sm"
+                      : "border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50"
+                  }`}
+                >
+                  {role}
+                </button>
+              ),
+            )}
+          </div>
+          {isCurrentUser && (
+            <p className="mt-3 text-xs text-ink-500">
+              You cannot change your own global role.
+            </p>
+          )}
+          {!isCurrentUser &&
+            savedUser.globalRole !== "ADMIN" &&
+            savedUser.globalRole !== "SUPER_ADMIN" && (
+            <p className="mt-3 text-xs text-ink-500">
+              ADMIN access is granted only by approving an Admin access request.
+            </p>
+          )}
+          {!isCurrentUser && savedUser.globalRole === "SUPER_ADMIN" && (
+            <p className="mt-3 text-xs text-ink-500">
+              SUPER_ADMIN cannot be assigned here. Existing System Admins may only be demoted when another System Admin remains.
+            </p>
+          )}
+          {updateRole.isError && (
+            <p
+              id="global-role-error"
+              role="alert"
+              className="mt-3 text-sm text-red-600"
+            >
+              {roleError ??
+                getApiFormError(
+                  updateRole.error,
+                  "Could not change this role.",
+                ) ??
+                "Could not change this role."}
+            </p>
+          )}
+          {updateRole.isSuccess && (
+            <p role="status" className="mt-3 text-sm text-emerald-700">
+              Global role updated.
+            </p>
+          )}
           <button
             type="button"
-            aria-label="Close user management"
-            autoFocus
-            disabled={isMutating}
-            onClick={onClose}
-            className="rounded-md p-2 text-ink-600 hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!canChangeRole || isMutating}
+            onClick={() => void changeRole()}
+            className="mt-4 h-9 rounded-md bg-ink-900 px-4 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-40"
           >
-            <X size={18} aria-hidden="true" />
+            {updateRole.isPending ? "Changing role..." : "Change role"}
           </button>
-        </header>
+        </section>
 
-        <div className="space-y-8 px-6 py-6">
-          <form onSubmit={saveDetails}>
-            <h3 className="font-bold text-ink-900">Account details</h3>
-            <p className="mt-1 text-sm text-ink-600">
-              Update the username or email stored for this account.
-            </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="text-[13px] font-bold text-ink-900">
-                Username
-                <input
-                  value={username}
-                  onChange={(event) => {
-                    setUsername(event.target.value);
-                    updateUser.reset();
-                  }}
-                  minLength={3}
-                  maxLength={30}
-                  required
-                  disabled={isMutating}
-                  aria-invalid={Boolean(usernameError)}
-                  aria-describedby={
-                    usernameError ? "admin-username-error" : undefined
-                  }
-                  className={`mt-1.5 h-9 w-full rounded-md border bg-white px-2.5 text-sm font-normal focus:outline-none ${
-                    usernameError
-                      ? "border-red-500 focus:border-red-500"
-                      : "border-ink-300 focus:border-brand-700"
-                  }`}
-                />
-                {usernameError && (
-                  <span
-                    id="admin-username-error"
-                    role="alert"
-                    className="mt-1 block font-normal text-red-600"
-                  >
-                    {usernameError}
-                  </span>
-                )}
-              </label>
-              <label className="text-[13px] font-bold text-ink-900">
-                Email
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    updateUser.reset();
-                  }}
-                  required
-                  disabled={isMutating}
-                  aria-invalid={Boolean(emailError)}
-                  aria-describedby={
-                    emailError ? "admin-email-error" : undefined
-                  }
-                  className={`mt-1.5 h-9 w-full rounded-md border bg-white px-2.5 text-sm font-normal focus:outline-none ${
-                    emailError
-                      ? "border-red-500 focus:border-red-500"
-                      : "border-ink-300 focus:border-brand-700"
-                  }`}
-                />
-                {emailError && (
-                  <span
-                    id="admin-email-error"
-                    role="alert"
-                    className="mt-1 block font-normal text-red-600"
-                  >
-                    {emailError}
-                  </span>
-                )}
-              </label>
-            </div>
-            {updateUser.isError && !usernameError && !emailError && (
-              <p role="alert" className="mt-3 text-sm text-red-600">
-                {getApiFormError(updateUser.error, "Could not update this account.")}
-              </p>
-            )}
-            {updateUser.isSuccess && (
-              <p role="status" className="mt-3 text-sm text-emerald-700">
-                Account details updated.
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={!detailsChanged || isMutating}
-              className="mt-4 h-9 rounded-md bg-ink-900 px-4 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-40"
-            >
-              {updateUser.isPending ? "Saving..." : "Save details"}
-            </button>
-          </form>
-
-          <section className="border-t border-ink-200 pt-7" aria-labelledby="global-role-title">
-            <h3 id="global-role-title" className="font-bold text-ink-900">
-              Global role
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-ink-600">
-              This controls platform permissions, not roles inside individual teams.
-            </p>
-            <div
-              role="group"
-              aria-labelledby="global-role-title"
-              aria-invalid={Boolean(roleError)}
-              aria-describedby={roleError ? "global-role-error" : undefined}
-              className="mt-4 flex flex-wrap gap-2"
-            >
-              {(["SUPER_ADMIN", "ADMIN", "USER"] as const).map(
-                (role) => (
-                  <button
-                    key={role}
-                    type="button"
-                    aria-pressed={selectedRole === role}
-                    disabled={
-                      isMutating ||
-                      isCurrentUser ||
-                      (role === "SUPER_ADMIN" &&
-                        savedUser.globalRole !== "SUPER_ADMIN") ||
-                      (role === "ADMIN" &&
-                        savedUser.globalRole !== "ADMIN" &&
-                        savedUser.globalRole !== "SUPER_ADMIN")
-                    }
-                    onClick={() => {
-                      setSelectedRole(role);
-                      updateRole.reset();
-                    }}
-                    className={`rounded-md border px-3 py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${
-                      selectedRole === role
-                        ? "border-ink-950 bg-ink-950 text-white shadow-sm"
-                        : "border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:bg-ink-50"
-                    }`}
-                  >
-                    {role}
-                  </button>
-                ),
-              )}
-            </div>
-            {isCurrentUser && (
-              <p className="mt-3 text-xs text-ink-500">
-                You cannot change your own global role.
-              </p>
-            )}
-            {!isCurrentUser &&
-              savedUser.globalRole !== "ADMIN" &&
-              savedUser.globalRole !== "SUPER_ADMIN" && (
-              <p className="mt-3 text-xs text-ink-500">
-                ADMIN access is granted only by approving an Admin access request.
-              </p>
-            )}
-            {!isCurrentUser && savedUser.globalRole === "SUPER_ADMIN" && (
-              <p className="mt-3 text-xs text-ink-500">
-                SUPER_ADMIN cannot be assigned here. Existing System Admins may only be demoted when another System Admin remains.
-              </p>
-            )}
-            {promotionRequiresRequest && (
-              <p className="mt-3 text-xs text-amber-700">
-                Approve this user&apos;s pending request from the Access requests tab.
-              </p>
-            )}
-            {updateRole.isError && (
-              <p
-                id="global-role-error"
-                role="alert"
-                className="mt-3 text-sm text-red-600"
-              >
-                {roleError ??
-                  getApiFormError(
-                    updateRole.error,
-                    "Could not change this role.",
-                  ) ??
-                  "Could not change this role."}
-              </p>
-            )}
-            {updateRole.isSuccess && (
-              <p role="status" className="mt-3 text-sm text-emerald-700">
-                Global role updated.
-              </p>
-            )}
+        <section className="border-t border-red-100 pt-7" aria-labelledby="delete-user-title">
+          <h3 id="delete-user-title" className="font-bold text-red-700">
+            Delete account
+          </h3>
+          <p className="mt-1 text-sm leading-6 text-ink-600">
+            This permanently removes the account and its removable platform data.
+            Protected Admin and team-control rules still apply.
+          </p>
+          {!confirmDelete ? (
             <button
               type="button"
-              disabled={
-                isCurrentUser ||
-                !roleChanged ||
-                promotionRequiresRequest ||
-                isMutating
-              }
-              onClick={() => void changeRole()}
-              className="mt-4 h-9 rounded-md bg-ink-900 px-4 text-sm font-bold text-white hover:bg-ink-800 disabled:opacity-40"
+              disabled={isCurrentUser || isMutating}
+              onClick={() => {
+                deleteUser.reset();
+                setConfirmDelete(true);
+              }}
+              className="mt-4 inline-flex h-9 items-center gap-2 rounded-md border border-red-200 bg-white px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
             >
-              {updateRole.isPending ? "Changing role..." : "Change role"}
+              <Trash2 size={15} aria-hidden="true" />
+              Delete user
             </button>
-          </section>
-
-          <section className="border-t border-red-100 pt-7" aria-labelledby="delete-user-title">
-            <h3 id="delete-user-title" className="font-bold text-red-700">
-              Delete account
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-ink-600">
-              This permanently removes the account and its removable platform data.
-              Protected Admin and team-control rules still apply.
-            </p>
-            {!confirmDelete ? (
-              <button
-                type="button"
-                disabled={isCurrentUser || isMutating}
-                onClick={() => {
-                  deleteUser.reset();
-                  setConfirmDelete(true);
-                }}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-md border border-red-200 bg-white px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                Delete user
-              </button>
-            ) : (
-              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
-                <p className="text-sm font-bold text-red-800">
-                  Delete {savedUser.username} permanently?
+          ) : (
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+              <p className="text-sm font-bold text-red-800">
+                Delete {savedUser.username} permanently?
+              </p>
+              <p className="mt-1 text-xs leading-5 text-red-700">
+                This action cannot be undone.
+              </p>
+              {deleteUser.isError && (
+                <p role="alert" className="mt-3 text-sm text-red-700">
+                  {getApiFormError(deleteUser.error, "Could not delete this user.")}
                 </p>
-                <p className="mt-1 text-xs leading-5 text-red-700">
-                  This action cannot be undone.
-                </p>
-                {deleteUser.isError && (
-                  <p role="alert" className="mt-3 text-sm text-red-700">
-                    {getApiFormError(deleteUser.error, "Could not delete this user.")}
-                  </p>
-                )}
-                <div className="mt-4 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={deleteUser.isPending}
-                    onClick={() => setConfirmDelete(false)}
-                    className="h-9 rounded-md border border-ink-300 bg-white px-3 text-sm font-bold text-ink-900 disabled:opacity-50"
-                  >
-                    Keep account
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleteUser.isPending}
-                    onClick={() => void confirmUserDeletion()}
-                    className="h-9 rounded-md bg-red-600 px-3 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50"
-                  >
-                    {deleteUser.isPending ? "Deleting..." : "Delete permanently"}
-                  </button>
-                </div>
+              )}
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  disabled={deleteUser.isPending}
+                  onClick={() => setConfirmDelete(false)}
+                  className="h-9 rounded-md border border-ink-300 bg-white px-3 text-sm font-bold text-ink-900 disabled:opacity-50"
+                >
+                  Keep account
+                </button>
+                <button
+                  type="button"
+                  disabled={deleteUser.isPending}
+                  onClick={() => void confirmUserDeletion()}
+                  className="h-9 rounded-md bg-red-600 px-3 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {deleteUser.isPending ? "Deleting..." : "Delete permanently"}
+                </button>
               </div>
-            )}
-          </section>
-        </div>
+            </div>
+          )}
+        </section>
       </div>
-    </div>
+    </AdminDialog>
+  );
+}
+
+function canSelectRole(
+  currentRole: AdminUserGlobalRole,
+  role: AdminUserGlobalRole,
+) {
+  return (
+    role === currentRole ||
+    role === "USER" ||
+    (currentRole === "SUPER_ADMIN" && role === "ADMIN")
   );
 }
 
@@ -640,6 +638,7 @@ function UserListError({
 
 function formatRole(role: RoleFilter) {
   if (role === "ALL") return "All roles";
+  if (role === "SUPER_ADMIN") return "System Admin";
   return role.charAt(0) + role.slice(1).toLowerCase();
 }
 
