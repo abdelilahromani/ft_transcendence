@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Inbox,
@@ -71,7 +71,7 @@ export default function AdminAccessRequestsPanel() {
     reviewAction?.decision === "approve" ? approveRequest : rejectRequest;
   const { data: needsReviewCheck = false } = useQuery<boolean>({
     queryKey: adminAccessVerificationKeys.review(reviewAction?.request.id),
-    enabled: false,
+    queryFn: skipToken,
   });
   const reviewStatusCheck = useMutation({
     networkMode: "always",

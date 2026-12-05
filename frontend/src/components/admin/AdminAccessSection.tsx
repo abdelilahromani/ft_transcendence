@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleX,
   Clock3,
@@ -111,7 +111,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
   const verificationKey = adminAccessVerificationKeys.mine(userId);
   const { data: unverifiedRequest } = useQuery<RequestStatusSnapshot | null>({
     queryKey: verificationKey,
-    enabled: false,
+    queryFn: skipToken,
   });
   const needsStatusCheck = Boolean(unverifiedRequest);
   const statusCheck = useMutation({
