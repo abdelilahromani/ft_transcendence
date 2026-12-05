@@ -186,10 +186,6 @@ export async function createDirectConversationService(
   currentUserId: string,
   data: CreateDirectConversationInput,
 ) {
-  if (currentUserId === data.recipientId) {
-    throw new DirectConversationSelfError();
-  }
-
   const recipient = await prisma.user.findUnique({
     where: {
       id: data.recipientId,
@@ -203,14 +199,15 @@ export async function createDirectConversationService(
     throw new ConversationRecipientNotFoundError();
   }
 
-  const participantIds = [
-    currentUserId,
-    data.recipientId,
-  ];
+  if (currentUserId === recipient.id) {
+    throw new DirectConversationSelfError();
+  }
+
+  const participantIds = [currentUserId, recipient.id];
 
   const directKey = buildDirectConversationKey(
     currentUserId,
-    data.recipientId,
+    recipient.id,
   );
 
   const existingConversation = await prisma.conversation.findUnique({

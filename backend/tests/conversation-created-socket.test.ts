@@ -164,11 +164,10 @@ function joinTeam(socket: Socket, teamId: string) {
   });
 }
 
-test("conversation:created reaches both participants and joins their sockets", async () => {
+test("a direct chat opened with an uppercase UUID reaches both participants and is reused", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
   const sockets: Socket[] = [];
-  let conversationId: string | undefined;
 
   const httpServer = createServer(app);
   const io = attachTestSocketServer(httpServer);
@@ -187,6 +186,7 @@ test("conversation:created reaches both participants and joins their sockets", a
         (label) =>
           prisma.user.create({
             data: {
+              id: `a${randomUUID().slice(1)}`,
               username: `${label}_${suffix}`,
               email: `${label}_${suffix}@test.local`,
             },
@@ -196,6 +196,22 @@ test("conversation:created reaches both participants and joins their sockets", a
     );
     const [sender, recipient, outsider] = users;
     userIds.push(...users.map((user) => user.id));
+
+    const openDirectChat = (recipientId: string) =>
+      fetch(`${baseUrl}/api/conversations/direct`, {
+        method: "POST",
+        headers: {
+          cookie: `token=${jwt.sign({ userId: sender.id }, jwtSecret)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ recipientId }),
+      });
+
+    const selfResponse = await openDirectChat(sender.id.toUpperCase());
+    assert.equal(selfResponse.status, 400);
+    assert.deepEqual(await selfResponse.json(), {
+      message: "You cannot start a conversation with yourself",
+    });
 
     const senderSocket = await connectSocket(baseUrl, sender.id);
     const recipientSocket = await connectSocket(baseUrl, recipient.id);
@@ -218,22 +234,11 @@ test("conversation:created reaches both participants and joins their sockets", a
       "conversation:created",
     );
 
-    const createResponse = await fetch(
-      `${baseUrl}/api/conversations/direct`,
-      {
-        method: "POST",
-        headers: {
-          cookie: `token=${jwt.sign({ userId: sender.id }, jwtSecret)}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ recipientId: recipient.id }),
-      },
-    );
+    const createResponse = await openDirectChat(recipient.id.toUpperCase());
 
     assert.equal(createResponse.status, 201);
     const createdConversation =
       (await createResponse.json()) as ConversationCreatedEvent;
-    conversationId = createdConversation.id;
 
     const [senderEvent, recipientEvent] = await Promise.all([
       senderCreated,
@@ -267,17 +272,7 @@ test("conversation:created reaches both participants and joins their sockets", a
     assert.equal(messageEvent.conversationId, createdConversation.id);
     assert.equal(messageEvent.content, "First direct message");
 
-    const existingResponse = await fetch(
-      `${baseUrl}/api/conversations/direct`,
-      {
-        method: "POST",
-        headers: {
-          cookie: `token=${jwt.sign({ userId: sender.id }, jwtSecret)}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ recipientId: recipient.id }),
-      },
-    );
+    const existingResponse = await openDirectChat(recipient.id);
 
     assert.equal(existingResponse.status, 200);
     assert.equal(
@@ -296,13 +291,13 @@ test("conversation:created reaches both participants and joins their sockets", a
 
     await new Promise<void>((resolve) => io.close(() => resolve()));
 
-    if (conversationId) {
-      await prisma.conversation.deleteMany({
-        where: { id: conversationId },
-      });
-    }
-
     if (userIds.length > 0) {
+      await prisma.conversation.deleteMany({
+        where: {
+          type: "DIRECT",
+          members: { some: { userId: { in: userIds } } },
+        },
+      });
       await prisma.user.deleteMany({
         where: { id: { in: userIds } },
       });

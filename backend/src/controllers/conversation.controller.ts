@@ -125,10 +125,9 @@ export async function createDirectConversation(
     const io = req.app.get("io") as Server | undefined;
 
     if (io && created) {
-      const participantRooms = [
-        userRoom(userId),
-        userRoom(result.data.recipientId),
-      ];
+      const participantRooms = conversation.members.map((member) =>
+        userRoom(member.userId),
+      );
 
       io.in(participantRooms).socketsJoin(
         conversationRoom(conversation.id),
