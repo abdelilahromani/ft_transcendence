@@ -122,13 +122,38 @@ test("admin user API respects global roles", async () => {
     );
     assert.equal(teamAdminUpdate.status, 403);
 
+    const malformed = await fetch(`${baseUrl}/api/admin/users/${normalUser.id}`, {
+      method: "PATCH",
+      headers: {
+        cookie: `token=${jwt.sign({ userId: admin.id }, testJwtSecret)}`,
+        "content-type": "application/json",
+      },
+      body: '{"username":',
+    });
+    assert.equal(malformed.status, 400);
+    assert.deepEqual(await malformed.json(), { message: "Invalid JSON body" });
+
+    for (const username of ["   ", "  ab  "]) {
+      const invalidUsername = await request(
+        `/api/admin/users/${normalUser.id}`,
+        admin.id,
+        { method: "PATCH", body: { username } },
+      );
+      assert.equal(invalidUsername.status, 400);
+      assert.ok(invalidUsername.body.errors.fieldErrors.username);
+    }
+    const originalUser = await prisma.user.findUniqueOrThrow({
+      where: { id: normalUser.id },
+    });
+    assert.equal(originalUser.username, normalUser.username);
+
     const updatedUser = await request(
       `/api/admin/users/${normalUser.id}`,
       admin.id,
       {
         method: "PATCH",
         body: {
-          username: `updated_${suffix}`,
+          username: `  updated_${suffix}  `,
           email: `updated_${suffix}@test.local`,
         },
       },

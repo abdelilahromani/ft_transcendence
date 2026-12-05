@@ -135,6 +135,17 @@ test("only System Admins can list, search, and filter platform users", async () 
       expectedOrder.slice(2, 4),
     );
 
+    const specialUsername = `literal-${suffix}%_\\`;
+    await prisma.user.update({
+      where: { id: userOne.id },
+      data: { username: specialUsername },
+    });
+    for (const search of [`${suffix}%`, `${suffix}%_\\`]) {
+      const literal = await list(admin.id, `?search=${encodeURIComponent(search)}`);
+      assert.equal(literal.status, 200);
+      assert.deepEqual(literal.body.users.map(({ id }: { id: string }) => id), [userOne.id]);
+    }
+
     for (const invalidQuery of [
       "?globalRole=OWNER",
       "?globalRole=MODERATOR",

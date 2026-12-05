@@ -7,6 +7,7 @@ import type {
 } from "../validators/admin.validator";
 import { UserAlreadyExistsError } from "./auth.service";
 import { prisma } from "../utils/prisma";
+import { escapeLikePattern } from "../utils/escape-like-pattern";
 import {
   canCreateTeams,
   canManagePlatformUsers,
@@ -283,20 +284,21 @@ export async function updateAdminUserRoleService(
 
 export async function getAdminUsersService(query: AdminUsersQueryInput) {
   const skip = (query.page - 1) * query.limit;
+  const search = query.search ? escapeLikePattern(query.search) : undefined;
   const where: Prisma.UserWhereInput = {
     globalRole: query.globalRole,
-    ...(query.search
+    ...(search
       ? {
           OR: [
             {
               username: {
-                contains: query.search,
+                contains: search,
                 mode: "insensitive" as const,
               },
             },
             {
               email: {
-                contains: query.search,
+                contains: search,
                 mode: "insensitive" as const,
               },
             },
