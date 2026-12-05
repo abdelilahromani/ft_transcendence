@@ -23,6 +23,7 @@ import {
   updateAdminUserRole,
 } from "../utils/adminUserApi";
 import { authKeys, type AuthUser } from "../utils/authApi";
+import { ApiError } from "../utils/apiClient";
 import { conversationKeys } from "./useConversations";
 import { messageKeys } from "./useMessages";
 import { platformUserKeys } from "./usePlatformUsers";
@@ -52,10 +53,12 @@ export function useAdminUsers(
 }
 
 export function useAdminUser(userId: AdminUserId, enabled = true) {
-  return useQuery({
+  return useQuery<AdminUser | null>({
     queryKey: adminUserKeys.detail(userId),
     queryFn: () => getAdminUser(userId),
     enabled: Boolean(userId) && enabled,
+    retry: (failureCount, error) =>
+      failureCount < 1 && !(error instanceof ApiError && error.status === 404),
   });
 }
 
@@ -65,11 +68,7 @@ export function useUpdateAdminUser() {
   return useMutation({
     mutationFn: ({ userId, data }: UpdateAdminUserVariables) =>
       updateAdminUser(userId, data),
-    onSuccess: (user) => {
-      synchronizeCurrentUserCache(queryClient, user);
-      queryClient.setQueryData(adminUserKeys.detail(user.id), user);
-      return invalidateAdminUserIdentityQueries(queryClient);
-    },
+    onSuccess: (user) => synchronizeAdminUserCaches(queryClient, user),
   });
 }
 
@@ -79,11 +78,17 @@ export function useUpdateAdminUserRole() {
   return useMutation({
     mutationFn: ({ userId, data }: UpdateAdminUserRoleVariables) =>
       updateAdminUserRole(userId, data),
-    onSuccess: (user) => {
-      synchronizeCurrentUserCache(queryClient, user);
-      queryClient.setQueryData(adminUserKeys.detail(user.id), user);
-      return invalidateAdminUserIdentityQueries(queryClient);
-    },
+    onSuccess: (user) => synchronizeAdminUserCaches(queryClient, user),
+  });
+}
+
+export function useVerifyAdminUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: getAdminUser,
+    networkMode: "always",
+    onSuccess: (user) => synchronizeAdminUserCaches(queryClient, user),
   });
 }
 
@@ -108,7 +113,13 @@ export function invalidateAdminUserLists(queryClient: QueryClient) {
   });
 }
 
-function invalidateAdminUserIdentityQueries(queryClient: QueryClient) {
+function synchronizeAdminUserCaches(queryClient: QueryClient, user: AdminUser) {
+  synchronizeCurrentUserCache(queryClient, user);
+  queryClient.setQueryData(adminUserKeys.detail(user.id), user);
+  return invalidateAdminUserIdentityQueries(queryClient);
+}
+
+export function invalidateAdminUserIdentityQueries(queryClient: QueryClient) {
   return Promise.all([
     invalidateAdminUserLists(queryClient),
     queryClient.invalidateQueries({

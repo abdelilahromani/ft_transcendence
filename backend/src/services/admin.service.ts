@@ -131,9 +131,13 @@ export async function updateAdminUserService(
 ) {
   try {
     return await prisma.$transaction(async (tx) => {
-      const user = await tx.user.update({
-        where: { id: userId },
+      // Keep retries from creating another notification for the same values.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, NOT: data },
         data,
+      });
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
         select: {
           id: true,
           username: true,
@@ -143,7 +147,7 @@ export async function updateAdminUserService(
           createdAt: true,
         },
       });
-      const notification = userId !== currentUserId
+      const notification = updated.count > 0 && userId !== currentUserId
         ? await createNotificationService(
             {
               recipientId: userId,

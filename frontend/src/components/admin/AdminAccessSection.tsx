@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleX,
@@ -47,23 +47,43 @@ type RequestStatusSnapshot = {
 
 export function AdminAccessSection({ user }: { user: AuthUser }) {
   const permissions = getGlobalPermissions(user.globalRole);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [completedActions, setCompletedActions] = useState(0);
+  useLayoutEffect(() => {
+    const heading = headingRef.current;
+    if (completedActions && heading && heading.ownerDocument.activeElement === heading.ownerDocument.body) {
+      heading.focus();
+    }
+  }, [completedActions]);
 
   if (permissions.canAccessAdminConsole) {
-    return <ActiveAdminAccess systemAdmin />;
+    return <ActiveAdminAccess headingRef={headingRef} systemAdmin />;
   }
 
   if (user.globalRole === "ADMIN") {
-    return <ActiveAdminAccess />;
+    return <ActiveAdminAccess headingRef={headingRef} />;
   }
 
   if (!permissions.canRequestAdminAccess) {
     return null;
   }
 
-  return <UserAdminAccess userId={user.id} />;
+  return (
+    <UserAdminAccess
+      userId={user.id}
+      headingRef={headingRef}
+      onActionCompleted={() => setCompletedActions((count) => count + 1)}
+    />
+  );
 }
 
-function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
+function ActiveAdminAccess({
+  headingRef,
+  systemAdmin = false,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  systemAdmin?: boolean;
+}) {
   const { data: request } = useMyAdminAccessRequest(!systemAdmin);
   const reviewNote = request?.status === "APPROVED" ? request.reviewNote : null;
 
@@ -78,7 +98,7 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
             <ShieldCheck size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 id="admin-access-title" className="font-bold text-ink-900">
+            <h2 ref={headingRef} id="admin-access-title" tabIndex={-1} className="font-bold text-ink-900">
               Admin access
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
@@ -101,7 +121,15 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
   );
 }
 
-function UserAdminAccess({ userId }: { userId: string }) {
+function UserAdminAccess({
+  userId,
+  headingRef,
+  onActionCompleted,
+}: {
+  userId: string;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onActionCompleted: () => void;
+}) {
   const queryClient = useQueryClient();
   const requestQuery = useMyAdminAccessRequest();
   const createRequest = useCreateAdminAccessRequest();
@@ -133,6 +161,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
         queryClient.setQueryData(adminAccessRequestKeys.mine(), null);
       }
       queryClient.setQueryData(verificationKey, null);
+      onActionCompleted();
     },
   });
 
@@ -153,6 +182,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
     try {
       await createRequest.mutateAsync({ reason: reason.trim() });
       setReason("");
+      onActionCompleted();
     } catch (error) {
       verifyAfterFailure(error);
     }
@@ -164,6 +194,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
     createRequest.reset();
     try {
       await cancelRequest.mutateAsync(requestId);
+      onActionCompleted();
     } catch (error) {
       verifyAfterFailure(error);
     }
@@ -180,7 +211,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
             <ShieldCheck size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="admin-access-title" className="font-bold text-ink-900">
+            <h2 ref={headingRef} id="admin-access-title" tabIndex={-1} className="font-bold text-ink-900">
               Admin access
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">

@@ -8,4 +8,6 @@ export const adminUserKeys = {
   details: () => [...adminUserKeys.all, "detail"] as const,
   detail: (userId: AdminUserId) =>
     [...adminUserKeys.details(), userId] as const,
+  verification: (userId: AdminUserId) =>
+    ["admin-user-verification", userId] as const,
 };

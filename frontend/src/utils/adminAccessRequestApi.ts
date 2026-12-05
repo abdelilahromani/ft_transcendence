@@ -90,6 +90,13 @@ export function listAdminAccessRequests(
   return apiRequest<AdminAccessRequestListResponse>(path);
 }
 
+export async function getAdminAccessRequest(
+  requestId: AdminAccessRequestId,
+): Promise<AdminAccessRequest | null> {
+  const { requests } = await listAdminAccessRequests({ requestId, limit: 1 });
+  return requests[0] ?? null;
+}
+
 export async function approveAdminAccessRequest(
   requestId: AdminAccessRequestId,
   data: ReviewAdminAccessRequestInput = {},
