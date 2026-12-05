@@ -1,4 +1,5 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Inbox,
@@ -7,10 +8,13 @@ import {
   X,
 } from "lucide-react";
 import {
+  invalidateAdminAccessRequestLists,
+  synchronizeAdminAccessRequestCaches,
   useAdminAccessRequests,
   useApproveAdminAccessRequest,
   useRejectAdminAccessRequest,
 } from "../../hooks/useAdminAccessRequests";
+import { adminAccessVerificationKeys } from "../../queryKeys/adminAccessRequestQueryKeys";
 import type {
   AdminAccessRequest,
   AdminAccessRequestStatus,
@@ -19,8 +23,11 @@ import {
   getApiErrorMessage,
   getApiFieldError,
   getApiFormError,
+  shouldVerifyMutationResult,
 } from "../../utils/apiClient";
+import { listAdminAccessRequests } from "../../utils/adminAccessRequestApi";
 import AdminPagination from "./AdminPagination";
+import AdminDialog from "./AdminDialog";
 
 type RequestStatusFilter = AdminAccessRequestStatus | "ALL";
 type ReviewAction = {
@@ -44,12 +51,14 @@ const statusStyles: Record<AdminAccessRequestStatus, string> = {
 };
 
 export default function AdminAccessRequestsPanel() {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<RequestStatusFilter>("PENDING");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [reviewMessage, setReviewMessage] = useState("");
   const requestsQuery = useAdminAccessRequests({
     status: status === "ALL" ? undefined : status,
     search: search || undefined,
@@ -58,8 +67,49 @@ export default function AdminAccessRequestsPanel() {
   });
   const approveRequest = useApproveAdminAccessRequest();
   const rejectRequest = useRejectAdminAccessRequest();
+  const reviewMutation =
+    reviewAction?.decision === "approve" ? approveRequest : rejectRequest;
+  const { data: needsReviewCheck = false } = useQuery<boolean>({
+    queryKey: adminAccessVerificationKeys.review(reviewAction?.request.id),
+    queryFn: skipToken,
+  });
+  const reviewStatusCheck = useMutation({
+    networkMode: "always",
+    mutationFn: (requestId: AdminAccessRequest["id"]) =>
+      listAdminAccessRequests({ requestId, limit: 1 }),
+    onSuccess: async ({ requests: [request] }, requestId) => {
+      if (request?.status !== "PENDING") {
+        if (request) {
+          await synchronizeAdminAccessRequestCaches(queryClient, request);
+        } else {
+          await invalidateAdminAccessRequestLists(queryClient);
+        }
+        setReviewAction(null);
+        setReviewMessage(
+          request
+            ? `This request is already ${request.status.toLowerCase()}.`
+            : "This request is no longer available.",
+        );
+      }
+      queryClient.setQueryData(
+        adminAccessVerificationKeys.review(requestId),
+        false,
+      );
+    },
+  });
+  const checkingReview = reviewStatusCheck.isPending;
+  const reviewBusy = reviewMutation.isPending || checkingReview;
   const requests = requestsQuery.data?.requests ?? [];
   const pagination = requestsQuery.data?.pagination;
+  const lastPage = Math.max(1, pagination?.totalPages ?? 1);
+  const outOfRangeResponse = pagination && pagination.page > lastPage;
+  const isLoadingList =
+    requestsQuery.isPending ||
+    requestsQuery.isPlaceholderData ||
+    outOfRangeResponse;
+  if (pagination && !requestsQuery.isPlaceholderData && page > lastPage) {
+    setPage(lastPage);
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,12 +123,19 @@ export default function AdminAccessRequestsPanel() {
   ) {
     approveRequest.reset();
     rejectRequest.reset();
+    reviewStatusCheck.reset();
+    setReviewMessage("");
     setReviewNote("");
     setReviewAction({ request, decision });
   }
 
   async function confirmReview() {
-    if (!reviewAction) {
+    if (!reviewAction || reviewBusy) {
+      return;
+    }
+
+    if (needsReviewCheck) {
+      reviewStatusCheck.mutate(reviewAction.request.id);
       return;
     }
 
@@ -94,22 +151,33 @@ export default function AdminAccessRequestsPanel() {
         await rejectRequest.mutateAsync(variables);
       }
       setReviewAction(null);
-    } catch {
-      return;
+    } catch (error) {
+      if (shouldVerifyMutationResult(error)) {
+        queryClient.setQueryData(
+          adminAccessVerificationKeys.review(variables.requestId),
+          true,
+        );
+        reviewStatusCheck.mutate(variables.requestId);
+      }
     }
   }
 
-  const reviewMutation =
-    reviewAction?.decision === "approve" ? approveRequest : rejectRequest;
   const reviewNoteError = reviewMutation.isError
     ? getApiFieldError(reviewMutation.error, "reviewNote")
     : undefined;
-  const reviewFormError = reviewMutation.isError
-    ? getApiFormError(
-        reviewMutation.error,
-        "Could not review this request.",
-      )
-    : undefined;
+  const reviewFormError = checkingReview
+    ? undefined
+    : needsReviewCheck
+      ? "Could not verify whether the decision was saved. Check the request status to continue."
+      : reviewMutation.isError
+        ? getApiFormError(reviewMutation.error, "Could not review this request.")
+        : undefined;
+
+  let confirmLabel =
+    reviewAction?.decision === "approve" ? "Approve access" : "Reject request";
+  if (reviewMutation.isPending) confirmLabel = "Saving decision...";
+  if (needsReviewCheck) confirmLabel = "Check status";
+  if (checkingReview) confirmLabel = "Checking status...";
 
   return (
     <section aria-labelledby="admin-requests-title" className="mt-7">
@@ -170,8 +238,13 @@ export default function AdminAccessRequestsPanel() {
         ))}
       </div>
 
+      {reviewMessage && (
+        <p role="status" className="mt-5 text-sm text-ink-700">
+          {reviewMessage}
+        </p>
+      )}
       <div className="mt-5 overflow-hidden rounded-xl border border-ink-200 bg-white">
-        {requestsQuery.isPending ? (
+        {isLoadingList ? (
           <RequestListLoading />
         ) : requestsQuery.isError ? (
           <RequestListError
@@ -198,7 +271,7 @@ export default function AdminAccessRequestsPanel() {
             ))}
           </div>
         )}
-        {pagination && (
+        {pagination && !isLoadingList && (
           <AdminPagination
             page={pagination.page}
             totalPages={pagination.totalPages}
@@ -213,7 +286,8 @@ export default function AdminAccessRequestsPanel() {
         <ReviewRequestModal
           action={reviewAction}
           note={reviewNote}
-          isPending={reviewMutation.isPending}
+          isPending={reviewBusy}
+          confirmLabel={confirmLabel}
           noteError={reviewNoteError}
           formError={reviewFormError}
           onNoteChange={(value) => {
@@ -239,7 +313,7 @@ function RequestRow({
   onReject: () => void;
 }) {
   return (
-    <article className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+    <article className="grid grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
       <div className="flex min-w-0 items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-sm font-bold text-white">
           {request.requester.avatarUrl ? (
@@ -264,7 +338,7 @@ function RequestRow({
           <p className="truncate text-sm text-ink-500">
             {request.requester.email}
           </p>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-700">
+          <p className="mt-3 max-w-2xl wrap-anywhere text-sm leading-6 text-ink-700">
             {request.reason}
           </p>
           <p className="mt-2 font-mono text-[11px] text-ink-500">
@@ -274,7 +348,7 @@ function RequestRow({
             )}
           </p>
           {request.reviewNote && (
-            <p className="mt-2 text-xs leading-5 text-ink-600">
+            <p className="mt-2 wrap-anywhere text-xs leading-5 text-ink-600">
               Review note: {request.reviewNote}
             </p>
           )}
@@ -282,7 +356,7 @@ function RequestRow({
       </div>
 
       {request.status === "PENDING" && (
-        <div className="flex gap-2 pl-13 lg:pl-0">
+        <div className="flex flex-wrap gap-2 pl-13 lg:pl-0">
           <button
             type="button"
             onClick={onReject}
@@ -309,6 +383,7 @@ function ReviewRequestModal({
   action,
   note,
   isPending,
+  confirmLabel,
   noteError,
   formError,
   onNoteChange,
@@ -318,6 +393,7 @@ function ReviewRequestModal({
   action: ReviewAction;
   note: string;
   isPending: boolean;
+  confirmLabel: string;
   noteError?: string;
   formError?: string;
   onNoteChange: (value: string) => void;
@@ -326,125 +402,113 @@ function ReviewRequestModal({
 }) {
   const approving = action.decision === "approve";
 
-  useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isPending) {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [isPending, onClose]);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="review-request-title"
-        aria-describedby="review-request-description"
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+    <AdminDialog
+      titleId="review-request-title"
+      descriptionId="review-request-description"
+      busy={isPending}
+      onClose={onClose}
+      className="max-w-lg overflow-y-auto px-4 pt-4 sm:px-6 sm:pt-6"
+    >
+      <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
+        Access decision
+      </p>
+      <h2
+        id="review-request-title"
+        tabIndex={-1}
+        data-dialog-initial-focus
+        className="mt-2 text-xl font-bold text-ink-900 outline-none"
       >
-        <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
-          Access decision
+        {approving ? "Approve" : "Reject"} {action.request.requester.username}
+      </h2>
+      <p
+        id="review-request-description"
+        className="mt-2 text-sm leading-6 text-ink-600"
+      >
+        {approving
+          ? "Approval immediately promotes this account to ADMIN for team creation and administration."
+          : "Rejection keeps the account as USER. The requester may submit another request later."}
+      </p>
+
+      <div className="mt-5 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-500">
+            Request reason
+          </p>
+          <p className="truncate text-xs text-ink-500">
+            {action.request.requester.email}
+          </p>
+        </div>
+        <p className="mt-2 wrap-anywhere text-sm leading-6 text-ink-700">
+          {action.request.reason}
         </p>
-        <h2 id="review-request-title" className="mt-2 text-xl font-bold text-ink-900">
-          {approving ? "Approve" : "Reject"} {action.request.requester.username}
-        </h2>
-        <p
-          id="review-request-description"
-          className="mt-2 text-sm leading-6 text-ink-600"
-        >
-          {approving
-            ? "Approval immediately promotes this account to ADMIN for team creation and administration."
-            : "Rejection keeps the account as USER. The requester may submit another request later."}
-        </p>
-
-        <div className="mt-5 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-500">
-              Request reason
-            </p>
-            <p className="truncate text-xs text-ink-500">
-              {action.request.requester.email}
-            </p>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-ink-700">
-            {action.request.reason}
-          </p>
-        </div>
-
-        <label htmlFor="admin-review-note" className="mt-5 block text-[13px] font-bold text-ink-900">
-          Review note <span className="font-normal text-ink-500">(optional)</span>
-        </label>
-        <textarea
-          id="admin-review-note"
-          value={note}
-          onChange={(event) => onNoteChange(event.target.value)}
-          rows={4}
-          maxLength={1000}
-          autoFocus
-          aria-invalid={noteError ? "true" : undefined}
-          aria-describedby={noteError ? "admin-review-note-error" : undefined}
-          placeholder="Add context for this decision."
-          className={`mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm leading-6 focus:outline-none ${
-            noteError
-              ? "border-red-500 focus:border-red-500"
-              : "border-ink-300 focus:border-brand-700"
-          }`}
-        />
-        <div className="mt-1 flex items-start justify-between gap-3">
-          {noteError ? (
-            <p
-              id="admin-review-note-error"
-              role="alert"
-              className="text-sm text-red-600"
-            >
-              {noteError}
-            </p>
-          ) : (
-            <span />
-          )}
-          <p className="shrink-0 font-mono text-[11px] text-ink-500">
-            {note.length}/1000
-          </p>
-        </div>
-
-        {formError && (
-          <p role="alert" className="mt-3 text-sm text-red-600">
-            {formError}
-          </p>
-        )}
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={onClose}
-            className="h-9 rounded-md border border-ink-300 bg-white px-4 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={onConfirm}
-            className={`h-9 rounded-md px-4 text-sm font-bold disabled:opacity-50 ${
-              approving
-                ? "bg-brand-500 text-ink-900 hover:bg-brand-600"
-                : "bg-red-600 text-white hover:bg-red-700"
-            }`}
-          >
-            {isPending
-              ? "Saving decision..."
-              : approving
-                ? "Approve access"
-                : "Reject request"}
-          </button>
-        </div>
       </div>
-    </div>
+
+      <label htmlFor="admin-review-note" className="mt-5 block text-[13px] font-bold text-ink-900">
+        Review note <span className="font-normal text-ink-500">(optional)</span>
+      </label>
+      <textarea
+        id="admin-review-note"
+        value={note}
+        onChange={(event) => onNoteChange(event.target.value)}
+        disabled={isPending}
+        rows={4}
+        maxLength={1000}
+        aria-invalid={noteError ? "true" : undefined}
+        aria-describedby={noteError ? "admin-review-note-error" : undefined}
+        placeholder="Add context for this decision."
+        className={`mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm leading-6 focus:outline-none ${
+          noteError
+            ? "border-red-500 focus:border-red-500"
+            : "border-ink-300 focus:border-brand-700"
+        }`}
+      />
+      <div className="mt-1 flex items-start justify-between gap-3">
+        {noteError ? (
+          <p
+            id="admin-review-note-error"
+            role="alert"
+            className="text-sm text-red-600"
+          >
+            {noteError}
+          </p>
+        ) : (
+          <span />
+        )}
+        <p className="shrink-0 font-mono text-[11px] text-ink-500">
+          {note.length}/1000
+        </p>
+      </div>
+
+      {formError && (
+        <p role="alert" className="mt-3 text-sm text-red-600">
+          {formError}
+        </p>
+      )}
+
+      <div className="sticky bottom-0 mt-2 flex flex-wrap justify-end gap-2 bg-white py-4">
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={onClose}
+          className="h-9 rounded-md border border-ink-300 bg-white px-4 text-sm font-bold text-ink-900 hover:bg-ink-50 disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={onConfirm}
+          className={`h-9 rounded-md px-4 text-sm font-bold disabled:opacity-50 ${
+            approving
+              ? "bg-brand-500 text-ink-900 hover:bg-brand-600"
+              : "bg-red-600 text-white hover:bg-red-700"
+          }`}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </AdminDialog>
   );
 }
 

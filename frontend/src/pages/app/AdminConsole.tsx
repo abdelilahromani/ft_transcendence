@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { ShieldCheck, UserRoundCog } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import AdminAccessRequestsPanel from "../../components/admin/AdminAccessRequestsPanel";
@@ -5,29 +6,57 @@ import AdminUsersPanel from "../../components/admin/AdminUsersPanel";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { getGlobalPermissions } from "../../utils/globalPermissions";
 
-type AdminConsoleTab = "requests" | "users";
+const consoleTabs = [
+  {
+    id: "requests",
+    label: "Access requests",
+    icon: ShieldCheck,
+    permission: "canReviewAdminAccessRequests",
+  },
+  {
+    id: "users",
+    label: "Platform users",
+    icon: UserRoundCog,
+    permission: "canManagePlatformUsers",
+  },
+] as const;
+
+type AdminConsoleTab = (typeof consoleTabs)[number]["id"];
 
 export default function AdminConsole() {
   const { data: currentUser } = useCurrentUser();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const permissions = getGlobalPermissions(currentUser?.globalRole);
-  const activeTab: AdminConsoleTab =
-    requestedTab === "users" && permissions.canManagePlatformUsers
-      ? "users"
-      : permissions.canReviewAdminAccessRequests
-        ? "requests"
-        : "users";
+  const tabs = consoleTabs.filter(({ permission }) => permissions[permission]);
+  const activeTab = tabs.find(({ id }) => id === requestedTab)?.id ?? tabs[0]?.id;
 
   function selectTab(tab: AdminConsoleTab) {
-    if (
-      (tab === "requests" && !permissions.canReviewAdminAccessRequests) ||
-      (tab === "users" && !permissions.canManagePlatformUsers)
-    ) {
-      return;
-    }
-
     setSearchParams(tab === "requests" ? {} : { tab });
+  }
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        nextIndex = (index + tabs.length - 1) % tabs.length;
+        break;
+      case "ArrowRight":
+        nextIndex = (index + 1) % tabs.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const nextTab = tabs[nextIndex].id;
+    document.getElementById(`admin-tab-${nextTab}`)?.focus();
+    if (nextTab !== activeTab) selectTab(nextTab);
   }
 
   return (
@@ -57,58 +86,60 @@ export default function AdminConsole() {
         aria-label="Admin Console sections"
         className="mt-7 flex gap-2 border-b border-ink-200"
       >
-        {permissions.canReviewAdminAccessRequests && (
+        {tabs.map(({ id, icon, label }, index) => (
           <ConsoleTab
-            active={activeTab === "requests"}
-            icon={ShieldCheck}
-            label="Access requests"
-            onClick={() => selectTab("requests")}
+            key={id}
+            id={id}
+            active={activeTab === id}
+            icon={icon}
+            label={label}
+            onClick={() => selectTab(id)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
           />
-        )}
-        {permissions.canManagePlatformUsers && (
-          <ConsoleTab
-            active={activeTab === "users"}
-            icon={UserRoundCog}
-            label="Platform users"
-            onClick={() => selectTab("users")}
-          />
-        )}
+        ))}
       </div>
 
-      <div
-        role="tabpanel"
-        aria-label={
-          activeTab === "requests" ? "Access requests" : "Platform users"
-        }
-      >
-        {activeTab === "requests" &&
-        permissions.canReviewAdminAccessRequests ? (
-          <AdminAccessRequestsPanel />
-        ) : permissions.canManagePlatformUsers ? (
-          <AdminUsersPanel />
-        ) : null}
-      </div>
+      {tabs.map(({ id }) => (
+        <div
+          key={id}
+          id={`admin-panel-${id}`}
+          role="tabpanel"
+          aria-labelledby={`admin-tab-${id}`}
+          hidden={activeTab !== id}
+        >
+          {activeTab === id &&
+            (id === "requests" ? <AdminAccessRequestsPanel /> : <AdminUsersPanel />)}
+        </div>
+      ))}
     </div>
   );
 }
 
 function ConsoleTab({
+  id,
   active,
   icon: Icon,
   label,
   onClick,
+  onKeyDown,
 }: {
+  id: AdminConsoleTab;
   active: boolean;
   icon: typeof ShieldCheck;
   label: string;
   onClick: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
       type="button"
       role="tab"
+      id={`admin-tab-${id}`}
+      aria-controls={`admin-panel-${id}`}
       aria-selected={active}
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
+      onKeyDown={onKeyDown}
       className={`relative flex items-center gap-2 px-3 pb-3 text-sm font-bold transition-colors ${
         active ? "text-ink-900" : "text-ink-500 hover:text-ink-900"
       }`}

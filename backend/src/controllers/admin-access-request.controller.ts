@@ -17,13 +17,16 @@ import {
   createAdminAccessRequestService,
   getMyAdminAccessRequestService,
   listAdminAccessRequestsService,
+  listMyAdminAccessReviewsService,
   rejectAdminAccessRequestService,
 } from "../services/admin-access-request.service";
 import {
   adminAccessRequestIdValidator,
   adminAccessRequestListQueryValidator,
   approveAdminAccessRequestValidator,
+  cancelAdminAccessRequestValidator,
   createAdminAccessRequestValidator,
+  myAdminAccessReviewQueryValidator,
   rejectAdminAccessRequestValidator,
 } from "../validators/admin-access-request.validator";
 import type { Server } from "socket.io";
@@ -279,6 +282,30 @@ export async function getMyAdminAccessRequest(
   }
 }
 
+export async function listMyAdminAccessReviews(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const requesterId = getAuthenticatedRequesterId(req, res);
+  if (!requesterId) return;
+
+  const query = myAdminAccessReviewQueryValidator.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({
+      message: "Invalid Admin access review filters",
+      errors: z.flattenError(query.error),
+    });
+    return;
+  }
+
+  try {
+    res.json(await listMyAdminAccessReviewsService(requesterId, query.data));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function cancelMyAdminAccessRequest(
   req: Request,
   res: Response,
@@ -289,8 +316,20 @@ export async function cancelMyAdminAccessRequest(
     return;
   }
 
+  const result = cancelAdminAccessRequestValidator.safeParse(req.body);
+  if (!result.success) {
+    res.status(400).json({
+      message: "A valid Admin access request ID is required",
+      errors: z.flattenError(result.error),
+    });
+    return;
+  }
+
   try {
-    const { adminIds, ...request } = await cancelMyAdminAccessRequestService(requesterId);
+    const { adminIds, ...request } = await cancelMyAdminAccessRequestService(
+      requesterId,
+      result.data.requestId,
+    );
     emitAdminAccessRequestChanged(req, adminIds);
     res.status(200).json({ request });
   } catch (error) {

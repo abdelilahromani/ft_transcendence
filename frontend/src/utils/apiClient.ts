@@ -30,6 +30,10 @@ export class ApiError extends Error {
   }
 }
 
+export function shouldVerifyMutationResult(error: unknown) {
+  return !(error instanceof ApiError) || error.status === 408 || error.status >= 500;
+}
+
 export function getApiFieldErrors(error: unknown) {
   if (!(error instanceof ApiError)) return {};
 

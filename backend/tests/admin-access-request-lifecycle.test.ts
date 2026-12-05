@@ -243,6 +243,7 @@ test("Admin access requests enforce permissions through the full lifecycle", asy
         await api("/me/cancel", {
           userId: requester.id,
           method: "PATCH",
+          body: { requestId: secondRequestId },
         })
       ).status,
       409,

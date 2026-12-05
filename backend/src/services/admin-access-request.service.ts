@@ -15,9 +15,11 @@ import {
   AdminAccessRequestSelfReviewError,
 } from "../errors/admin-access-request.errors";
 import { prisma } from "../utils/prisma";
+import { escapeLikePattern } from "../utils/escape-like-pattern";
 import type {
   AdminAccessRequestListQuery,
   ApproveAdminAccessRequestInput,
+  MyAdminAccessReviewQuery,
   RejectAdminAccessRequestInput,
 } from "../validators/admin-access-request.validator";
 import {
@@ -98,22 +100,23 @@ async function getPendingRequestForReview(
 export async function listAdminAccessRequestsService(
   query: AdminAccessRequestListQuery,
 ) {
-  const skip = (query.page - 1) * query.limit;
+  const search = query.search ? escapeLikePattern(query.search) : undefined;
   const where: Prisma.AdminAccessRequestWhereInput = {
+    id: query.requestId,
     status: query.status,
-    ...(query.search
+    ...(search
       ? {
           OR: [
             {
               reason: {
-                contains: query.search,
+                contains: search,
                 mode: "insensitive" as const,
               },
             },
             {
               requester: {
                 username: {
-                  contains: query.search,
+                  contains: search,
                   mode: "insensitive" as const,
                 },
               },
@@ -121,7 +124,7 @@ export async function listAdminAccessRequestsService(
             {
               requester: {
                 email: {
-                  contains: query.search,
+                  contains: search,
                   mode: "insensitive" as const,
                 },
               },
@@ -131,12 +134,32 @@ export async function listAdminAccessRequestsService(
       : {}),
   };
 
+  return listAdminAccessRequests(where, query);
+}
+
+export function listMyAdminAccessReviewsService(
+  requesterId: string,
+  query: MyAdminAccessReviewQuery,
+) {
+  return listAdminAccessRequests({
+    requesterId,
+    id: query.requestId,
+    status: query.status ?? {
+      in: [AdminAccessRequestStatus.APPROVED, AdminAccessRequestStatus.REJECTED],
+    },
+  }, query);
+}
+
+async function listAdminAccessRequests(
+  where: Prisma.AdminAccessRequestWhereInput,
+  { page, limit }: Pick<AdminAccessRequestListQuery, "page" | "limit">,
+) {
   const [requests, total] = await prisma.$transaction([
     prisma.adminAccessRequest.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip,
-      take: query.limit,
+      skip: (page - 1) * limit,
+      take: limit,
       select: adminAccessRequestSelect,
     }),
     prisma.adminAccessRequest.count({ where }),
@@ -145,10 +168,10 @@ export async function listAdminAccessRequestsService(
   return {
     requests,
     pagination: {
-      page: query.page,
-      limit: query.limit,
+      page,
+      limit,
       total,
-      totalPages: Math.ceil(total / query.limit),
+      totalPages: Math.ceil(total / limit),
     },
   };
 }
@@ -205,7 +228,7 @@ export async function approveAdminAccessRequestService(
           eventType: "ADMIN_ACCESS_APPROVED",
           title: "Admin access approved",
           body: "Your Admin access request was approved.",
-          targetPath: "/app/profile",
+          targetPath: `/app/profile/admin-access?requestId=${requestId}`,
         },
         tx,
       );
@@ -256,7 +279,7 @@ export async function rejectAdminAccessRequestService(
           eventType: "ADMIN_ACCESS_REJECTED",
           title: "Admin access request declined",
           body: "Your Admin access request was declined.",
-          targetPath: "/app/profile",
+          targetPath: `/app/profile/admin-access?requestId=${requestId}`,
         },
         tx,
       );
@@ -286,29 +309,28 @@ export async function getMyAdminAccessRequestService(requesterId: string) {
   });
 }
 
-export async function cancelMyAdminAccessRequestService(requesterId: string) {
+export async function cancelMyAdminAccessRequestService(
+  requesterId: string,
+  requestId: string,
+) {
   try {
     return await prisma.$transaction(async (tx) => {
-      const latestRequest = await tx.adminAccessRequest.findFirst({
-        where: { requesterId },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: {
-          id: true,
-          status: true,
-        },
+      const request = await tx.adminAccessRequest.findUnique({
+        where: { id: requestId, requesterId },
+        select: { status: true },
       });
 
-      if (!latestRequest) {
+      if (!request) {
         throw new AdminAccessRequestNotFoundError();
       }
 
-      if (latestRequest.status !== AdminAccessRequestStatus.PENDING) {
+      if (request.status !== AdminAccessRequestStatus.PENDING) {
         throw new AdminAccessRequestNotPendingError();
       }
 
       const canceledRequest = await tx.adminAccessRequest.update({
         where: {
-          id: latestRequest.id,
+          id: requestId,
           requesterId,
           status: AdminAccessRequestStatus.PENDING,
         },

@@ -47,10 +47,17 @@ export type ReviewAdminAccessRequestInput = {
 };
 
 export type AdminAccessRequestListFilters = {
+  requestId?: AdminAccessRequestId;
   status?: AdminAccessRequestStatus;
   search?: string;
   page?: number;
   limit?: number;
+};
+
+export type AdminAccessReviewFilters = {
+  requestId?: AdminAccessRequestId;
+  status?: Extract<AdminAccessRequestStatus, "APPROVED" | "REJECTED">;
+  page: number;
 };
 
 export type AdminAccessRequestPagination = {

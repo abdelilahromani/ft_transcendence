@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { matchQuery, useQueryClient } from "@tanstack/react-query";
 import { LOGOUT_EVENT_KEY } from "../utils/authEvents";
 import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
@@ -19,18 +19,36 @@ export default function ProtectedRoute() {
   useEffect(() => {
     let active = true;
 
+    function endSession() {
+      active = false;
+      queryClient.clear();
+      setStatus("unauthenticated");
+    }
+
     function handleStorage(event: StorageEvent) {
       if (
         event.key === LOGOUT_EVENT_KEY &&
         event.newValue !== null
       ) {
-        active = false;
-        queryClient.clear();
-        setStatus("unauthenticated");
+        endSession();
       }
     }
 
     window.addEventListener("storage", handleStorage);
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (
+        active &&
+        event.type === "updated" &&
+        event.action.type === "error" &&
+        event.action.error instanceof AuthenticationRequiredError &&
+        matchQuery(
+          { queryKey: currentUserQueryOptions.queryKey, exact: true },
+          event.query,
+        )
+      ) {
+        endSession();
+      }
+    });
 
     async function checkAuth() {
       try {
@@ -43,7 +61,7 @@ export default function ProtectedRoute() {
         if (!active) return;
 
         if (error instanceof AuthenticationRequiredError) {
-          setStatus("unauthenticated");
+          endSession();
         } else {
           setStatus("error");
         }
@@ -55,6 +73,7 @@ export default function ProtectedRoute() {
     return () => {
       active = false;
       window.removeEventListener("storage", handleStorage);
+      unsubscribe();
     };
   }, [queryClient]);
 

@@ -64,7 +64,7 @@ test("only System Admins can list and filter Admin access requests", async () =>
     const approvedUser = await createUser("list_approved", GlobalRole.USER);
 
     const pending = await createAdminAccessRequestService(pendingUser.id, {
-      reason: "Needs billing administration access",
+      reason: "Needs billing administration access for the 100%_\\ project",
     });
     const rejected = await createAdminAccessRequestService(rejectedUser.id, {
       reason: "Needs moderation access",
@@ -128,10 +128,25 @@ test("only System Admins can list and filter Admin access requests", async () =>
       [pending.id],
     );
 
+    const exactQuery = `?requestId=${approved.id}&limit=1`;
+    const exact = await list(admin.id, exactQuery);
+    assert.equal(exact.status, 200);
+    assert.equal(exact.body.requests.length, 1);
+    assert.equal(exact.body.requests[0].id, approved.id);
+    assert.equal(exact.body.requests[0].status, AdminAccessRequestStatus.APPROVED);
+    assert.equal((await list(pendingUser.id, exactQuery)).status, 403);
+    assert.equal((await list(admin.id, `${exactQuery}&status=PENDING`)).body.requests.length, 0);
+
     const reasonSearch = await list(admin.id, "?search=BILLING");
     assert.equal(reasonSearch.status, 200);
     assert.equal(reasonSearch.body.requests.length, 1);
     assert.equal(reasonSearch.body.requests[0].id, pending.id);
+
+    for (const term of ["%", "100%_\\"]) {
+      const literal = await list(admin.id, `?search=${encodeURIComponent(term)}`);
+      assert.equal(literal.status, 200);
+      assert.deepEqual(literal.body.requests.map(({ id }: { id: string }) => id), [pending.id]);
+    }
 
     const usernameSearch = await list(
       admin.id,
@@ -158,6 +173,7 @@ test("only System Admins can list and filter Admin access requests", async () =>
     });
 
     for (const invalidQuery of [
+      "?requestId=invalid",
       "?status=UNKNOWN",
       "?page=0",
       "?limit=101",

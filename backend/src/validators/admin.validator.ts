@@ -25,7 +25,8 @@ export type AdminUsersQueryInput = z.infer<typeof adminUsersQueryValidator>;
 
 export const updateAdminUserValidator = z
   .strictObject({
-    ...registerSchema.pick({ username: true, email: true }).partial().shape,
+    username: z.string().trim().pipe(registerSchema.shape.username).optional(),
+    email: registerSchema.shape.email.optional(),
   })
   .refine(
     (data) => data.username !== undefined || data.email !== undefined,

@@ -46,7 +46,7 @@ test("a user can cancel only their own pending Admin access request", async () =
     return user;
   }
 
-  async function cancel(userId?: string) {
+  async function cancel(userId?: string, requestId?: string) {
     const token = userId
       ? jwt.sign({ userId }, jwtSecret, { expiresIn: "5m" })
       : undefined;
@@ -54,7 +54,11 @@ test("a user can cancel only their own pending Admin access request", async () =
       `${baseUrl}/api/admin-access-requests/me/cancel`,
       {
         method: "PATCH",
-        headers: token ? { cookie: `token=${token}` } : undefined,
+        headers: {
+          ...(token ? { cookie: `token=${token}` } : {}),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ requestId }),
       },
     );
     const text = await response.text();
@@ -73,7 +77,9 @@ test("a user can cancel only their own pending Admin access request", async () =
     const concurrentUser = await createUser("cancel_request_concurrent");
 
     assert.equal((await cancel()).status, 401);
-    assert.equal((await cancel(emptyUser.id)).status, 404);
+    assert.equal((await cancel(emptyUser.id)).status, 400);
+    assert.equal((await cancel(emptyUser.id, "wrong-id")).status, 400);
+    assert.equal((await cancel(emptyUser.id, randomUUID())).status, 404);
 
     const ownRequest = await createAdminAccessRequestService(user.id, {
       reason: "Request that will be cancelled",
@@ -82,7 +88,9 @@ test("a user can cancel only their own pending Admin access request", async () =
       reason: "Another user's request",
     });
 
-    const cancelled = await cancel(user.id);
+    assert.equal((await cancel(user.id, otherRequest.id)).status, 404);
+
+    const cancelled = await cancel(user.id, ownRequest.id);
     assert.equal(cancelled.status, 200);
     assert.equal(cancelled.body.request.id, ownRequest.id);
     assert.equal(cancelled.body.request.requesterId, user.id);
@@ -123,7 +131,7 @@ test("a user can cancel only their own pending Admin access request", async () =
       AdminAccessRequestStatus.PENDING,
     );
 
-    const repeated = await cancel(user.id);
+    const repeated = await cancel(user.id, ownRequest.id);
     assert.equal(repeated.status, 409);
 
     const nextRequest = await createAdminAccessRequestService(user.id, {
@@ -131,12 +139,18 @@ test("a user can cancel only their own pending Admin access request", async () =
     });
     assert.equal(nextRequest.status, AdminAccessRequestStatus.PENDING);
 
-    await createAdminAccessRequestService(concurrentUser.id, {
+    assert.equal((await cancel(user.id, ownRequest.id)).status, 409);
+    const untouchedNextRequest = await prisma.adminAccessRequest.findUniqueOrThrow({
+      where: { id: nextRequest.id },
+    });
+    assert.equal(untouchedNextRequest.status, AdminAccessRequestStatus.PENDING);
+
+    const concurrentRequest = await createAdminAccessRequestService(concurrentUser.id, {
       reason: "Concurrent cancellation request",
     });
     const concurrentResults = await Promise.all([
-      cancel(concurrentUser.id),
-      cancel(concurrentUser.id),
+      cancel(concurrentUser.id, concurrentRequest.id),
+      cancel(concurrentUser.id, concurrentRequest.id),
     ]);
     assert.deepEqual(
       concurrentResults.map((result) => result.status).sort(),

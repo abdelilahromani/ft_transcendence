@@ -8,6 +8,14 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ) {
+  if (
+    error instanceof SyntaxError &&
+    "type" in error &&
+    error.type === "entity.parse.failed"
+  ) {
+    return res.status(400).json({ message: "Invalid JSON body" });
+  }
+
   console.error(error);
   if (error instanceof UnsupportedAvatarFormatError) {
   return res.status(415).json({
