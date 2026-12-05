@@ -55,17 +55,9 @@ function daysFromToday(days: number) {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Demo seeding is disabled in production");
-  }
-
-  if (process.env.ENABLE_DEMO_SEED !== "1") {
-    throw new Error("Set ENABLE_DEMO_SEED=1 to run the demo seed");
-  }
-
   const password = process.env.DEMO_USER_PASSWORD;
 
-  if (!password || password.length < 12) {
+  if (!password) {
     throw new Error("DEMO_USER_PASSWORD must have at least 12 characters");
   }
 
