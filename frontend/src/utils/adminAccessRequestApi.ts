@@ -4,6 +4,7 @@ import type {
   AdminAccessRequestListFilters,
   AdminAccessRequestListResponse,
   AdminAccessRequestResponse,
+  AdminAccessReviewFilters,
   CreateAdminAccessRequestInput,
   CurrentAdminAccessRequestResponse,
   ReviewAdminAccessRequestInput,
@@ -36,12 +37,25 @@ export async function getMyAdminAccessRequest(): Promise<
   return response.request;
 }
 
-export async function cancelMyAdminAccessRequest(): Promise<
-  AdminAccessRequest
-> {
+export function listMyAdminAccessReviews({
+  requestId,
+  status,
+  page,
+}: AdminAccessReviewFilters): Promise<AdminAccessRequestListResponse> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (requestId) params.set("requestId", requestId);
+  if (status) params.set("status", status);
+  return apiRequest<AdminAccessRequestListResponse>(
+    `${adminAccessRequestPath}/me/reviews?${params}`,
+  );
+}
+
+export async function cancelMyAdminAccessRequest(
+  requestId: AdminAccessRequestId,
+): Promise<AdminAccessRequest> {
   const response = await apiRequest<AdminAccessRequestResponse>(
     `${adminAccessRequestPath}/me/cancel`,
-    { method: "PATCH" },
+    { method: "PATCH", body: JSON.stringify({ requestId }) },
   );
 
   return response.request;
@@ -52,6 +66,9 @@ export function listAdminAccessRequests(
 ): Promise<AdminAccessRequestListResponse> {
   const params = new URLSearchParams();
 
+  if (filters.requestId) {
+    params.set("requestId", filters.requestId);
+  }
   if (filters.status) {
     params.set("status", filters.status);
   }

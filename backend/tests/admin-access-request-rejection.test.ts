@@ -134,7 +134,10 @@ test("a System Admin rejects a pending request with reviewer information", async
         eventType: "ADMIN_ACCESS_REJECTED",
       },
     });
-    assert.equal(rejectionAlert?.targetPath, "/app/profile");
+    assert.equal(
+      rejectionAlert?.targetPath,
+      `/app/profile/admin-access?requestId=${request.id}`,
+    );
     assert.equal(
       (
         await prisma.user.findUniqueOrThrow({

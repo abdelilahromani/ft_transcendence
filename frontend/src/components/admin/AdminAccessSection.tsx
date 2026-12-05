@@ -1,16 +1,18 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CircleCheck,
   CircleX,
   Clock3,
   ShieldCheck,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
+  adminAccessRequestKeys,
+  synchronizeAdminAccessRequestCaches,
   useCancelMyAdminAccessRequest,
   useCreateAdminAccessRequest,
   useMyAdminAccessRequest,
 } from "../../hooks/useAdminAccessRequests";
+import { adminAccessVerificationKeys } from "../../queryKeys/adminAccessRequestQueryKeys";
 import type {
   AdminAccessRequest,
   AdminAccessRequestStatus,
@@ -18,22 +20,29 @@ import type {
 import {
   getApiFieldError,
   getApiFormError,
+  shouldVerifyMutationResult,
 } from "../../utils/apiClient";
-import { authKeys, type AuthUser } from "../../utils/authApi";
+import { getMyAdminAccessRequest } from "../../utils/adminAccessRequestApi";
+import type { AuthUser } from "../../utils/authApi";
 import { getGlobalPermissions } from "../../utils/globalPermissions";
 
 const statusStyles: Record<AdminAccessRequestStatus, string> = {
   PENDING: "border-amber-200 bg-amber-50 text-amber-700",
-  APPROVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  APPROVED: "border-ink-200 bg-ink-50 text-ink-600",
   REJECTED: "border-red-200 bg-red-50 text-red-700",
   CANCELLED: "border-ink-200 bg-ink-50 text-ink-600",
 };
 
 const statusLabels: Record<AdminAccessRequestStatus, string> = {
   PENDING: "Awaiting review",
-  APPROVED: "Approved",
+  APPROVED: "Previously approved",
   REJECTED: "Not approved",
   CANCELLED: "Cancelled",
+};
+
+type RequestStatusSnapshot = {
+  id?: AdminAccessRequest["id"];
+  status?: AdminAccessRequestStatus;
 };
 
 export function AdminAccessSection({ user }: { user: AuthUser }) {
@@ -51,21 +60,24 @@ export function AdminAccessSection({ user }: { user: AuthUser }) {
     return null;
   }
 
-  return <UserAdminAccess />;
+  return <UserAdminAccess userId={user.id} />;
 }
 
 function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
+  const { data: request } = useMyAdminAccessRequest(!systemAdmin);
+  const reviewNote = request?.status === "APPROVED" ? request.reviewNote : null;
+
   return (
     <section
       aria-labelledby="admin-access-title"
       className="mt-6 overflow-hidden rounded-xl border border-ink-200 bg-white"
     >
       <div className="flex flex-col gap-4 border-l-4 border-emerald-500 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
             <ShieldCheck size={18} aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 id="admin-access-title" className="font-bold text-ink-900">
               Admin access
             </h2>
@@ -74,9 +86,14 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
                 ? "Your account has System Admin permissions, including the Admin Console and platform-user management."
                 : "Your approved Admin account can create and administer its own teams. Platform administration remains restricted to the System Admin."}
             </p>
+            {reviewNote && (
+              <p className="mt-3 wrap-anywhere rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
+                Review note: {reviewNote}
+              </p>
+            )}
           </div>
         </div>
-        <span className="w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+        <span className="w-fit shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
           Active
         </span>
       </div>
@@ -84,32 +101,72 @@ function ActiveAdminAccess({ systemAdmin = false }: { systemAdmin?: boolean }) {
   );
 }
 
-function UserAdminAccess() {
+function UserAdminAccess({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
   const requestQuery = useMyAdminAccessRequest();
   const createRequest = useCreateAdminAccessRequest();
   const cancelRequest = useCancelMyAdminAccessRequest();
   const [reason, setReason] = useState("");
   const request = requestQuery.data;
+  const verificationKey = adminAccessVerificationKeys.mine(userId);
+  const { data: unverifiedRequest } = useQuery<RequestStatusSnapshot | null>({
+    queryKey: verificationKey,
+    enabled: false,
+  });
+  const needsStatusCheck = Boolean(unverifiedRequest);
+  const statusCheck = useMutation({
+    networkMode: "always",
+    mutationFn: getMyAdminAccessRequest,
+    onSuccess: async (latest) => {
+      const previous = queryClient.getQueryData<RequestStatusSnapshot>(
+        verificationKey,
+      );
+      if (latest && latest.id !== previous?.id) setReason("");
+      if (latest?.id !== previous?.id || latest?.status !== previous?.status) {
+        createRequest.reset();
+        cancelRequest.reset();
+      }
 
-  useEffect(() => {
-    if (request?.status === "APPROVED") {
-      void queryClient.invalidateQueries({ queryKey: authKeys.currentUser });
-    }
-  }, [queryClient, request?.status]);
+      if (latest) {
+        await synchronizeAdminAccessRequestCaches(queryClient, latest);
+      } else {
+        queryClient.setQueryData(adminAccessRequestKeys.mine(), null);
+      }
+      queryClient.setQueryData(verificationKey, null);
+    },
+  });
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    cancelRequest.reset();
-    createRequest.mutate(
-      { reason: reason.trim() },
-      { onSuccess: () => setReason("") },
-    );
+  function verifyAfterFailure(error: unknown) {
+    if (!shouldVerifyMutationResult(error)) return;
+    queryClient.setQueryData(verificationKey, {
+      id: request?.id,
+      status: request?.status,
+    });
+    statusCheck.mutate();
   }
 
-  function handleCancel() {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (createRequest.isPending || needsStatusCheck) return;
+
+    cancelRequest.reset();
+    try {
+      await createRequest.mutateAsync({ reason: reason.trim() });
+      setReason("");
+    } catch (error) {
+      verifyAfterFailure(error);
+    }
+  }
+
+  async function handleCancel(requestId: AdminAccessRequest["id"]) {
+    if (cancelRequest.isPending || needsStatusCheck) return;
+
     createRequest.reset();
-    cancelRequest.mutate();
+    try {
+      await cancelRequest.mutateAsync(requestId);
+    } catch (error) {
+      verifyAfterFailure(error);
+    }
   }
 
   return (
@@ -132,10 +189,29 @@ function UserAdminAccess() {
             </p>
           </div>
         </div>
-        {request && <RequestStatusBadge status={request.status} />}
+        {request && !needsStatusCheck && <RequestStatusBadge status={request.status} />}
       </header>
 
-      {requestQuery.isPending ? (
+      {needsStatusCheck ? (
+        <div className="px-5 py-6">
+          {statusCheck.isPending ? (
+            <p role="status" className="text-sm text-ink-600">Checking request status…</p>
+          ) : (
+            <>
+              <p role="alert" className="text-sm text-red-600">
+                Could not verify your Admin access request. Check its status to continue.
+              </p>
+              <button
+                type="button"
+                onClick={() => statusCheck.mutate()}
+                className="mt-3 rounded-md border border-ink-300 bg-white px-3 py-2 text-sm font-bold text-ink-900 hover:bg-ink-50"
+              >
+                Check status
+              </button>
+            </>
+          )}
+        </div>
+      ) : requestQuery.isPending ? (
         <div className="animate-pulse px-5 py-6" aria-label="Loading Admin access status">
           <div className="h-4 w-48 rounded bg-ink-100" />
           <div className="mt-3 h-20 rounded-lg bg-ink-100" />
@@ -168,15 +244,13 @@ function UserAdminAccess() {
                 )
               : undefined
           }
-          onCancel={handleCancel}
+          onCancel={() => handleCancel(request.id)}
         />
-      ) : request?.status === "APPROVED" ? (
-        <ReviewedRequest request={request} />
       ) : (
         <div className="grid gap-6 px-5 py-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(320px,1.15fr)]">
           <div>
             {request ? (
-              <ReviewedRequest request={request} compact />
+              <ReviewedRequest request={request} />
             ) : (
               <div>
                 <p className="text-sm font-bold text-ink-900">
@@ -247,7 +321,7 @@ function PendingRequest({
             Submitted {formatRequestDate(request.createdAt)}. Your current
             permissions stay unchanged while this request is pending.
           </p>
-          <blockquote className="mt-4 rounded-lg bg-ink-50 px-4 py-3 text-sm leading-6 text-ink-700">
+          <blockquote className="mt-4 wrap-anywhere rounded-lg bg-ink-50 px-4 py-3 text-sm leading-6 text-ink-700">
             {request.reason}
           </blockquote>
           {error && (
@@ -269,43 +343,30 @@ function PendingRequest({
   );
 }
 
-function ReviewedRequest({
-  request,
-  compact = false,
-}: {
-  request: AdminAccessRequest;
-  compact?: boolean;
-}) {
-  const approved = request.status === "APPROVED";
-  const Icon = approved ? CircleCheck : CircleX;
-
+function ReviewedRequest({ request }: { request: AdminAccessRequest }) {
   return (
-    <div className={compact ? "" : "border-l-4 border-emerald-500 px-5 py-6"}>
-      <div className="flex items-start gap-3">
-        <Icon
-          className={`mt-0.5 shrink-0 ${approved ? "text-emerald-600" : "text-ink-500"}`}
-          size={18}
-          aria-hidden="true"
-        />
-        <div>
-          <p className="text-sm font-bold text-ink-900">
-            {approved
-              ? "Admin access approved"
-              : request.status === "REJECTED"
-                ? "Previous request was not approved"
-                : "Previous request was cancelled"}
+    <div className="flex items-start gap-3">
+      <CircleX
+        className="mt-0.5 shrink-0 text-ink-500"
+        size={18}
+        aria-hidden="true"
+      />
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-ink-900">
+          {request.status === "APPROVED"
+            ? "Admin access removed"
+            : request.status === "REJECTED"
+              ? "Previous request was not approved"
+              : "Previous request was cancelled"}
+        </p>
+        <p className="mt-1 text-sm leading-6 text-ink-600">
+          You can send a new request with updated context.
+        </p>
+        {request.reviewNote && (
+          <p className="mt-3 wrap-anywhere rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
+            Review note: {request.reviewNote}
           </p>
-          <p className="mt-1 text-sm leading-6 text-ink-600">
-            {approved
-              ? "Your account permissions are being refreshed."
-              : "You can send a new request with updated context."}
-          </p>
-          {request.reviewNote && (
-            <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
-              Review note: {request.reviewNote}
-            </p>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
@@ -342,6 +403,7 @@ function AdminAccessRequestForm({
         id="admin-access-reason"
         value={reason}
         onChange={(event) => onReasonChange(event.target.value)}
+        disabled={isPending}
         rows={4}
         maxLength={1000}
         required

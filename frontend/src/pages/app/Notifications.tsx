@@ -1,10 +1,24 @@
 import { useState } from "react";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import type { AppNotification } from "../../types/notification";
 import {
   useMarkNotificationRead,
   useNotifications,
 } from "../../hooks/useNotification";
+
+function getRelatedItemPath({ eventType, targetPath }: AppNotification) {
+  // Older decision notifications linked to the profile without a request ID.
+  if (targetPath === "/app/profile") {
+    if (eventType === "ADMIN_ACCESS_APPROVED") {
+      return "/app/profile/admin-access?status=APPROVED";
+    }
+    if (eventType === "ADMIN_ACCESS_REJECTED") {
+      return "/app/profile/admin-access?status=REJECTED";
+    }
+  }
+  return targetPath;
+}
 
 export default function Notifications() {
   const [page, setPage] = useState(1);
@@ -13,19 +27,14 @@ export default function Notifications() {
   const navigate = useNavigate();
   const notifications = notificationsQuery.data?.notifications ?? [];
 
-  async function openRelatedItem(
-    notificationId: string,
-    targetPath: string,
-    isUnread: boolean,
-  ) {
+  function openRelatedItem(notification: AppNotification) {
+    const targetPath = getRelatedItemPath(notification);
+    if (!targetPath) return;
+
     markRead.reset();
 
-    if (isUnread) {
-      try {
-        await markRead.mutateAsync(notificationId);
-      } catch {
-        return;
-      }
+    if (notification.readAt === null) {
+      markRead.mutate(notification.id);
     }
 
     navigate(targetPath);
@@ -113,15 +122,8 @@ export default function Notifications() {
               {notification.targetPath && (
                 <button
                   type="button"
-                  disabled={markRead.isPending}
-                  onClick={() =>
-                    void openRelatedItem(
-                      notification.id,
-                      notification.targetPath ?? "/app",
-                      notification.readAt === null,
-                    )
-                  }
-                  className="mt-4 inline-block text-sm font-semibold text-brand-700 disabled:opacity-50"
+                  onClick={() => openRelatedItem(notification)}
+                  className="mt-4 inline-block text-sm font-semibold text-brand-700"
                 >
                   View related item →
                 </button>

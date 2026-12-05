@@ -27,6 +27,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import NotFound from "./pages/NotFound";
 import Notifications from "./pages/app/Notifications";
+import AdminAccessReviews from "./pages/app/AdminAccessReviews";
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="tasks" element={<MyTasks />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="profile/admin-access" element={<AdminAccessReviews />} />
           <Route path="people" element={<People />} />
           <Route path="people/:userId" element={<PersonProfile />} />
           <Route path="invitations" element={<Invitations />} />

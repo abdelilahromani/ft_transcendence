@@ -123,7 +123,10 @@ test("a System Admin securely approves a pending request atomically", async () =
         eventType: "ADMIN_ACCESS_APPROVED",
       },
     });
-    assert.equal(approvalAlert?.targetPath, "/app/profile");
+    assert.equal(
+      approvalAlert?.targetPath,
+      `/app/profile/admin-access?requestId=${request.id}`,
+    );
 
     const promotedRequester = await prisma.user.findUniqueOrThrow({
       where: { id: requester.id },

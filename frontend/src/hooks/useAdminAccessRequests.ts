@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import type {
   AdminAccessRequestId,
   AdminAccessRequestListFilters,
+  AdminAccessReviewFilters,
   CreateAdminAccessRequestInput,
   ReviewAdminAccessRequestInput,
 } from "../types/adminAccessRequest";
@@ -18,6 +19,7 @@ import {
   createAdminAccessRequest,
   getMyAdminAccessRequest,
   listAdminAccessRequests,
+  listMyAdminAccessReviews,
   rejectAdminAccessRequest,
 } from "../utils/adminAccessRequestApi";
 import { adminAccessRequestKeys } from "../queryKeys/adminAccessRequestQueryKeys";
@@ -43,6 +45,13 @@ export function useMyAdminAccessRequest(enabled = true) {
   });
 }
 
+export function useMyAdminAccessReviews(filters: AdminAccessReviewFilters) {
+  return useQuery({
+    queryKey: adminAccessRequestKeys.reviews(filters),
+    queryFn: () => listMyAdminAccessReviews(filters),
+  });
+}
+
 export function useSynchronizeAdminAccessPermissions(
   currentUser: AuthUser | undefined,
 ) {
@@ -64,7 +73,9 @@ export function useSynchronizeAdminAccessPermissions(
       return;
     }
 
-    void synchronizeAdminAccessRequestCaches(queryClient, request);
+    // The session may be newer than the cached request.
+    void queryClient.invalidateQueries({ queryKey: authKeys.currentUser });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.all });
   }, [currentUser, queryClient, request]);
 }
 
@@ -152,13 +163,6 @@ export async function synchronizeAdminAccessRequestCaches(
       adminAccessRequestKeys.mine(),
       request,
     );
-    queryClient.setQueryData<AuthUser>(authKeys.currentUser, {
-      ...currentUser,
-      username: request.requester.username,
-      email: request.requester.email,
-      avatarUrl: request.requester.avatarUrl,
-      globalRole: request.requester.globalRole,
-    });
   }
 
   queryClient.setQueryData<AdminUser>(
@@ -179,7 +183,10 @@ export async function synchronizeAdminAccessRequestCaches(
     invalidateAdminAccessRequestLists(queryClient),
     queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),
     ...(globalRoleChanged
-      ? [queryClient.invalidateQueries({ queryKey: teamKeys.all })]
+      ? [
+          queryClient.invalidateQueries({ queryKey: authKeys.currentUser }),
+          queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+        ]
       : []),
   ]);
 }

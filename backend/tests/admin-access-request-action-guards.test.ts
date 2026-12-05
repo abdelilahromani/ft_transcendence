@@ -85,12 +85,13 @@ test("duplicate and already-reviewed Admin request actions are rejected", async 
     return response.status;
   }
 
-  async function cancel(userId: string) {
+  async function cancel(userId: string, requestId: string) {
     const response = await fetch(
       `${baseUrl}/api/admin-access-requests/me/cancel`,
       {
         method: "PATCH",
-        headers: authHeaders(userId),
+        headers: { ...authHeaders(userId), "content-type": "application/json" },
+        body: JSON.stringify({ requestId }),
       },
     );
     return response.status;
@@ -162,7 +163,7 @@ test("duplicate and already-reviewed Admin request actions are rejected", async 
       cancelledUser.id,
       { reason: "Cancelled terminal request" },
     );
-    assert.equal(await cancel(cancelledUser.id), 200);
+    assert.equal(await cancel(cancelledUser.id, cancelledRequest.id), 200);
 
     const terminalCases = [
       {
@@ -185,7 +186,7 @@ test("duplicate and already-reviewed Admin request actions are rejected", async 
     for (const terminal of terminalCases) {
       assert.equal(await review("approve", terminal.requestId, admin.id), 409);
       assert.equal(await review("reject", terminal.requestId, admin.id), 409);
-      assert.equal(await cancel(terminal.requesterId), 409);
+      assert.equal(await cancel(terminal.requesterId, terminal.requestId), 409);
 
       const unchanged = await prisma.adminAccessRequest.findUniqueOrThrow({
         where: { id: terminal.requestId },

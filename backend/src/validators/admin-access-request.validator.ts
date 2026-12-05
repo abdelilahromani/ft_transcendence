@@ -9,7 +9,10 @@ export type CreateAdminAccessRequestBody = z.infer<
   typeof createAdminAccessRequestValidator
 >;
 
+export const adminAccessRequestIdValidator = z.uuid();
+
 export const adminAccessRequestListQueryValidator = z.strictObject({
+  requestId: adminAccessRequestIdValidator.optional(),
   status: z
     .enum([
       AdminAccessRequestStatus.PENDING,
@@ -27,7 +30,22 @@ export type AdminAccessRequestListQuery = z.infer<
   typeof adminAccessRequestListQueryValidator
 >;
 
-export const adminAccessRequestIdValidator = z.uuid();
+export const cancelAdminAccessRequestValidator = z.strictObject({
+  requestId: adminAccessRequestIdValidator,
+});
+
+export const myAdminAccessReviewQueryValidator = adminAccessRequestListQueryValidator
+  .pick({ requestId: true, page: true, limit: true })
+  .extend({
+    status: z.enum([
+      AdminAccessRequestStatus.APPROVED,
+      AdminAccessRequestStatus.REJECTED,
+    ]).optional(),
+  });
+
+export type MyAdminAccessReviewQuery = z.infer<
+  typeof myAdminAccessReviewQueryValidator
+>;
 
 export const approveAdminAccessRequestValidator = z.strictObject({
   reviewNote: z.string().trim().min(1).max(1000).optional(),

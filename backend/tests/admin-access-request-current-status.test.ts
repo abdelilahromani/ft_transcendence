@@ -37,12 +37,12 @@ test("a user can view only their latest Admin access request status", async () =
     return user;
   }
 
-  async function getStatus(userId?: string) {
+  async function getStatus(userId?: string, path = "") {
     const token = userId
       ? jwt.sign({ userId }, jwtSecret, { expiresIn: "5m" })
       : undefined;
     const response = await fetch(
-      `${baseUrl}/api/admin-access-requests/me`,
+      `${baseUrl}/api/admin-access-requests/me${path}`,
       {
         headers: token ? { cookie: `token=${token}` } : undefined,
       },
@@ -96,6 +96,31 @@ test("a user can view only their latest Admin access request status", async () =
     assert.equal(otherCurrent.status, 200);
     assert.equal(otherCurrent.body.request.id, otherRequest.id);
     assert.equal(otherCurrent.body.request.requesterId, otherUser.id);
+
+    const review = await prisma.adminAccessRequest.update({
+      where: { id: firstRequest.id },
+      data: {
+        status: AdminAccessRequestStatus.REJECTED,
+        reviewedAt: new Date(),
+        reviewNote: "Please explain what the team will do",
+      },
+    });
+    const reviewPath = `/reviews?requestId=${review.id}`;
+    assert.equal((await getStatus(undefined, reviewPath)).status, 401);
+    assert.equal((await getStatus(user.id, "/reviews?requestId=invalid")).status, 400);
+    const ownReview = await getStatus(user.id, reviewPath);
+    assert.equal(ownReview.status, 200);
+    assert.equal(ownReview.body.requests.length, 1);
+    assert.equal(ownReview.body.requests[0].reviewNote, review.reviewNote);
+    const foreignReview = await getStatus(otherUser.id, reviewPath);
+    assert.equal(foreignReview.status, 200);
+    assert.deepEqual(foreignReview.body.requests, []);
+
+    const history = await getStatus(user.id, "/reviews?status=REJECTED");
+    assert.deepEqual(history.body.requests.map(({ id }: { id: string }) => id), [review.id]);
+    assert.equal(history.body.pagination.total, 1);
+    const pending = await getStatus(user.id, `/reviews?requestId=${latestRequest.id}`);
+    assert.deepEqual(pending.body.requests, []);
 
     const deletedUser = await createUser("request_status_deleted");
     const deletedToken = deletedUser.id;
