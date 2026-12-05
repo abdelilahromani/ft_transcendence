@@ -1,9 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
+import type { Server } from "socket.io";
 import { z } from "zod";
 import {
   listNotificationsService,
   markNotificationReadService,
 } from "../services/notification.service";
+import { emitNotificationRead } from "../sockets/notification.socket";
 
 export async function listNotifications(
   req: Request,
@@ -54,6 +56,8 @@ export async function markNotificationRead(
       return;
     }
 
+    const io = req.app.get("io") as Server | undefined;
+    if (io) emitNotificationRead(io, userId);
     res.status(204).end();
   } catch (error) {
     next(error);

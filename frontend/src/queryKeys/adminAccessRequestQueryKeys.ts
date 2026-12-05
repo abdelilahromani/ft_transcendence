@@ -11,6 +11,9 @@ export const adminAccessRequestKeys = {
   lists: () => [...adminAccessRequestKeys.all, "list"] as const,
   list: (filters: AdminAccessRequestListFilters = {}) =>
     [...adminAccessRequestKeys.lists(), filters] as const,
+  reviewTargets: () => [...adminAccessRequestKeys.all, "review-target"] as const,
+  reviewTarget: (requestId?: string) =>
+    [...adminAccessRequestKeys.reviewTargets(), requestId] as const,
 };
 
 export const adminAccessVerificationKeys = {

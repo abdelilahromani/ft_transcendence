@@ -64,6 +64,9 @@ export function RealtimeProvider({
         queryKey: adminAccessRequestKeys.all,
       });
       void queryClient.invalidateQueries({
+        queryKey: adminUserKeys.details(),
+      });
+      void queryClient.invalidateQueries({
         queryKey: ["tasks"],
       });
       void queryClient.invalidateQueries({
@@ -201,13 +204,22 @@ export function RealtimeProvider({
       });
     }
 
-    function handleNotificationCreated(notification: AppNotification) {
+    function refreshNotifications() {
       void queryClient.invalidateQueries({
         queryKey: notificationKeys.all,
       });
+    }
+
+    function handleNotificationCreated(notification: AppNotification) {
+      refreshNotifications();
       if (notification.eventType.startsWith("ADMIN_ACCESS_")) {
         void queryClient.invalidateQueries({
           queryKey: adminAccessRequestKeys.all,
+        });
+      }
+      if (notification.eventType === "GLOBAL_ROLE_UPDATED") {
+        void queryClient.invalidateQueries({
+          queryKey: adminAccessRequestKeys.mine(),
         });
       }
       if (
@@ -233,6 +245,8 @@ export function RealtimeProvider({
         platformUserKeys.all,
         ["userProfile"],
         adminUserKeys.all,
+        adminAccessRequestKeys.lists(),
+        adminAccessRequestKeys.reviewTargets(),
       ];
 
       for (const queryKey of queryKeys) {
@@ -263,6 +277,7 @@ export function RealtimeProvider({
     socket.on("team:membership-changed", handleTeamMembershipChanged);
     socket.on("team:invitation-changed", handleTeamInvitationChanged);
     socket.on("notification:created", handleNotificationCreated);
+    socket.on("notification:read", refreshNotifications);
     socket.on("admin-access-request:changed", handleAdminAccessRequestChanged);
     socket.on("account:deleted", handleAccountDeleted);
 
@@ -286,6 +301,7 @@ export function RealtimeProvider({
       socket.off("team:membership-changed", handleTeamMembershipChanged);
       socket.off("team:invitation-changed", handleTeamInvitationChanged);
       socket.off("notification:created", handleNotificationCreated);
+      socket.off("notification:read", refreshNotifications);
       socket.off("admin-access-request:changed", handleAdminAccessRequestChanged);
       socket.off("account:deleted", handleAccountDeleted);
 

@@ -11,3 +11,7 @@ export function emitNotificationCreated(
     notification,
   );
 }
+
+export function emitNotificationRead(io: Server, userId: string) {
+  io.to(userRoom(userId)).emit("notification:read");
+}
