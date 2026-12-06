@@ -1,5 +1,6 @@
 import {
   TeamMembershipEndReason,
+  type TeamRole,
 } from "../generated/prisma/enums";
 import type { Notification } from "../generated/prisma/client";
 import { Prisma } from "../generated/prisma/client";
@@ -12,6 +13,7 @@ import { prisma } from "../utils/prisma";
 import {
   buildTeamAccessContext,
   canRemoveMember,
+  canViewMemberEmails,
   getTeamAccessContext,
 } from "./team-permission.service";
 import {
@@ -129,12 +131,28 @@ export class TeamMemberRemovalDeniedError extends Error {
   }
 }
 
+function lockTeamMemberships(
+  tx: Prisma.TransactionClient,
+  teamId: string,
+  userId: string,
+  actorId = userId,
+) {
+  // A consistent lock order also covers two managers acting on one another.
+  return tx.$queryRaw<{ role: TeamRole }[]>`
+    SELECT role FROM team_members
+    WHERE team_id = ${teamId}::uuid
+      AND user_id IN (${userId}::uuid, ${actorId}::uuid)
+    ORDER BY user_id FOR UPDATE
+  `;
+}
+
 async function endTeamMembership(
   teamId: string,
   userId: string,
   endDetails: MembershipEndDetails,
 ) {
   return prisma.$transaction(async (transaction) => {
+    await lockTeamMemberships(transaction, teamId, userId, endDetails.endedById);
     const membership = await transaction.teamMember.findUnique({
       where: {
         teamId_userId: {
@@ -159,6 +177,11 @@ async function endTeamMembership(
 
     if (!membership) {
       throw new TeamMemberNotFoundError();
+    }
+
+    if (endDetails.endedReason === TeamMembershipEndReason.REMOVED &&
+        !(await canRemoveMember(teamId, endDetails.endedById, userId, transaction))) {
+      throw new TeamMemberRemovalDeniedError();
     }
 
     await recordEndedMembership(
@@ -264,15 +287,20 @@ export async function removeTeamMemberService(
     where: { id: teamId },
     select: {
       adminId: true,
+      admin: { select: { globalRole: true } },
       members: {
-        where: { userId: memberUserId },
-        select: { role: true },
-        take: 1,
+        where: { userId: { in: [currentUserId, memberUserId] } },
+        select: { userId: true },
       },
     },
   });
 
   if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const actorIsAdmin = team.adminId === currentUserId && canCreateTeams(team.admin.globalRole);
+  if (!actorIsAdmin && !team.members.some((member) => member.userId === currentUserId)) {
     throw new TeamNotFoundError();
   }
 
@@ -284,14 +312,8 @@ export async function removeTeamMemberService(
     throw new TeamAdminRemovalProtectedError();
   }
 
-  const member = team.members[0];
-
-  if (!member) {
+  if (!team.members.some((member) => member.userId === memberUserId)) {
     throw new TeamMemberNotFoundError();
-  }
-
-  if (!(await canRemoveMember(teamId, currentUserId, memberUserId))) {
-    throw new TeamMemberRemovalDeniedError();
   }
 
   return endTeamMembership(teamId, memberUserId, {
@@ -316,21 +338,11 @@ export async function updateTeamMemberRoleService(
     throw new TeamRoleAssignmentDeniedError();
   }
 
-  const member = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: memberUserId,
-      },
-    },
-    select: { role: true },
-  });
-
-  if (!member) {
-    throw new TeamMemberNotFoundError();
-  }
-
   const { updatedMember, notification } = await prisma.$transaction(async (tx) => {
+    const [member] = await lockTeamMemberships(tx, teamId, memberUserId);
+    if (!member) {
+      throw new TeamMemberNotFoundError();
+    }
     const updatedMember = await tx.teamMember.update({
       where: {
         teamId_userId: {
@@ -346,7 +358,6 @@ export async function updateTeamMemberRoleService(
         user: {
           select: {
             username: true,
-            email: true,
             avatarUrl: true,
           },
         },
@@ -399,7 +410,7 @@ export async function getTeamMembersService(teamId: string, userId: string) {
       user: {
         select: {
           username: true,
-          email: true,
+          email: canViewMemberEmails(access),
           avatarUrl: true,
         },
       },
@@ -618,7 +629,7 @@ export async function getTeamService(teamId: string, userId: string) {
     admin: {
       userId: admin.id,
       username: admin.username,
-      email: admin.email,
+      ...(canViewMemberEmails(access) && { email: admin.email }),
       avatarUrl: admin.avatarUrl,
     },
     isTeamAdmin: access.isTeamAdmin,

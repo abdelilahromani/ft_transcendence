@@ -69,6 +69,7 @@ export async function deleteAccountInTransaction(
   const user = await tx.user.findUnique({
     where: { id: userId },
     select: {
+      id: true,
       username: true,
       globalRole: true,
       avatarUrl: true,
@@ -78,13 +79,7 @@ export async function deleteAccountInTransaction(
         take: 1,
       },
 
-      sentFriends: {
-        select: { receiverId: true, status: true },
-      },
-
-      receivedFriends: {
-        select: { requestorId: true, status: true },
-      },
+      memberships: { select: { teamId: true } },
 
       conversations: {
         where: {
@@ -113,7 +108,7 @@ export async function deleteAccountInTransaction(
     }
   }
 
-  if (actorId === userId) {
+  if (actorId === user.id) {
     throw new AdminSelfDeleteError();
   }
 
@@ -125,6 +120,37 @@ export async function deleteAccountInTransaction(
     (membership) => membership.conversationId,
   );
 
+  const friendships = await tx.friendship.findMany({
+    where: { OR: [{ requestorId: user.id }, { receiverId: user.id }] },
+    select: { id: true, requestorId: true, receiverId: true, status: true },
+  });
+  const peerId = (friendship: (typeof friendships)[number]) =>
+    friendship.requestorId === user.id ? friendship.receiverId : friendship.requestorId;
+  const affectedFriendIds = [...new Set(friendships.map(peerId))];
+  const acceptedFriendIds = [...new Set(
+    friendships.filter(({ status }) => status === RequestStatus.ACCEPTED).map(peerId),
+  )];
+  const invitations = await tx.teamInvitation.findMany({
+    where: { OR: [{ inviterId: user.id }, { inviteeId: user.id }] },
+    select: { teamId: true, inviteeId: true },
+  });
+
+  // Capture the audience before deletion removes the memberships and direct chats.
+  const teamIds = user.memberships.map(({ teamId }) => teamId);
+  const recipients = await tx.user.findMany({
+    where: {
+      id: { not: userId },
+      OR: [
+        { globalRole: GlobalRole.SUPER_ADMIN },
+        { id: { in: acceptedFriendIds } },
+        { administeredTeams: { some: { id: { in: teamIds } } } },
+        { memberships: { some: { teamId: { in: teamIds } } } },
+        { conversations: { some: { conversationId: { in: directConversationIds } } } },
+      ],
+    },
+    select: { id: true },
+  });
+
   if (directConversationIds.length > 0) {
     await tx.conversation.deleteMany({
       where: {
@@ -133,35 +159,6 @@ export async function deleteAccountInTransaction(
       },
     });
   }
-
-  const affectedFriendIds = [
-    ...new Set([
-      ...user.sentFriends.map(
-        (friendship) => friendship.receiverId
-      ),
-      ...user.receivedFriends.map(
-        (friendship) => friendship.requestorId
-      ),
-    ]),
-  ];
-
-  const acceptedFriendIds = [
-    ...new Set([
-      ...user.sentFriends
-        .filter(
-          (friendship) =>
-            friendship.status === RequestStatus.ACCEPTED
-        )
-        .map((friendship) => friendship.receiverId),
-
-      ...user.receivedFriends
-        .filter(
-          (friendship) =>
-            friendship.status === RequestStatus.ACCEPTED
-        )
-        .map((friendship) => friendship.requestorId),
-    ]),
-  ];
 
   await tx.user.delete({
     where: { id: userId },
@@ -186,8 +183,12 @@ export async function deleteAccountInTransaction(
   }
 
   return {
+    userId: user.id,
+    pendingFriendships: friendships.filter(({ status }) => status === RequestStatus.WAITING),
+    invitations,
     avatarUrl: user.avatarUrl,
     affectedFriendIds,
+    deletionRecipientIds: recipients.map(({ id }) => id),
     notifications,
   };
 }

@@ -12,6 +12,8 @@ import {
 import {
   removeTeamMemberService,
   TeamMemberRemovalDeniedError,
+  TeamMemberNotFoundError,
+  updateTeamMemberRoleService,
 } from "../src/services/team.service";
 import { prisma } from "../src/utils/prisma";
 
@@ -121,9 +123,13 @@ test("admins remove managers and members while managers remove members only", as
 
     assert.equal((await remove(manager.id, otherManager.id)).status, 403);
     assert.equal((await remove(manager.id, admin.id)).status, 403);
-    assert.equal((await remove(manager.id, manager.id)).status, 400);
+    assert.equal((await remove(manager.id, manager.id.toUpperCase())).status, 400);
     assert.equal((await remove(otherMember.id, finalMember.id)).status, 403);
-    assert.equal((await remove(outsider.id, finalMember.id)).status, 403);
+    for (const targetId of [admin.id, finalMember.id, outsider.id, randomUUID()]) {
+      const denied = await remove(outsider.id, targetId);
+      assert.equal(denied.status, 404);
+      assert.deepEqual(await denied.json(), { message: "Team not found" });
+    }
     assert.equal((await remove(otherAdmin.id, finalMember.id)).status, 403);
 
     await assert.rejects(
@@ -134,7 +140,7 @@ test("admins remove managers and members while managers remove members only", as
     assert.equal((await remove(admin.id, otherManager.id)).status, 204);
     assert.equal((await getTeam(otherManager.id)).status, 403);
 
-    assert.equal((await remove(admin.id, otherMember.id)).status, 204);
+    assert.equal((await remove(admin.id, otherMember.id.toUpperCase())).status, 204);
     assert.equal((await getTeam(otherMember.id)).status, 403);
 
     const removalWindowEndedAt = new Date();
@@ -219,6 +225,42 @@ test("admins remove managers and members while managers remove members only", as
       histories.some((history) => history.userId === finalMember.id),
       false,
     );
+
+    const [promotion, removal] = await Promise.allSettled([
+      updateTeamMemberRoleService(team.id, finalMember.id, admin.id, { role: TeamRole.MANAGER }),
+      removeTeamMemberService(team.id, finalMember.id, manager.id),
+    ]);
+    const membershipKey = { teamId: team.id, userId: finalMember.id };
+    const remaining = await prisma.teamMember.findUnique({
+      where: { teamId_userId: membershipKey },
+    });
+    const history = await prisma.teamMembershipHistory.findMany({ where: membershipKey });
+    if (promotion.status === "fulfilled") {
+      assert.equal(removal.status, "rejected");
+      assert.ok(removal.reason instanceof TeamMemberRemovalDeniedError);
+      assert.equal(remaining?.role, TeamRole.MANAGER);
+      assert.equal(history.length, 0);
+    } else {
+      assert.ok(promotion.reason instanceof TeamMemberNotFoundError);
+      assert.equal(removal.status, "fulfilled");
+      assert.equal(remaining, null);
+      assert.deepEqual(history.map(entry => entry.previousRole), [TeamRole.MEMBER]);
+    }
+
+    const departures = await Promise.all([
+      remove(otherAdmin.id, "me"),
+      remove(otherAdmin.id, "me"),
+      remove(admin.id, otherAdmin.id),
+      remove(manager.id, otherAdmin.id),
+    ]);
+    const statuses = departures.map(response => response.status);
+    assert.equal(statuses.filter(status => status === 204).length, 1);
+    // A leave started after departure sees the account as a nonmember (403).
+    assert.ok(statuses.slice(0, 2).every(status => [204, 403, 404].includes(status)));
+    assert.ok(statuses.slice(2).every(status => [204, 404].includes(status)));
+    assert.equal(await prisma.teamMembershipHistory.count({
+      where: { teamId: team.id, userId: otherAdmin.id },
+    }), 1);
   } finally {
     try {
       if (teamId) {

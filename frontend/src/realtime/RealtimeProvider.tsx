@@ -77,6 +77,7 @@ export function RealtimeProvider({
       });
       void queryClient.invalidateQueries({ queryKey: ["friends"] });
       void queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+      void queryClient.invalidateQueries({ queryKey: platformUserKeys.all });
       void queryClient.invalidateQueries({
         queryKey: ["outgoingFriendRequests"],
       });
@@ -114,6 +115,7 @@ export function RealtimeProvider({
     function handleFriendshipChanged() {
       void queryClient.invalidateQueries({ queryKey: ["friends"] });
       void queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+      void queryClient.invalidateQueries({ queryKey: platformUserKeys.all });
       void queryClient.invalidateQueries({
         queryKey: ["outgoingFriendRequests"],
       });
@@ -167,6 +169,7 @@ export function RealtimeProvider({
       void queryClient.invalidateQueries({
         queryKey: teamInvitationKeys.all,
       });
+      void queryClient.invalidateQueries({ queryKey: platformUserKeys.all });
     }
 
     function handlePresenceSnapshot(data: {
@@ -241,7 +244,6 @@ export function RealtimeProvider({
         ["friends"],
         ["friendRequests"],
         ["outgoingFriendRequests"],
-        ["platformUsers"],
         platformUserKeys.all,
         ["userProfile"],
         adminUserKeys.all,

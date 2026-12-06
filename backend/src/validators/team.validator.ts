@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const teamIdValidator = z.uuid();
-export const teamMemberIdValidator = z.uuid();
+export const teamIdValidator = z.uuid().toLowerCase();
+export const teamMemberIdValidator = z.uuid().toLowerCase();
 
 export const updateTeamMemberRoleValidator = z.strictObject({
   role: z.enum(["MANAGER", "MEMBER"]),

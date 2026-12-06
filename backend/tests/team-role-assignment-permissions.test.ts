@@ -173,6 +173,34 @@ test("only the controlling team Admin assigns manager and member roles", async (
     assert.equal(roleByUserId.get(member.id), TeamRole.MANAGER);
     assert.equal(roleByUserId.get(manager.id), TeamRole.MEMBER);
     assert.equal(roleByUserId.get(otherAdmin.id), TeamRole.MEMBER);
+
+    const teamUrl = `${baseUrl}/api/teams/${team.id}`;
+    const [leave, roleDuringLeave] = await Promise.all([
+      fetch(`${teamUrl}/members/me`, {
+        method: "DELETE",
+        headers: { cookie: `token=${jwt.sign({ userId: manager.id }, jwtSecret)}` },
+      }),
+      updateRole(admin.id, manager.id, { role: TeamRole.MANAGER }),
+    ]);
+    assert.equal(leave.status, 204);
+    assert.ok([200, 404].includes(roleDuringLeave.status));
+    const history = await prisma.teamMembershipHistory.findMany({
+      where: { teamId: team.id, userId: manager.id },
+    });
+    assert.deepEqual(history.map(entry => entry.previousRole), [
+      roleDuringLeave.status === 200 ? TeamRole.MANAGER : TeamRole.MEMBER,
+    ]);
+
+    const [deletion, roleDuringDeletion] = await Promise.all([
+      fetch(teamUrl, {
+        method: "DELETE",
+        headers: { cookie: `token=${jwt.sign({ userId: admin.id }, jwtSecret)}` },
+      }),
+      updateRole(admin.id, otherAdmin.id, { role: TeamRole.MANAGER }),
+    ]);
+    assert.equal(deletion.status, 204);
+    assert.ok([200, 404].includes(roleDuringDeletion.status));
+    assert.equal(await prisma.teamMember.count({ where: { teamId: team.id } }), 0);
   } finally {
     try {
       if (teamId) {

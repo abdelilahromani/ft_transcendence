@@ -280,9 +280,7 @@ function OverviewMemberRow({ member }: { member: OverviewMember }) {
           <p className="truncate font-bold text-ink-900">
             {member.username}
           </p>
-          <p className="truncate text-sm text-ink-600">
-            {member.email}
-          </p>
+          {member.email && <p className="truncate text-sm text-ink-600">{member.email}</p>}
         </div>
       </div>
 

@@ -25,7 +25,9 @@ export type AdminUsersQueryInput = z.infer<typeof adminUsersQueryValidator>;
 
 export const updateAdminUserValidator = z
   .strictObject({
-    username: z.string().trim().pipe(registerSchema.shape.username).optional(),
+    username: z.string().trim()
+      .pipe(registerSchema.shape.username.regex(/^[^<>]*$/, "Username cannot contain < or >."))
+      .optional(),
     email: registerSchema.shape.email.optional(),
   })
   .refine(

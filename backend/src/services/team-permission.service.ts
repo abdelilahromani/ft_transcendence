@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma/client";
 import { TeamRole } from "../generated/prisma/enums";
 import { prisma } from "../utils/prisma";
 import { canCreateTeams } from "./global-permission.service";
@@ -18,6 +19,10 @@ export type TeamAccessContext = {
   canAccess: boolean;
   permissions: TeamPermissions;
 };
+
+export function canViewMemberEmails(access: TeamAccessContext) {
+  return access.isTeamAdmin || access.role === TeamRole.MANAGER;
+}
 
 export function buildTeamAccessContext(
   isTeamAdmin: boolean,
@@ -107,12 +112,13 @@ export async function canRemoveMember(
   teamId: string,
   actorId: string,
   targetId: string,
+  db: Prisma.TransactionClient = prisma,
 ) {
   if (actorId === targetId) {
     return false;
   }
 
-  const team = await prisma.team.findUnique({
+  const team = await db.team.findUnique({
     where: { id: teamId },
     select: {
       adminId: true,

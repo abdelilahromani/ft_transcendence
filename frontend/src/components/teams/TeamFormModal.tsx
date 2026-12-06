@@ -87,7 +87,7 @@ export default function TeamFormModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="team-form-title"
-        className="w-full max-w-lg rounded-2xl border border-ink-200 bg-white shadow-xl"
+        className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-ink-200 bg-white shadow-xl"
       >
         <div className="flex items-center justify-between border-b border-ink-200 px-6 py-5">
           <h2 id="team-form-title" className="text-xl font-bold text-ink-900">
@@ -145,7 +145,7 @@ export default function TeamFormModal({
               >
                 Description
               </label>
-              <span className="text-xs text-ink-400">
+              <span className="text-xs text-ink-500">
                 {description.length}/500
               </span>
             </div>

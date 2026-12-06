@@ -28,10 +28,9 @@ import {
   updateAdminUserValidator,
   updateAdminUserRoleValidator,
 } from "../validators/admin.validator";
-import { userRoom } from "../sockets/presence.socket";
 import { deleteAvatar } from "../utils/delete-avatar";
 import { emitNotificationCreated } from "../sockets/notification.socket";
-import { emitAccountDeleted } from "../sockets/account.socket";
+import { emitAccountDeletionUpdates } from "../sockets/account.socket";
 
 export async function deleteAdminUser(
   req: Request,
@@ -55,13 +54,7 @@ export async function deleteAdminUser(
   try {
     const deletion = await deleteAdminUserService(result.data, currentUserId);
     const io = req.app.get("io") as Server | undefined;
-    io?.in(userRoom(result.data)).disconnectSockets(true);
-    if (io) {
-      emitAccountDeleted(io, result.data);
-      for (const notification of deletion.notifications) {
-        emitNotificationCreated(io, notification);
-      }
-    }
+    if (io) emitAccountDeletionUpdates(io, deletion);
 
     const refreshPresenceSnapshots = req.app.get("refreshPresenceSnapshots") as
       | ((userIds: string[]) => Promise<void>)
