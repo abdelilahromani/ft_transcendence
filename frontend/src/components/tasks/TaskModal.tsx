@@ -1,6 +1,6 @@
 import type { Task, TaskStatus, TasksResponse } from "../../types/task";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import {
   apiRequest,
@@ -49,6 +49,12 @@ export default function TaskModal({
     user.memberships.some((member) => member.teamId === teamId),
   );
 
+  useEffect(() => {
+    if (assigneeId && !teamAssignees.some((user) => user.id === assigneeId)) {
+      setAssigneeId("");
+    }
+  }, [assigneeId, teamAssignees]);
+
   const today = new Date().toISOString().slice(0, 10);
 
   const saveTask = useMutation({
@@ -70,15 +76,24 @@ export default function TaskModal({
     const dateValue = deadline ? `${deadline}T12:00:00.000Z` : null;
 
     if (!task) {
-      Object.assign(body, { title: title.trim(), description, status, teamId,
-        assigneeId: assigneeId || null, deadline: dateValue });
+      Object.assign(body, {
+        title: title.trim(),
+        description,
+        status,
+        teamId,
+        assigneeId: assigneeId || null,
+        deadline: dateValue,
+      });
     } else {
       if (status !== task.status) body.status = status;
       if (canManage) {
         if (title.trim() !== task.title) body.title = title.trim();
-        if (description !== (task.description ?? "")) body.description = description;
-        if (assigneeId !== (task.assigneeId ?? "")) body.assigneeId = assigneeId || null;
-        if (deadline !== (task.deadline?.slice(0, 10) ?? "")) body.deadline = dateValue;
+        if (description !== (task.description ?? ""))
+          body.description = description;
+        if (assigneeId !== (task.assigneeId ?? ""))
+          body.assigneeId = assigneeId || null;
+        if (deadline !== (task.deadline?.slice(0, 10) ?? ""))
+          body.deadline = dateValue;
       }
     }
 
@@ -294,9 +309,11 @@ export default function TaskModal({
               <label className="mb-1 block text-sm font-medium">Deadline</label>
               <input
                 type="date"
-                min={isEdit && deadline === task?.deadline?.slice(0, 10)
-                  ? undefined
-                  : today}
+                min={
+                  isEdit && deadline === task?.deadline?.slice(0, 10)
+                    ? undefined
+                    : today
+                }
                 disabled={isEdit && !canManage}
                 className={fieldClass("deadline")}
                 value={deadline}
