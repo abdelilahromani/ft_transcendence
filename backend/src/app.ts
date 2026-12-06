@@ -8,6 +8,9 @@ import "dotenv/config";
 
 const app = express();
 
+// Docker Compose places one Nginx proxy between the client and Express.
+app.set("trust proxy", 1);
+
 app.use(
   "/api/public",
   cors({

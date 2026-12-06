@@ -15,9 +15,14 @@ type TeamRoomResponse =
   | { ok: true }
   | { ok: false; message: string };
 
-type TeamRoomAcknowledgement = (
+function sendAcknowledgement(
+  candidate: unknown,
   response: TeamRoomResponse,
-) => void;
+): void {
+  if (typeof candidate === "function") {
+    candidate(response);
+  }
+}
 
 export function teamRoom(teamId: string) {
   return `team:${teamId}`;
@@ -61,12 +66,12 @@ export function registerTeamSocket(socket: Socket) {
     "team:join",
     async (
       payload: unknown,
-      acknowledge?: TeamRoomAcknowledgement,
+      acknowledge: unknown,
     ) => {
       const result = teamRoomValidator.safeParse(payload);
 
       if (!result.success) {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Invalid team ID",
         });
@@ -76,7 +81,7 @@ export function registerTeamSocket(socket: Socket) {
       const userId = socket.data.userId;
 
       if (typeof userId !== "string") {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Authentication required",
         });
@@ -90,13 +95,13 @@ export function registerTeamSocket(socket: Socket) {
           teamRoom(result.data.teamId),
         );
 
-        acknowledge?.({ ok: true });
+        sendAcknowledgement(acknowledge, { ok: true });
       } catch (error) {
         if (
           error instanceof TeamNotFoundError ||
           error instanceof TeamAccessDeniedError
         ) {
-          acknowledge?.({
+          sendAcknowledgement(acknowledge, {
             ok: false,
             message: error.message,
           });
@@ -105,7 +110,7 @@ export function registerTeamSocket(socket: Socket) {
 
         console.error("Failed to join team room", error);
 
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Unable to join team",
         });
@@ -117,12 +122,12 @@ export function registerTeamSocket(socket: Socket) {
     "team:leave",
     async (
       payload: unknown,
-      acknowledge?: TeamRoomAcknowledgement,
+      acknowledge: unknown,
     ) => {
       const result = teamRoomValidator.safeParse(payload);
 
       if (!result.success) {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Invalid team ID",
         });
@@ -130,7 +135,7 @@ export function registerTeamSocket(socket: Socket) {
       }
 
       await socket.leave(teamRoom(result.data.teamId));
-      acknowledge?.({ ok: true });
+      sendAcknowledgement(acknowledge, { ok: true });
     },
   );
 }

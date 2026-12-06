@@ -14,9 +14,14 @@ type JoinConversationResponse =
   | { ok: true }
   | { ok: false; message: string };
 
-type JoinConversationAcknowledgement = (
+function sendAcknowledgement(
+  candidate: unknown,
   response: JoinConversationResponse,
-) => void;
+): void {
+  if (typeof candidate === "function") {
+    candidate(response);
+  }
+}
 
 export function conversationRoom(conversationId: string) {
   return `conversation:${conversationId}`;
@@ -27,12 +32,11 @@ export function registerConversationSocket(socket: Socket) {
     "conversation:join",
     async (
       payload: unknown,
-      acknowledge?: JoinConversationAcknowledgement,
+      acknowledge: unknown,
     ) => {
       const result = joinConversationValidator.safeParse(payload);
-
       if (!result.success) {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Invalid conversation ID",
         });
@@ -42,7 +46,7 @@ export function registerConversationSocket(socket: Socket) {
       const userId = socket.data.userId;
 
       if (typeof userId !== "string") {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Authentication required",
         });
@@ -59,7 +63,7 @@ export function registerConversationSocket(socket: Socket) {
           conversationRoom(result.data.conversationId),
         );
 
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: true,
         });
       } catch (error) {
@@ -67,7 +71,7 @@ export function registerConversationSocket(socket: Socket) {
           error instanceof ConversationNotFoundError ||
           error instanceof ConversationAccessDeniedError
         ) {
-          acknowledge?.({
+          sendAcknowledgement(acknowledge, {
             ok: false,
             message: error.message,
           });
@@ -76,7 +80,7 @@ export function registerConversationSocket(socket: Socket) {
 
         console.error("Failed to join conversation room", error);
 
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Unable to join conversation",
         });
@@ -88,12 +92,12 @@ export function registerConversationSocket(socket: Socket) {
     "conversation:leave",
     async (
       payload: unknown,
-      acknowledge?: JoinConversationAcknowledgement,
+      acknowledge: unknown,
     ) => {
       const result = joinConversationValidator.safeParse(payload);
 
       if (!result.success) {
-        acknowledge?.({
+        sendAcknowledgement(acknowledge, {
           ok: false,
           message: "Invalid conversation ID",
         });
@@ -104,7 +108,7 @@ export function registerConversationSocket(socket: Socket) {
         conversationRoom(result.data.conversationId),
       );
 
-      acknowledge?.({
+      sendAcknowledgement(acknowledge, {
         ok: true,
       });
     },

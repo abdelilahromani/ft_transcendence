@@ -12,7 +12,11 @@ import {
 } from "socket.io-client";
 import app from "../src/app";
 import { ConversationType } from "../src/generated/prisma/enums";
-import { registerConversationSocket } from "../src/sockets/conversation.socket";
+import {
+  conversationRoom,
+  registerConversationSocket,
+} from "../src/sockets/conversation.socket";
+import { registerTeamSocket } from "../src/sockets/team.socket";
 import { prisma } from "../src/utils/prisma";
 
 type JoinConversationResponse =
@@ -74,6 +78,7 @@ function attachTestSocketServer(httpServer: ReturnType<typeof createServer>) {
 
   io.on("connection", (socket) => {
     registerConversationSocket(socket);
+    registerTeamSocket(socket);
   });
 
   return io;
@@ -186,6 +191,40 @@ test("message:created reaches authorized conversation members only", async () =>
     const recipientSocket = await connectSocket(baseUrl, recipient.id);
     const outsiderSocket = await connectSocket(baseUrl, outsider.id);
     sockets.push(senderSocket, recipientSocket, outsiderSocket);
+
+    // A non-function acknowledgement must not crash the Socket.IO server.
+    senderSocket.emit("conversation:join", 1234, "not-a-function");
+    senderSocket.emit("conversation:leave", 1234, 1234);
+    senderSocket.emit("team:join", 1234, "not-a-function");
+    senderSocket.emit("team:leave", 1234, 1234);
+
+    assert.deepEqual(await joinConversation(senderSocket, "invalid-id"), {
+      ok: false,
+      message: "Invalid conversation ID",
+    });
+    assert.equal(senderSocket.connected, true);
+
+    // Joining a valid room also works when no callback is supplied.
+    senderSocket.emit("conversation:join", {
+      conversationId: conversation.id,
+    });
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const joined = senderSocket.id
+        ? io.sockets.sockets
+            .get(senderSocket.id)
+            ?.rooms.has(conversationRoom(conversation.id))
+        : false;
+      if (joined) break;
+      await delay(25);
+    }
+    assert.equal(
+      senderSocket.id
+        ? io.sockets.sockets
+            .get(senderSocket.id)
+            ?.rooms.has(conversationRoom(conversation.id))
+        : false,
+      true,
+    );
 
     assert.deepEqual(
       await joinConversation(senderSocket, conversation.id),
