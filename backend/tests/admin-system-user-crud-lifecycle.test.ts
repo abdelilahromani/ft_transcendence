@@ -126,7 +126,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
 
     const updatedUsername = `crud_updated_${suffix}`;
     const updatedEmail = `crud_updated_${suffix}@test.local`;
-    const updated = await api(`/users/${managedUser.id}`, {
+    const saveAccount = () => api(`/users/${managedUser.id}`, {
       userId: firstAdmin.id,
       method: "PATCH",
       body: {
@@ -134,7 +134,10 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
         email: updatedEmail,
       },
     });
+    const [updated, duplicateUpdate] = await Promise.all([saveAccount(), saveAccount()]);
     assert.equal(updated.status, 200);
+    assert.equal(duplicateUpdate.status, 200);
+    assert.deepEqual(duplicateUpdate.body, updated.body);
     assert.equal(updated.body.username, updatedUsername);
     assert.equal(updated.body.email, updatedEmail);
     assert.equal(updated.body.globalRole, GlobalRole.ADMIN);

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -14,18 +14,22 @@ import {
   useApproveAdminAccessRequest,
   useRejectAdminAccessRequest,
 } from "../../hooks/useAdminAccessRequests";
-import { adminAccessVerificationKeys } from "../../queryKeys/adminAccessRequestQueryKeys";
+import {
+  adminAccessRequestKeys,
+  adminAccessVerificationKeys,
+} from "../../queryKeys/adminAccessRequestQueryKeys";
 import type {
   AdminAccessRequest,
   AdminAccessRequestStatus,
 } from "../../types/adminAccessRequest";
 import {
+  ApiError,
   getApiErrorMessage,
   getApiFieldError,
   getApiFormError,
   shouldVerifyMutationResult,
 } from "../../utils/apiClient";
-import { listAdminAccessRequests } from "../../utils/adminAccessRequestApi";
+import { getAdminAccessRequest } from "../../utils/adminAccessRequestApi";
 import AdminPagination from "./AdminPagination";
 import AdminDialog from "./AdminDialog";
 
@@ -58,7 +62,28 @@ export default function AdminAccessRequestsPanel() {
   const [page, setPage] = useState(1);
   const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);
   const [reviewNote, setReviewNote] = useState("");
-  const [reviewMessage, setReviewMessage] = useState("");
+  const [closedReview, setClosedReview] = useState<{
+    requestId: AdminAccessRequest["id"];
+    request: AdminAccessRequest | null;
+  } | null>(null);
+  const reviewMessage = closedReview ? closedReviewMessage(closedReview.request) : "";
+  const ledgerHeading = useRef<HTMLHeadingElement>(null);
+  const reviewCompleted = useRef(false);
+  useLayoutEffect(() => {
+    if (!reviewAction && (reviewMessage || reviewCompleted.current)) {
+      ledgerHeading.current?.focus();
+      reviewCompleted.current = false;
+    }
+  }, [reviewAction, reviewMessage]);
+  useEffect(() => {
+    if (!closedReview) return;
+    queryClient.setQueryData(adminAccessVerificationKeys.review(closedReview.requestId), false);
+    if (closedReview.request) {
+      void synchronizeAdminAccessRequestCaches(queryClient, closedReview.request);
+    } else {
+      void invalidateAdminAccessRequestLists(queryClient);
+    }
+  }, [queryClient, closedReview]);
   const requestsQuery = useAdminAccessRequests({
     status: status === "ALL" ? undefined : status,
     search: search || undefined,
@@ -69,37 +94,44 @@ export default function AdminAccessRequestsPanel() {
   const rejectRequest = useRejectAdminAccessRequest();
   const reviewMutation =
     reviewAction?.decision === "approve" ? approveRequest : rejectRequest;
+  const reviewRequestId = reviewAction?.request.id;
+  const reviewTarget = useQuery({
+    queryKey: adminAccessRequestKeys.reviewTarget(reviewRequestId),
+    queryFn: reviewRequestId ? () => getAdminAccessRequest(reviewRequestId) : skipToken,
+  });
   const { data: needsReviewCheck = false } = useQuery<boolean>({
-    queryKey: adminAccessVerificationKeys.review(reviewAction?.request.id),
+    queryKey: adminAccessVerificationKeys.review(reviewRequestId),
     queryFn: skipToken,
   });
   const reviewStatusCheck = useMutation({
     networkMode: "always",
-    mutationFn: (requestId: AdminAccessRequest["id"]) =>
-      listAdminAccessRequests({ requestId, limit: 1 }),
-    onSuccess: async ({ requests: [request] }, requestId) => {
+    mutationFn: getAdminAccessRequest,
+    onSuccess: (request, requestId) => {
+      queryClient.setQueryData(adminAccessRequestKeys.reviewTarget(requestId), request);
       if (request?.status !== "PENDING") {
-        if (request) {
-          await synchronizeAdminAccessRequestCaches(queryClient, request);
-        } else {
-          await invalidateAdminAccessRequestLists(queryClient);
-        }
         setReviewAction(null);
-        setReviewMessage(
-          request
-            ? `This request is already ${request.status.toLowerCase()}.`
-            : "This request is no longer available.",
-        );
+        setClosedReview({ requestId, request });
+      } else {
+        queryClient.setQueryData(adminAccessVerificationKeys.review(requestId), false);
       }
-      queryClient.setQueryData(
-        adminAccessVerificationKeys.review(requestId),
-        false,
-      );
     },
   });
-  const checkingReview = reviewStatusCheck.isPending;
+  const checkingReview = reviewStatusCheck.isPending || reviewTarget.isFetching;
   const reviewBusy = reviewMutation.isPending || checkingReview;
-  const requests = requestsQuery.data?.requests ?? [];
+  if (
+    reviewAction &&
+    !reviewBusy &&
+    reviewTarget.data !== undefined &&
+    reviewTarget.data?.status !== "PENDING"
+  ) {
+    setReviewAction(null);
+    setClosedReview({ requestId: reviewAction.request.id, request: reviewTarget.data });
+  }
+  const requests = (requestsQuery.data?.requests ?? []).flatMap((request) => {
+    if (request.id !== closedReview?.requestId) return [request];
+    const latest = closedReview.request;
+    return latest && (status === "ALL" || latest.status === status) ? [latest] : [];
+  });
   const pagination = requestsQuery.data?.pagination;
   const lastPage = Math.max(1, pagination?.totalPages ?? 1);
   const outOfRangeResponse = pagination && pagination.page > lastPage;
@@ -121,10 +153,17 @@ export default function AdminAccessRequestsPanel() {
     request: AdminAccessRequest,
     decision: ReviewAction["decision"],
   ) {
+    const targetKey = adminAccessRequestKeys.reviewTarget(request.id);
+    if (queryClient.getQueryData(targetKey) === undefined) {
+      queryClient.setQueryData(targetKey, request, {
+        updatedAt: requestsQuery.dataUpdatedAt,
+      });
+    }
     approveRequest.reset();
     rejectRequest.reset();
     reviewStatusCheck.reset();
-    setReviewMessage("");
+    reviewCompleted.current = false;
+    setClosedReview(null);
     setReviewNote("");
     setReviewAction({ request, decision });
   }
@@ -145,14 +184,25 @@ export default function AdminAccessRequestsPanel() {
     };
 
     try {
-      if (reviewAction.decision === "approve") {
-        await approveRequest.mutateAsync(variables);
-      } else {
-        await rejectRequest.mutateAsync(variables);
-      }
+      const reviewed = await reviewMutation.mutateAsync(variables);
+      queryClient.setQueryData(
+        adminAccessRequestKeys.reviewTarget(variables.requestId),
+        reviewed,
+      );
+      reviewCompleted.current = true;
       setReviewAction(null);
     } catch (error) {
-      if (shouldVerifyMutationResult(error)) {
+      if (error instanceof ApiError && error.status === 404) {
+        queryClient.setQueryData(
+          adminAccessRequestKeys.reviewTarget(variables.requestId),
+          null,
+        );
+        setReviewAction(null);
+        setClosedReview({ requestId: variables.requestId, request: null });
+      } else if (
+        shouldVerifyMutationResult(error) ||
+        (error instanceof ApiError && error.status === 409)
+      ) {
         queryClient.setQueryData(
           adminAccessVerificationKeys.review(variables.requestId),
           true,
@@ -183,7 +233,12 @@ export default function AdminAccessRequestsPanel() {
     <section aria-labelledby="admin-requests-title" className="mt-7">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 id="admin-requests-title" className="text-xl font-bold text-ink-900">
+          <h2
+            ref={ledgerHeading}
+            id="admin-requests-title"
+            tabIndex={-1}
+            className="text-xl font-bold text-ink-900"
+          >
             Access request ledger
           </h2>
           <p className="mt-1 text-sm leading-6 text-ink-600">
@@ -284,9 +339,10 @@ export default function AdminAccessRequestsPanel() {
 
       {reviewAction && (
         <ReviewRequestModal
-          action={reviewAction}
+          action={{ ...reviewAction, request: reviewTarget.data ?? reviewAction.request }}
           note={reviewNote}
           isPending={reviewBusy}
+          editingLocked={reviewMutation.isPending || reviewStatusCheck.isPending}
           confirmLabel={confirmLabel}
           noteError={reviewNoteError}
           formError={reviewFormError}
@@ -301,6 +357,12 @@ export default function AdminAccessRequestsPanel() {
       )}
     </section>
   );
+}
+
+function closedReviewMessage(request: AdminAccessRequest | null) {
+  return request
+    ? `This request is already ${request.status.toLowerCase()}.`
+    : "This request is no longer available.";
 }
 
 function RequestRow({
@@ -383,6 +445,7 @@ function ReviewRequestModal({
   action,
   note,
   isPending,
+  editingLocked,
   confirmLabel,
   noteError,
   formError,
@@ -393,6 +456,7 @@ function ReviewRequestModal({
   action: ReviewAction;
   note: string;
   isPending: boolean;
+  editingLocked: boolean;
   confirmLabel: string;
   noteError?: string;
   formError?: string;
@@ -451,7 +515,7 @@ function ReviewRequestModal({
         id="admin-review-note"
         value={note}
         onChange={(event) => onNoteChange(event.target.value)}
-        disabled={isPending}
+        disabled={editingLocked}
         rows={4}
         maxLength={1000}
         aria-invalid={noteError ? "true" : undefined}

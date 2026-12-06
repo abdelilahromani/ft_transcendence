@@ -8,8 +8,8 @@ async function json(route: Route, body: unknown, status = 200) {
   });
 }
 
-async function mockTeamOverview(page: Page, canEditTeam: boolean) {
-  let name = "TeamRoom Dev";
+async function mockTeamOverview(page: Page, canEditTeam: boolean, initialName = "TeamRoom Dev") {
+  let name = initialName;
   let description: string | null = "Main development team";
   let patchCount = 0;
 
@@ -136,4 +136,24 @@ test("a team member does not see the edit action", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "TeamRoom Dev", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit team" })).toHaveCount(0);
+});
+
+test("a long team name wraps inside the mobile overview", async ({ page }) => {
+  const name = "W".repeat(100);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockTeamOverview(page, true, name);
+  await page.goto("/app/teams/team-1");
+
+  const heading = page.getByRole("heading", { name, level: 1 });
+  await expect(heading).toHaveCSS("overflow-wrap", "anywhere");
+  const layout = await heading.evaluate((element) => {
+    const title = document.createRange();
+    title.selectNodeContents(element);
+    return {
+      lines: title.getClientRects().length,
+      pageWidth: document.documentElement.scrollWidth,
+    };
+  });
+  expect(layout.lines).toBeGreaterThan(1);
+  expect(layout.pageWidth).toBe(390);
 });

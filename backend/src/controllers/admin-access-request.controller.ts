@@ -45,11 +45,14 @@ function emitNotifications(req: Request, notifications: Notification[]) {
 function emitAdminAccessRequestChanged(
   req: Request,
   adminIds: { id: string }[],
+  requesterId?: string,
 ) {
   const io = req.app.get("io") as Server | undefined;
   if (!io) return;
-  for (const admin of adminIds) {
-    io.to(userRoom(admin.id)).emit("admin-access-request:changed");
+  const recipientIds = new Set(adminIds.map(({ id }) => id));
+  if (requesterId) recipientIds.add(requesterId);
+  for (const id of recipientIds) {
+    io.to(userRoom(id)).emit("admin-access-request:changed");
   }
 }
 
@@ -91,7 +94,7 @@ export async function createAdminAccessRequest(
       requesterId,
       result.data,
     );
-    emitAdminAccessRequestChanged(req, adminIds);
+    emitAdminAccessRequestChanged(req, adminIds, requesterId);
     res.status(201).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequesterNotFoundError) {
@@ -330,7 +333,7 @@ export async function cancelMyAdminAccessRequest(
       requesterId,
       result.data.requestId,
     );
-    emitAdminAccessRequestChanged(req, adminIds);
+    emitAdminAccessRequestChanged(req, adminIds, requesterId);
     res.status(200).json({ request });
   } catch (error) {
     if (error instanceof AdminAccessRequestNotFoundError) {
