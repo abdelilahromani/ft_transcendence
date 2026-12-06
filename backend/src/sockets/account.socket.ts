@@ -1,5 +1,8 @@
 import type { Server } from "socket.io";
 
-export function emitAccountDeleted(io: Server, userId: string) {
-  io.emit("account:deleted", { userId });
+import { userRoom } from "./presence.socket";
+
+export function emitAccountDeleted(io: Server, recipientIds: string[]) {
+  if (recipientIds.length === 0) return;
+  io.to(recipientIds.map(userRoom)).emit("account:deleted");
 }

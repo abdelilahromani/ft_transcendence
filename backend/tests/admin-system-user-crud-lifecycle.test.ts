@@ -37,7 +37,7 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     path: string,
     options: {
       userId?: string;
-      method?: "GET" | "PATCH" | "DELETE";
+      method?: "GET" | "POST" | "PATCH" | "DELETE";
       body?: object;
     } = {},
   ) {
@@ -70,7 +70,9 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     const normalUser = await createUser("crud_normal_user", GlobalRole.USER);
     const managedUser = await createUser("crud_managed_user", GlobalRole.ADMIN);
 
+    const newAccount = { username: `created_${suffix}`, email: `created_${suffix}@test.local`, password: "test-password" };
     const protectedOperations = [
+      { path: "/users", method: "POST" as const, body: newAccount },
       { path: "/users", method: "GET" as const },
       { path: `/users/${managedUser.id}`, method: "GET" as const },
       {
@@ -107,6 +109,15 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
         403,
       );
     }
+
+    const created = await api("/users", { userId: firstAdmin.id, method: "POST", body: newAccount });
+    assert.equal(created.status, 201);
+    userIds.push(created.body.id);
+    assert.equal(created.body.globalRole, GlobalRole.USER);
+    assert.equal("passwordHash" in created.body, false);
+    assert.equal((await api("/users", {
+      userId: firstAdmin.id, method: "POST", body: { ...newAccount, email: `second_${newAccount.email}`, username: newAccount.username.toUpperCase() },
+    })).status, 409);
 
     const listed = await api(`/users?search=${managedUser.username}`, {
       userId: firstAdmin.id,

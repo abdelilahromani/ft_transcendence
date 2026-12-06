@@ -5,24 +5,28 @@ import type {
   TasksQueryInput,
   UpdateTaskInput,
 } from "../validators/task.validator";
-import { getTeamAccessContext } from "./team-permission.service";
+import { getTeamAccessContext, lockTeamMembership } from "./team-permission.service";
 import { createNotificationService } from "./notification.service";
 
-async function isTeamMember(userId: string, teamId: string) {
-  const membership = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId,
-      },
-    },
+async function validateAssignee(
+  tx: Prisma.TransactionClient,
+  teamId: string,
+  assigneeId: string,
+) {
+  const user = await tx.user.findUnique({
+    where: { id: assigneeId },
+    select: { memberships: { where: { teamId }, select: { userId: true } } },
   });
-
-  return membership !== null;
+  if (!user) return { success: false, reason: "ASSIGNEE_NOT_FOUND" } as const;
+  if (!user.memberships.length) return { success: false, reason: "INVALID_ASSIGNEE" } as const;
 }
 
-async function canManageTasks(userId: string, teamId: string) {
-  const access = await getTeamAccessContext(teamId, userId);
+async function canManageTasks(
+  userId: string,
+  teamId: string,
+  db: Prisma.TransactionClient = prisma,
+) {
+  const access = await getTeamAccessContext(teamId, userId, db);
   return access?.isTeamAdmin || access?.role === "MANAGER";
 }
 
@@ -79,8 +83,12 @@ async function notifyUnassignedTeam(
   return notifications;
 }
 
-async function getAccessibleTask(id: string, userId: string) {
-  return prisma.task.findFirst({
+async function getAccessibleTask(
+  id: string,
+  userId: string,
+  db: Prisma.TransactionClient = prisma,
+) {
+  return db.task.findFirst({
     where: {
       id,
       team: {
@@ -115,51 +123,18 @@ async function getAccessibleTask(id: string, userId: string) {
 }
 
 export async function createTaskService(userId: string, data: CreateTaskInput) {
-  const team = await prisma.team.findUnique({
-    where: { id: data.teamId },
-    select: { id: true },
-  });
-
-  if (!team) {
-    return {
-      success: false as const,
-      reason: "TEAM_NOT_FOUND" as const,
-    };
-  }
-
-  const canManage = await canManageTasks(userId, data.teamId);
-
-  if (!canManage) {
-    return {
-      success: false as const,
-      reason: "NO_TASK_PERMISSION" as const,
-    };
-  }
-
-  if (data.assigneeId) {
-    const assignee = await prisma.user.findUnique({
-      where: { id: data.assigneeId },
-      select: { id: true },
-    });
-
-    if (!assignee) {
-      return {
-        success: false as const,
-        reason: "ASSIGNEE_NOT_FOUND" as const,
-      };
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockTeamMembership(tx, data.teamId, "read"))) {
+      return { success: false as const, reason: "TEAM_NOT_FOUND" as const };
+    }
+    if (!(await canManageTasks(userId, data.teamId, tx))) {
+      return { success: false as const, reason: "NO_TASK_PERMISSION" as const };
+    }
+    if (data.assigneeId) {
+      const error = await validateAssignee(tx, data.teamId, data.assigneeId);
+      if (error) return error;
     }
 
-    const assigneeIsMember = await isTeamMember(data.assigneeId, data.teamId);
-
-    if (!assigneeIsMember) {
-      return {
-        success: false as const,
-        reason: "INVALID_ASSIGNEE" as const,
-      };
-    }
-  }
-
-  const { task, notifications } = await prisma.$transaction(async (tx) => {
     const task = await tx.task.create({
       data: {
         title: data.title,
@@ -196,10 +171,8 @@ export async function createTaskService(userId: string, data: CreateTaskInput) {
       );
     }
 
-    return { task, notifications };
+    return { success: true as const, task, notifications };
   });
-
-  return { success: true as const, task, notifications };
 }
 
 export async function getTasksService(userId: string, query: TasksQueryInput) {
@@ -381,57 +354,40 @@ export async function updateTaskService(
   userId: string,
   data: UpdateTaskInput,
 ) {
-  const existingTask = await getAccessibleTask(id, userId);
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.task.findUnique({ where: { id }, select: { teamId: true } });
+    if (!target || !(await lockTeamMembership(tx, target.teamId, "read"))) {
+      return { success: false as const, reason: "NOT_FOUND" as const };
+    }
+    const existingTask = await getAccessibleTask(id, userId, tx);
 
-  if (!existingTask) {
-    return {
-      success: false as const,
-      reason: "NOT_FOUND" as const,
-    };
-  }
-
-  const canManage = await canManageTasks(userId, existingTask.teamId);
-  const isAssignee = existingTask.assigneeId === userId;
-  const onlyStatusUpdate =
-    Object.keys(data).length === 1 && data.status !== undefined;
-
-  if (!canManage && !(isAssignee && onlyStatusUpdate)) {
-    return {
-      success: false as const,
-      reason: "NO_TASK_PERMISSION" as const,
-    };
-  }
-
-  const targetAssigneeId =
-    data.assigneeId === undefined ? existingTask.assigneeId : data.assigneeId;
-
-  if (targetAssigneeId) {
-    const assignee = await prisma.user.findUnique({
-      where: { id: targetAssigneeId },
-      select: { id: true },
-    });
-
-    if (!assignee) {
+    if (!existingTask) {
       return {
         success: false as const,
-        reason: "ASSIGNEE_NOT_FOUND" as const,
+        reason: "NOT_FOUND" as const,
       };
     }
 
-    const assigneeIsMember = await isTeamMember(
-      targetAssigneeId,
-      existingTask.teamId,
-    );
+    const canManage = await canManageTasks(userId, existingTask.teamId, tx);
+    const isAssignee = existingTask.assigneeId === userId;
+    const onlyStatusUpdate =
+      Object.keys(data).length === 1 && data.status !== undefined;
 
-    if (!assigneeIsMember) {
+    if (!canManage && !(isAssignee && onlyStatusUpdate)) {
       return {
         success: false as const,
-        reason: "INVALID_ASSIGNEE" as const,
+        reason: "NO_TASK_PERMISSION" as const,
       };
     }
-  }
 
-  const { task, notifications } = await prisma.$transaction(async (tx) => {
+    const targetAssigneeId =
+      data.assigneeId === undefined ? existingTask.assigneeId : data.assigneeId;
+
+    if (targetAssigneeId) {
+      const error = await validateAssignee(tx, existingTask.teamId, targetAssigneeId);
+      if (error) return error;
+    }
+
     const task = await tx.task.update({
       where: { id },
       data: {
@@ -517,14 +473,8 @@ export async function updateTaskService(
       );
     }
 
-    return { task, notifications };
+    return { success: true as const, task, notifications };
   });
-
-  return {
-    success: true as const,
-    task,
-    notifications,
-  };
 }
 
 export async function deleteTaskService(id: string, userId: string) {

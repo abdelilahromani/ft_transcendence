@@ -2,43 +2,38 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { prisma } from "../utils/prisma";
 
+export function sessionUserId(token: unknown): string | null {
+  if (typeof token !== "string" || !token) return null;
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET!);
+    return typeof payload !== "string" && typeof payload.userId === "string"
+      ? payload.userId
+      : null;
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) return null;
+    throw error;
+  }
+}
+
 export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
-  const token = req.cookies.token;
-
-  if (!token) {
-    res.status(401).json({
-      message: "Authentication required",
-    });
-    return;
-  }
-
   try {
-    const payload = jwt.verify(
-      token,
-      process.env.JWT_SECRET!,
-    );
-
-    if (
-      typeof payload === "string" ||
-      typeof payload.userId !== "string"
-    ) {
-      res.status(401).json({
-        message: "Authentication required",
-      });
+    const userId = sessionUserId(req.cookies.token);
+    if (!userId) {
+      res.status(401).json({ message: "Authentication required" });
       return;
     }
 
     req.auth = {
-      userId: payload.userId,
+      userId,
       authType: "session",
     };
 
     const accountExists = await prisma.user.findUnique({
-      where: { id: payload.userId },
+      where: { id: userId },
       select: { id: true },
     });
 
@@ -54,16 +49,9 @@ export async function requireAuth(
       return;
     }
 
-    res.locals.userId = payload.userId;
+    res.locals.userId = userId;
     next();
   } catch (error) {
-    if (!(error instanceof jwt.JsonWebTokenError)) {
-      next(error);
-      return;
-    }
-
-    res.status(401).json({
-      message: "Authentication required",
-    });
+    next(error);
   }
 }

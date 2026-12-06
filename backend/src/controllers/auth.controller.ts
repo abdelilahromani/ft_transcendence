@@ -14,6 +14,7 @@ import {
 
 
 import {
+  accountEmailSchema,
   loginSchema,
   registerSchema,
 } from "../validators/auth.validator";
@@ -26,6 +27,7 @@ import {
   getCurrentUserService,
   EmailNotVerifiedError,
 } from "../services/auth.service";
+import { sessionUserId } from "../middleware/require-auth";
 import { userRoom } from "../sockets/presence.socket";
 
 export async function register(
@@ -92,6 +94,12 @@ export async function login(
     }
     next(error);
   }
+}
+
+export async function publicSession(req: Request, res: Response) {
+  const id = sessionUserId(req.cookies.token);
+  res.set("Cache-Control", "no-store");
+  res.json(id ? await getCurrentUserService(id) : null);
 }
 
 export async function me(
@@ -174,7 +182,7 @@ export async function resendVerification(
   next: NextFunction
 ) {
   const result = z.object({
-    email: z.email("Please enter a valid email address"),
+    email: accountEmailSchema,
   }).safeParse(req.body);
 
   if (!result.success) {
@@ -203,7 +211,7 @@ export async function requestPasswordReset(
   next: NextFunction
 ) {
   const result = z.object({
-    email: z.email("Please enter a valid email address"),
+    email: accountEmailSchema,
   }).safeParse(req.body);
 
   if (!result.success) {

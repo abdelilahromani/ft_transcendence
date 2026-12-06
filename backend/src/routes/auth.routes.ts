@@ -3,6 +3,7 @@ import {
   register,
   login,
   me,
+  publicSession,
   logout,
   verifyEmail,
   resendVerification,
@@ -48,6 +49,7 @@ const router = Router();
 
 router.post("/register", register);
 router.post("/login", login);
+router.get("/session", publicSession);
 router.get("/me", requireAuth, me);
 router.post("/logout", requireAuth, logout);
 router.get("/42", start42OAuth);

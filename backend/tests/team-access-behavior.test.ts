@@ -123,7 +123,6 @@ test("team access includes its admin and accepted members only", async () => {
     assert.deepEqual(adminDetails.body.admin, {
       userId: admin.id,
       username: `access_admin_${suffix}`,
-      email: `access_admin_${suffix}@test.local`,
       avatarUrl: "/avatars/default.svg",
     });
 
@@ -160,6 +159,9 @@ test("team access includes its admin and accepted members only", async () => {
       const members = await get(`${teamPath}/members`, allowedUser.id);
       assert.equal(members.status, 200);
       assert.equal(members.body.members.length, 2);
+      for (const listedMember of members.body.members) {
+        assert.ok(!Object.hasOwn(listedMember, "email"));
+      }
     }
 
     for (const user of [admin, manager, member]) {

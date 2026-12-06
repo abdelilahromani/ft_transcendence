@@ -1,4 +1,8 @@
-import { user42ProfileSchema, tokenResponseSchema } from "../validators/auth.validator"
+import {
+  accountEmailSchema,
+  user42ProfileSchema,
+  tokenResponseSchema,
+} from "../validators/auth.validator";
 import type { User42Profile } from "../validators/auth.validator";
 import { prisma } from "../utils/prisma";
 import { Prisma } from "../generated/prisma/client";
@@ -140,11 +144,8 @@ export async function findOrCreate42User(profile: User42Profile, accessToken: st
     });
   }
 
-  const existingEmail = await prisma.user.findUnique({
-    where: {
-      email: profile.email
-    }
-  });
+  const email = accountEmailSchema.parse(profile.email);
+  const existingEmail = await prisma.user.findUnique({ where: { email } });
 
   if (existingEmail) {
     throw new OAuthAccountConflictError(
@@ -172,7 +173,7 @@ export async function findOrCreate42User(profile: User42Profile, accessToken: st
     const user = await prisma.user.create({
       data: {
         username: profile.login,
-        email: profile.email,
+        email,
         intraId,
         passwordHash: null,
         avatarUrl: importedAvatar ?? "/avatars/default.svg",

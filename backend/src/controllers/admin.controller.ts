@@ -57,7 +57,7 @@ export async function deleteAdminUser(
     const io = req.app.get("io") as Server | undefined;
     io?.in(userRoom(result.data)).disconnectSockets(true);
     if (io) {
-      emitAccountDeleted(io, result.data);
+      emitAccountDeleted(io, deletion.refreshUserIds);
       for (const notification of deletion.notifications) {
         emitNotificationCreated(io, notification);
       }

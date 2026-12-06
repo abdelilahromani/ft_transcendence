@@ -2,6 +2,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import argon2 from "argon2";
 import "dotenv/config";
+import { accountEmailSchema } from "../src/validators/auth.validator";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -10,12 +11,13 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
-  const email = process.env.SYSTEM_ADMIN_EMAIL?.trim();
+  const configuredEmail = accountEmailSchema.safeParse(process.env.SYSTEM_ADMIN_EMAIL);
   const password = process.env.SYSTEM_ADMIN_PASSWORD;
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!configuredEmail.success) {
     throw new Error("SYSTEM_ADMIN_EMAIL must be a valid email");
   }
+  const email = configuredEmail.data;
 
   if (!password || password.length < 8) {
     throw new Error("SYSTEM_ADMIN_PASSWORD must have at least 8 characters");

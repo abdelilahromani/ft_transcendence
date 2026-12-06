@@ -1,3 +1,4 @@
+import { Prisma } from "../generated/prisma/client";
 import { TeamRole } from "../generated/prisma/enums";
 import { prisma } from "../utils/prisma";
 import { canCreateTeams } from "./global-permission.service";
@@ -43,11 +44,26 @@ export function buildTeamAccessContext(
   };
 }
 
+// Task writes may run together. Membership changes must finish before a task
+// validates its assignee, or wait until that task commits so cleanup sees it.
+export async function lockTeamMembership(
+  tx: Prisma.TransactionClient,
+  teamId: string,
+  mode: "read" | "write",
+) {
+  const lock = mode === "read" ? Prisma.sql`FOR SHARE` : Prisma.sql`FOR NO KEY UPDATE`;
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM teams WHERE id = ${teamId}::uuid ${lock}
+  `;
+  return rows.length > 0;
+}
+
 export async function getTeamAccessContext(
   teamId: string,
   userId: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<TeamAccessContext | null> {
-  const team = await prisma.team.findUnique({
+  const team = await db.team.findUnique({
     where: { id: teamId },
     select: {
       adminId: true,
@@ -107,12 +123,13 @@ export async function canRemoveMember(
   teamId: string,
   actorId: string,
   targetId: string,
+  db: Prisma.TransactionClient = prisma,
 ) {
   if (actorId === targetId) {
     return false;
   }
 
-  const team = await prisma.team.findUnique({
+  const team = await db.team.findUnique({
     where: { id: teamId },
     select: {
       adminId: true,

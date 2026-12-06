@@ -37,12 +37,13 @@ test("register API", async () => {
     // cannot promote itself by including a globalRole in the request body.
     const created = await register({
       username,
-      email,
+      email: ` ${email.toUpperCase()} `,
       password: "hello123",
       globalRole: GlobalRole.ADMIN,
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.username, username);
+    assert.equal(created.body.email, email);
     assert.equal(created.body.globalRole, GlobalRole.USER);
     assert.equal(created.body.password, undefined);
     assert.equal(created.body.passwordHash, undefined);
@@ -105,7 +106,7 @@ test("register API", async () => {
 
     // 4: duplicate username or email returns 409
     const sameUsername = await register({
-      username,
+      username: username.toUpperCase(),
       email: otherEmail,
       password: "hello123",
     });
@@ -117,6 +118,13 @@ test("register API", async () => {
       password: "hello123",
     });
     assert.equal(sameEmail.status, 409);
+
+    const sameEmailDifferentCase = await register({
+      username: otherUsername,
+      email: email.toUpperCase(),
+      password: "hello123",
+    });
+    assert.equal(sameEmailDifferentCase.status, 409);
 
     // 5: the password stored in the database is hashed
     const row = await prisma.user.findUnique({ where: { email } });

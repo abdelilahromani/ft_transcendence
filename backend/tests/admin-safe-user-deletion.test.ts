@@ -29,7 +29,7 @@ test("System Admin deletion safely removes or detaches all user data", async () 
   let disconnectedRoom: string | undefined;
   let refreshedUserIds: string[] = [];
   const notificationRooms: string[] = [];
-  const accountDeletionEvents: Array<{ userId: string }> = [];
+  const accountDeletionRooms: string[] = [];
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -187,14 +187,19 @@ test("System Admin deletion safely removes or detaches all user data", async () 
     });
 
     app.set("io", {
-      emit(event: string, payload: { userId: string }) {
-        if (event === "account:deleted") {
-          accountDeletionEvents.push(payload);
-        }
-      },
-      to(room: string) {
-        notificationRooms.push(room);
-        return { emit() {} };
+      to(room: string | string[]) {
+        return {
+          emit(event: string, ...args: unknown[]) {
+            if (event === "account:deleted") {
+              assert.deepEqual(args, []);
+              assert(Array.isArray(room));
+              accountDeletionRooms.push(...room);
+            } else if (event === "notification:created") {
+              assert(typeof room === "string");
+              notificationRooms.push(room);
+            }
+          },
+        };
       },
       in(room: string) {
         disconnectedRoom = room;
@@ -220,7 +225,7 @@ test("System Admin deletion safely removes or detaches all user data", async () 
     assert.equal(response.status, 204);
 
     assert.equal(disconnectedRoom, `user:${target.id}`);
-    assert.deepEqual(accountDeletionEvents, [{ userId: target.id }]);
+    assert.deepEqual(accountDeletionRooms.sort(), [`user:${admin.id}`, `user:${survivor.id}`].sort());
     assert.deepEqual(refreshedUserIds, [survivor.id]);
     assert.deepEqual(notificationRooms, [`user:${survivor.id}`]);
     assert.equal(

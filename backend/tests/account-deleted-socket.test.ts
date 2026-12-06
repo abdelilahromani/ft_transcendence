@@ -13,7 +13,7 @@ import { prisma } from "../src/utils/prisma";
 const jwtSecret = "account-deleted-socket-test-secret";
 process.env.JWT_SECRET = jwtSecret;
 
-test("self-deletion broadcasts to another connected account", async () => {
+async function verifyDeletion(mode: "self" | "admin") {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
   const clients: Socket[] = [];
@@ -49,10 +49,11 @@ test("self-deletion broadcasts to another connected account", async () => {
   assert(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
-  async function createUser(label: string) {
+  async function createUser(label: string, role: "USER" | "ADMIN" | "SUPER_ADMIN" = "USER") {
     const user = await prisma.user.create({
       data: {
         username: `${label}_${suffix}`,
+        globalRole: role,
         email: `${label}_${suffix}@test.local`,
       },
       select: { id: true },
@@ -84,45 +85,78 @@ test("self-deletion broadcasts to another connected account", async () => {
     return client;
   }
 
+  let teamId: string | undefined;
   try {
     const deletedUserId = await createUser("deleted_user");
-    const observerId = await createUser("observer");
-    const deletedUserSocket = await connect(deletedUserId);
-    const observerSocket = await connect(observerId);
+    const friend = await createUser("friend");
+    const pending = await createUser("pending_friend");
+    const dmPeer = await createUser("dm_peer");
+    const teamOwner = await createUser("team_owner", "ADMIN");
+    const teammate = await createUser("teammate");
+    const admin = await createUser("system_admin", "SUPER_ADMIN");
+    const outsider = await createUser("unrelated");
 
-    const deletionEvent = new Promise<{ userId: string }>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("account:deleted not received")), 5_000);
-      observerSocket.once("account:deleted", (payload: { userId: string }) => {
-        clearTimeout(timeout);
-        resolve(payload);
-      });
+    const team = await prisma.team.create({
+      data: {
+        name: `Refresh ${suffix}`, adminId: teamOwner,
+        members: { create: [deletedUserId, teammate, friend].map(userId => ({ userId })) },
+      },
     });
-    const deletedUserDisconnected = new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Deleted user socket stayed connected")), 5_000);
-      deletedUserSocket.once("disconnect", () => {
+    teamId = team.id;
+    await prisma.friendship.createMany({
+      data: [
+        { requestorId: friend, receiverId: deletedUserId, status: "ACCEPTED" },
+        { requestorId: deletedUserId, receiverId: pending, status: "WAITING" },
+      ],
+    });
+    await prisma.conversation.create({
+      data: {
+        type: "DIRECT", directKey: [dmPeer, deletedUserId].sort().join(":"),
+        members: { create: [{ userId: deletedUserId }, { userId: dmPeer }] },
+      },
+    });
+
+    const deletedSocket = await connect(deletedUserId);
+    const recipients = [friend, pending, dmPeer, teamOwner, teammate, admin, outsider];
+    const observations = await Promise.all(recipients.map(async (id) => {
+      const socket = await connect(id);
+      const packets: unknown[][] = [];
+      socket.on("account:deleted", (...args) => packets.push(args));
+      // This acknowledgement comes after any deletion packets on the same socket.
+      socket.on("test:flush", (ack: () => void) => ack());
+      return { id, packets };
+    }));
+
+    const disconnected = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Deleted account stayed connected")), 5000);
+      deletedSocket.once("disconnect", () => {
         clearTimeout(timeout);
         resolve();
       });
     });
-
-    const response = await fetch(`${baseUrl}/api/users/me`, {
+    const self = mode === "self";
+    const response = await fetch(baseUrl + (self ? "/api/users/me" : `/api/admin/users/${deletedUserId}`), {
       method: "DELETE",
       headers: {
-        cookie: `token=${jwt.sign({ userId: deletedUserId }, jwtSecret)}`,
+        cookie: `token=${jwt.sign({ userId: self ? deletedUserId : admin }, jwtSecret)}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ confirmation: "DELETE" }),
+      body: self ? JSON.stringify({ confirmation: "DELETE" }) : undefined,
     });
 
     assert.equal(response.status, 204);
-    assert.deepEqual(await deletionEvent, { userId: deletedUserId });
-    await deletedUserDisconnected;
-    assert.equal(observerSocket.connected, true);
+    await io.timeout(5000).emitWithAck("test:flush");
+    await disconnected;
+    assert.equal(deletedSocket.connected, false);
+    for (const { id, packets } of observations) {
+      assert.deepEqual(packets, id === outsider ? [] : [[]]);
+    }
     assert.equal(await prisma.user.findUnique({ where: { id: deletedUserId } }), null);
   } finally {
     for (const client of clients) client.close();
     await new Promise<void>((resolve) => io.close(() => resolve()));
     app.set("io", previousIo);
+    if (teamId) await prisma.team.deleteMany({ where: { id: teamId } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
     if (httpServer.listening) {
@@ -131,4 +165,8 @@ test("self-deletion broadcasts to another connected account", async () => {
       });
     }
   }
-});
+}
+
+for (const mode of ["self", "admin"] as const) {
+  test(`${mode} deletion refreshes only affected accounts without sharing an ID`, () => verifyDeletion(mode));
+}

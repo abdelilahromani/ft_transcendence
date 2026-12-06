@@ -240,7 +240,7 @@ export async function deleteOwnAccount(
       io?.in(userRoom(userId)).disconnectSockets(true);
 
       if (io) {
-        emitAccountDeleted(io, userId);
+        emitAccountDeleted(io, deletion.refreshUserIds);
         for (const notification of deletion.notifications) {
           emitNotificationCreated(io, notification);
         }

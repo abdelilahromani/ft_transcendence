@@ -107,7 +107,7 @@ export async function leaveTeam(
 
     res.status(204).send();
   } catch (error) {
-    if (error instanceof TeamNotFoundError) {
+    if (error instanceof TeamNotFoundError || error instanceof TeamMemberNotFoundError) {
       res.status(404).json({ message: error.message });
       return;
     }

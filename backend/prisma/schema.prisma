@@ -164,6 +164,7 @@ model Friendship {
   receiver   User   @relation("RequestedTo", fields: [receiverId], references: [id], onDelete: Cascade)
 
   @@unique([requestorId, receiverId])
+  @@index([receiverId])
   @@map("friendships")
 }
 
@@ -195,6 +196,7 @@ model Team {
   @@index([adminId])
   // A SQL expression index in the unique_team_name_per_admin migration
   // enforces unique lower(trim(name)) per admin; Prisma cannot model it here.
+  @@index([createdById])
   @@map("teams")
 }
 
@@ -263,6 +265,7 @@ model TeamInvitation {
   @@unique([teamId, inviteeId])
   @@index([inviteeId, status])
   @@index([teamId, status])
+  @@index([inviterId])
   @@map("team_invitations")
 }
 
@@ -369,5 +372,6 @@ model Notification {
   actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([recipientId, readAt, createdAt])
+  @@index([actorId])
   @@map("notifications")
 }

@@ -1,4 +1,10 @@
 import { z } from "zod";
+
+export const accountEmailSchema = z.string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email("Please enter a valid email address"));
+
 export const oauthRegistrationContextSchema = z.object({
   purpose: z.literal("42-oauth-registration"),
   state: z.string().regex(/^[a-f0-9]{64}$/),
@@ -8,12 +14,12 @@ export const registerSchema = z.object({
   username: z.string()
   .min(3, "Username must contain at least 3 characters")
   .max(30, "Username cannot exceed 30 characters"),
-  email: z.email("Please enter a valid email address"),
+  email: accountEmailSchema,
   password: z.string().min(8, "Password must contain at least 8 characters"),
 });
 
 export const loginSchema = z.object({
-  email: z.email("Please enter a valid email address"),
+  email: accountEmailSchema,
   password: z.string().min(1, "Password is required"),
 });
 

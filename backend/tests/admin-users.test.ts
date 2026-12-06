@@ -154,12 +154,13 @@ test("admin user API respects global roles", async () => {
         method: "PATCH",
         body: {
           username: `  updated_${suffix}  `,
-          email: `updated_${suffix}@test.local`,
+          email: ` Updated_${suffix}@TEST.LOCAL `,
         },
       },
     );
     assert.equal(updatedUser.status, 200);
     assert.equal(updatedUser.body.username, `updated_${suffix}`);
+    assert.equal(updatedUser.body.email, `updated_${suffix}@test.local`);
     assert.equal(updatedUser.body.globalRole, GlobalRole.USER);
     assert.equal("passwordHash" in updatedUser.body, false);
 
@@ -174,15 +175,17 @@ test("admin user API respects global roles", async () => {
     assert.equal(updatedRole.status, 200);
     assert.equal(updatedRole.body.globalRole, GlobalRole.USER);
 
-    const duplicateEmail = await request(
-      `/api/admin/users/${normalUser.id}`,
-      admin.id,
-      {
-        method: "PATCH",
-        body: { email: `${teamMember.username}@test.local` },
-      },
-    );
-    assert.equal(duplicateEmail.status, 409);
+    const occupiedEmail = `${teamMember.username}@test.local`;
+    for (const email of [occupiedEmail, occupiedEmail.toUpperCase()]) {
+      const duplicateEmail = await request(
+        `/api/admin/users/${normalUser.id}`,
+        admin.id,
+        { method: "PATCH", body: { email } },
+      );
+      assert.equal(duplicateEmail.status, 409);
+    }
+    const afterDuplicate = await request(`/api/admin/users/${normalUser.id}`, admin.id);
+    assert.equal(afterDuplicate.body.email, updatedUser.body.email);
 
     const invalidBody = await request(
       `/api/admin/users/${normalUser.id}`,

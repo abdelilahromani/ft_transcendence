@@ -123,7 +123,11 @@ test("admins remove managers and members while managers remove members only", as
     assert.equal((await remove(manager.id, admin.id)).status, 403);
     assert.equal((await remove(manager.id, manager.id)).status, 400);
     assert.equal((await remove(otherMember.id, finalMember.id)).status, 403);
-    assert.equal((await remove(outsider.id, finalMember.id)).status, 403);
+    for (const targetId of [admin.id, finalMember.id, outsider.id, randomUUID()]) {
+      const denied = await remove(outsider.id, targetId);
+      assert.equal(denied.status, 404);
+      assert.deepEqual(await denied.json(), { message: "Team not found" });
+    }
     assert.equal((await remove(otherAdmin.id, finalMember.id)).status, 403);
 
     await assert.rejects(

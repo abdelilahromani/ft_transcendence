@@ -1,3 +1,4 @@
+import { register } from "../controllers/auth.controller";
 import { Router } from "express";
 import {
   deleteAdminUser,
@@ -19,6 +20,7 @@ router.use(
   requireGlobalRole(GlobalRole.SUPER_ADMIN),
 );
 
+router.post("/users", register);
 router.get("/users", getAdminUsers);
 router.get("/users/:userId", getAdminUser);
 router.patch("/users/:userId/role", updateAdminUserRole);

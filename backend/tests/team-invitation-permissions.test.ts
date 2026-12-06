@@ -131,6 +131,8 @@ test("team admins and managers manage invitations without granting early access"
       const list = await request("GET", invitationsPath, managerUser.id);
       assert.equal(list.status, 200);
       assert.equal(list.body.length, 1);
+      assert.ok(!Object.hasOwn(list.body[0].invitee, "email"));
+      assert.ok(!Object.hasOwn(list.body[0].inviter, "email"));
     }
 
     const accepted = await request(

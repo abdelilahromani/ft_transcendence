@@ -24,15 +24,16 @@ test("registration creates USER accounts and login preserves the stored role", a
     body: object,
     cookie?: string,
   ) {
+    const readSession = path === "/api/auth/me" || path === "/api/auth/session";
     const response = await fetch(`${baseUrl}${path}`, {
-      method: path === "/api/auth/me" ? "GET" : "POST",
+      method: readSession ? "GET" : "POST",
       headers: {
-        ...(path === "/api/auth/me"
+        ...(readSession
           ? {}
           : { "content-type": "application/json" }),
         ...(cookie ? { cookie } : {}),
       },
-      body: path === "/api/auth/me" ? undefined : JSON.stringify(body),
+      body: readSession ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
 
@@ -70,18 +71,26 @@ test("registration creates USER accounts and login preserves the stored role", a
     });
 
     const loggedIn = await request("/api/auth/login", {
-      email,
+      email: email.toUpperCase(),
       password,
       globalRole: GlobalRole.USER,
     });
 
     assert.equal(loggedIn.status, 200);
+    assert.equal(loggedIn.body.email, email);
     assert.equal(loggedIn.body.globalRole, GlobalRole.ADMIN);
     assert.match(loggedIn.setCookie ?? "", /token=/);
     assert.match(loggedIn.setCookie ?? "", /HttpOnly/i);
 
     const sessionCookie = loggedIn.setCookie?.split(";", 1)[0];
     assert(sessionCookie);
+    const anonymous = await request("/api/auth/session", {});
+    assert.equal(anonymous.status, 200);
+    assert.equal(anonymous.body, null);
+    assert.equal((await request("/api/auth/me", {})).status, 401);
+    const publicSession = await request("/api/auth/session", {}, sessionCookie);
+    assert.equal(publicSession.status, 200);
+    assert.equal(publicSession.body.id, stored.id);
     const currentUser = await request("/api/auth/me", {}, sessionCookie);
     assert.equal(currentUser.status, 200);
     assert.equal(currentUser.body.globalRole, GlobalRole.ADMIN);

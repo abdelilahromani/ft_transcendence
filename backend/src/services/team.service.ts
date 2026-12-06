@@ -13,6 +13,7 @@ import {
   buildTeamAccessContext,
   canRemoveMember,
   getTeamAccessContext,
+  lockTeamMembership,
 } from "./team-permission.service";
 import {
   recordEndedMembership,
@@ -135,6 +136,10 @@ async function endTeamMembership(
   endDetails: MembershipEndDetails,
 ) {
   return prisma.$transaction(async (transaction) => {
+    if (!(await lockTeamMembership(transaction, teamId, "write"))) {
+      throw new TeamNotFoundError();
+    }
+
     const membership = await transaction.teamMember.findUnique({
       where: {
         teamId_userId: {
@@ -159,6 +164,13 @@ async function endTeamMembership(
 
     if (!membership) {
       throw new TeamMemberNotFoundError();
+    }
+
+    if (
+      endDetails.endedReason === TeamMembershipEndReason.REMOVED &&
+      !(await canRemoveMember(teamId, endDetails.endedById, userId, transaction))
+    ) {
+      throw new TeamMemberRemovalDeniedError();
     }
 
     await recordEndedMembership(
@@ -264,15 +276,20 @@ export async function removeTeamMemberService(
     where: { id: teamId },
     select: {
       adminId: true,
+      admin: { select: { globalRole: true } },
       members: {
-        where: { userId: memberUserId },
-        select: { role: true },
-        take: 1,
+        where: { userId: { in: [currentUserId, memberUserId] } },
+        select: { userId: true },
       },
     },
   });
 
   if (!team) {
+    throw new TeamNotFoundError();
+  }
+
+  const actorIsAdmin = team.adminId === currentUserId && canCreateTeams(team.admin.globalRole);
+  if (!actorIsAdmin && !team.members.some((member) => member.userId === currentUserId)) {
     throw new TeamNotFoundError();
   }
 
@@ -284,14 +301,8 @@ export async function removeTeamMemberService(
     throw new TeamAdminRemovalProtectedError();
   }
 
-  const member = team.members[0];
-
-  if (!member) {
+  if (!team.members.some((member) => member.userId === memberUserId)) {
     throw new TeamMemberNotFoundError();
-  }
-
-  if (!(await canRemoveMember(teamId, currentUserId, memberUserId))) {
-    throw new TeamMemberRemovalDeniedError();
   }
 
   return endTeamMembership(teamId, memberUserId, {
@@ -306,31 +317,34 @@ export async function updateTeamMemberRoleService(
   currentUserId: string,
   data: UpdateTeamMemberRoleInput,
 ) {
-  const access = await getTeamAccessContext(teamId, currentUserId);
-
-  if (!access) {
-    throw new TeamNotFoundError();
-  }
-
-  if (!access.permissions.canAssignRoles) {
-    throw new TeamRoleAssignmentDeniedError();
-  }
-
-  const member = await prisma.teamMember.findUnique({
-    where: {
-      teamId_userId: {
-        teamId,
-        userId: memberUserId,
-      },
-    },
-    select: { role: true },
-  });
-
-  if (!member) {
-    throw new TeamMemberNotFoundError();
-  }
-
   const { updatedMember, notification } = await prisma.$transaction(async (tx) => {
+    if (!(await lockTeamMembership(tx, teamId, "write"))) {
+      throw new TeamNotFoundError();
+    }
+    const access = await getTeamAccessContext(teamId, currentUserId, tx);
+
+    if (!access) {
+      throw new TeamNotFoundError();
+    }
+
+    if (!access.permissions.canAssignRoles) {
+      throw new TeamRoleAssignmentDeniedError();
+    }
+
+    const member = await tx.teamMember.findUnique({
+      where: {
+        teamId_userId: {
+          teamId,
+          userId: memberUserId,
+        },
+      },
+      select: { role: true },
+    });
+
+    if (!member) {
+      throw new TeamMemberNotFoundError();
+    }
+
     const updatedMember = await tx.teamMember.update({
       where: {
         teamId_userId: {
@@ -346,7 +360,6 @@ export async function updateTeamMemberRoleService(
         user: {
           select: {
             username: true,
-            email: true,
             avatarUrl: true,
           },
         },
@@ -399,7 +412,6 @@ export async function getTeamMembersService(teamId: string, userId: string) {
       user: {
         select: {
           username: true,
-          email: true,
           avatarUrl: true,
         },
       },
@@ -577,7 +589,6 @@ export async function getTeamService(teamId: string, userId: string) {
         select: {
           id: true,
           username: true,
-          email: true,
           avatarUrl: true,
           globalRole: true,
         },
@@ -618,7 +629,6 @@ export async function getTeamService(teamId: string, userId: string) {
     admin: {
       userId: admin.id,
       username: admin.username,
-      email: admin.email,
       avatarUrl: admin.avatarUrl,
     },
     isTeamAdmin: access.isTeamAdmin,

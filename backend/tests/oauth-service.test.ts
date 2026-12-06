@@ -129,7 +129,7 @@ test("new 42 accounts always store the USER role", async () => {
     const profile = {
       id: intraId,
       login: `oauth_user_${intraId}`,
-      email: `oauth_user_${intraId}@test.local`,
+      email: `OAuth_User_${intraId}@TEST.LOCAL`,
       // Extra untrusted properties must never control a new account's role.
       globalRole: GlobalRole.ADMIN,
     };
@@ -138,6 +138,7 @@ test("new 42 accounts always store the USER role", async () => {
     const created = await findOrCreate42User(profile, "test-access-token");
 
     assert.equal(created.intraId, String(intraId));
+    assert.equal(created.email, `oauth_user_${intraId}@test.local`);
     assert.equal(created.globalRole, GlobalRole.USER);
     assert.equal(created.passwordHash, null);
 
