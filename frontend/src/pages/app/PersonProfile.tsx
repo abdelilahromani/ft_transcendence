@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { getUserProfile } from "../../utils/usersApi";
+import LegalLinks from "../../components/LegalLinks";
 import {
   useCreateDirectConversation,
 } from "../../hooks/useConversations";
@@ -135,6 +136,9 @@ export default function PersonProfile() {
             {createDirectConversation.error.message}
           </p>
         )}
+      </div>
+      <div className="mt-8 border-t border-ink-200 pt-5">
+        <LegalLinks />
       </div>
     </section>
   );

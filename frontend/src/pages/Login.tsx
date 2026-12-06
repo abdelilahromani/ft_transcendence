@@ -4,6 +4,7 @@ import { useNavigate, Link, Navigate, useSearchParams } from "react-router-dom";
 import { authKeys, loginUser, EmailNotVerifiedError } from "../utils/authApi";
 import { getApiFieldErrors, getApiFormError } from "../utils/apiClient";
 import AuthLayout from "../components/AuthLayout";
+import LegalLinks from "../components/LegalLinks";
 import AuthField from "../components/auth/AuthField";
 import AuthSubmitButton from "../components/auth/AuthSubmitButton";
 import { currentUserQueryOptions } from "../hooks/useCurrentUser";
@@ -207,6 +208,10 @@ export default function Login() {
           Create account
         </Link>
       </p>
+
+      <div className="mt-6 border-t border-ink-200 pt-4">
+        <LegalLinks className="justify-center" />
+      </div>
     </AuthLayout>
   );
 }

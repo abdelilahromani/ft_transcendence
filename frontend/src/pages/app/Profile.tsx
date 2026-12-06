@@ -9,6 +9,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { AdminAccessSection } from "../../components/admin/AdminAccessSection";
 import { useNavigate } from "react-router-dom";
 import DeleteAccountModal from "../../components/profile/DeleteAccountModal";
+import LegalLinks from "../../components/LegalLinks";
 
 export default function Profile() {
   const { data: user, isPending, isError } = useCurrentUser();
@@ -239,6 +240,10 @@ export default function Profile() {
           </button>
         </div>
       </section>
+
+      <div className="mt-8 border-t border-ink-200 pt-5">
+        <LegalLinks />
+      </div>
 
       {deleteModalOpen && (
         <DeleteAccountModal

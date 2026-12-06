@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 export type LegalSection = {
   title: string;
@@ -21,16 +21,33 @@ export default function LegalPage({
   sections,
   relatedPage,
 }: LegalPageProps) {
+  const location = useLocation();
+  const savedReturnTo = (location.state as { returnTo?: unknown } | null)
+    ?.returnTo;
+  const returnTo =
+    typeof savedReturnTo === "string" &&
+    (savedReturnTo === "/" ||
+      /^\/login(?:$|[?#])/.test(savedReturnTo) ||
+      /^\/app(?:$|[/?#])/.test(savedReturnTo))
+      ? savedReturnTo
+      : "/";
+  const backLabel =
+    returnTo === "/"
+      ? "Back to home"
+      : returnTo.startsWith("/login")
+        ? "Back to sign in"
+        : "Back to app";
+
   return (
     <div className="min-h-screen bg-ink-50 text-ink-900">
       <header className="border-b border-ink-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-5">
-          <Link to="/" className="font-bold hover:text-brand-700">
+          <Link to={returnTo} className="font-bold hover:text-brand-700">
             TeamRoom
           </Link>
 
-          <Link to="/" className="text-sm text-ink-600 hover:text-brand-700">
-            Back to home
+          <Link to={returnTo} className="text-sm text-ink-600 hover:text-brand-700">
+            {backLabel}
           </Link>
         </div>
       </header>
@@ -75,6 +92,7 @@ export default function LegalPage({
           See also{" "}
           <Link
             to={relatedPage.to}
+            state={{ returnTo }}
             className="font-semibold text-brand-700 hover:underline"
           >
             {relatedPage.label}
