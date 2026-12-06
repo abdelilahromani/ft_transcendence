@@ -8,6 +8,7 @@ import type {
 import { Prisma } from "../generated/prisma/client";
 import { GlobalRole } from "../generated/prisma/enums";
 import { sendVerificationEmail } from "./email-verification.service";
+const DUMMY_PASSWORD_HASH = "$argon2id$v=19$m=65536,p=4,t=3$kfJmXmu0Jb8HxScC8BRi9g$btbcrGJJtd8oMrglPnoBxtmh5bXhUvvZbaThsbmizYY"
 
 export class UserAlreadyExistsError extends Error {
 	constructor() {
@@ -83,13 +84,13 @@ export async function loginService(data: LoginInput) {
 	}});
 
 
-	if (!user || !user.passwordHash) {
-		throw new InvalidCredentialsError();
-	}
+	const passwordHash = user?.passwordHash;
+	const ok = await argon2.verify(
+		passwordHash ?? DUMMY_PASSWORD_HASH,
+		data.password,
+	);
 
-	const ok = await argon2.verify(user.passwordHash, data.password);
-
-	if (!ok) {
+	if (!user || !passwordHash || !ok) {
 		throw new InvalidCredentialsError();
 	}
 

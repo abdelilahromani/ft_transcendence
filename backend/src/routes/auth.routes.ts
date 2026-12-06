@@ -13,6 +13,16 @@ import { requireAuth } from "../middleware/require-auth";
 import { callback42OAuth, start42OAuth } from "../controllers/oauth.controller";
 import { rateLimit } from "express-rate-limit";
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    message: "Too many sign-in attempts. Please try again later.",
+  },
+});
 
 const resendVerificationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -47,7 +57,7 @@ const resetPasswordLimiter = rateLimit({
 const router = Router();
 
 router.post("/register", register);
-router.post("/login", login);
+router.post("/login", loginLimiter, login);
 router.get("/me", requireAuth, me);
 router.post("/logout", requireAuth, logout);
 router.get("/42", start42OAuth);
