@@ -321,7 +321,7 @@ export default function MyTasks() {
         />
       )}
 
-      {detailsTask && (
+      {detailsTask && user && (
         <TaskDetails
           task={detailsTask}
           canManage={
