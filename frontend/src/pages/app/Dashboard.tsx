@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, MessageSquare, Plus } from "lucide-react";
+import { ArrowRight, MessageSquare, Plus, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import TaskStatus from "../../components/tasks/TaskStatus";
 import TaskModal from "../../components/tasks/TaskModal";
@@ -439,8 +439,16 @@ export default function Dashboard() {
                         to={getConversationPath(conversation)}
                         className="flex min-w-0 gap-3 px-4 py-3 hover:bg-brand-50"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink-800 text-xs font-bold text-white">
-                          {message.sender.username.slice(0, 2).toUpperCase()}
+                        <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink-900 text-white">
+                          {message.sender.avatarUrl ? (
+                            <img
+                              src={message.sender.avatarUrl}
+                              alt=""
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <UserRound className="size-5" aria-hidden="true" />
+                          )}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-ink-950">

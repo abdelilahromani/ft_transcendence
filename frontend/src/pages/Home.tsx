@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import Header from "../components/Header";
+import LegalLinks from "../components/LegalLinks";
 import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 
 const features = [
@@ -289,23 +290,7 @@ export default function Home() {
             </span>
           </div>
 
-          <nav
-            aria-label="Legal information"
-            className="flex flex-wrap gap-5 sm:justify-end"
-          >
-            <Link
-              to="/privacy"
-              className="text-ink-600 hover:text-brand-700"
-            >
-              Privacy Policy
-            </Link>
-            <Link
-              to="/terms"
-              className="text-ink-600 hover:text-brand-700"
-            >
-              Terms of Service
-            </Link>
-          </nav>
+          <LegalLinks className="sm:justify-end" />
         </div>
       </footer>
     </div>
