@@ -42,7 +42,6 @@ services:
     depends_on:
       - backend
     ports:
-      - "8080:80"
       - "8443:443"
     volumes:
       - tls_data:/etc/nginx/tls
