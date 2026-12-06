@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Routes, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import AppLayout from "./layouts/AppLayout";
@@ -29,53 +30,57 @@ import NotFound from "./pages/NotFound";
 import Notifications from "./pages/app/Notifications";
 import AdminAccessReviews from "./pages/app/AdminAccessReviews";
 
+function page(title: string, content: ReactNode) {
+  return <><title>{`${title} | TeamRoom`}</title>{content}</>;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/check-email" element={<CheckEmail />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/privacy" element={<PrivacyPolicy />} />
-      <Route path="/terms" element={<TermsOfService />} />
+      <Route path="/" element={page("Welcome", <Home />)} />
+      <Route path="/login" element={page("Sign in", <Login />)} />
+      <Route path="/register" element={page("Register", <Register />)} />
+      <Route path="/check-email" element={page("Check email", <CheckEmail />)} />
+      <Route path="/verify-email" element={page("Verify email", <VerifyEmail />)} />
+      <Route path="/forgot-password" element={page("Forgot password", <ForgotPassword />)} />
+      <Route path="/reset-password" element={page("Reset password", <ResetPassword />)} />
+      <Route path="/privacy" element={page("Privacy policy", <PrivacyPolicy />)} />
+      <Route path="/terms" element={page("Terms of service", <TermsOfService />)} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<AppLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="tasks" element={<MyTasks />} />
-          <Route path="profile" element={<Profile />} />
-          <Route path="profile/admin-access" element={<AdminAccessReviews />} />
-          <Route path="people" element={<People />} />
-          <Route path="people/:userId" element={<PersonProfile />} />
-          <Route path="invitations" element={<Invitations />} />
-          <Route path="notifications" element={<Notifications />} />
-          <Route path="team-history" element={<TeamHistory />} />
-          <Route path="developer" element={<Developer />} />
+          <Route index element={page("Home", <Dashboard />)} />
+          <Route path="tasks" element={page("My tasks", <MyTasks />)} />
+          <Route path="profile" element={page("Profile", <Profile />)} />
+          <Route path="profile/admin-access" element={page("Admin access reviews", <AdminAccessReviews />)} />
+          <Route path="people" element={page("People", <People />)} />
+          <Route path="people/:userId" element={page("Person profile", <PersonProfile />)} />
+          <Route path="invitations" element={page("Invitations", <Invitations />)} />
+          <Route path="notifications" element={page("Notifications", <Notifications />)} />
+          <Route path="team-history" element={page("Team history", <TeamHistory />)} />
+          <Route path="developer" element={page("Developer", <Developer />)} />
 
           <Route element={<AdminRoute />}>
-            <Route path="admin" element={<AdminConsole />} />
+            <Route path="admin" element={page("Administration", <AdminConsole />)} />
           </Route>
 
           <Route path="messages">
-            <Route index element={<Messages />} />
-            <Route path=":conversationId" element={<Messages />} />
+            <Route index element={page("Messages", <Messages />)} />
+            <Route path=":conversationId" element={page("Conversation", <Messages />)} />
           </Route>
 
           <Route path="teams">
-            <Route index element={<Teams />} />
+            <Route index element={page("Teams", <Teams />)} />
             <Route path=":teamId">
-              <Route index element={<TeamOverview />} />
-              <Route path="chat" element={<Messages />} />
-              <Route path="members" element={<TeamMembers />} />
-              <Route path="tasks" element={<TeamTasks />} />
+              <Route index element={page("Team overview", <TeamOverview />)} />
+              <Route path="chat" element={page("Team chat", <Messages />)} />
+              <Route path="members" element={page("Team members", <TeamMembers />)} />
+              <Route path="tasks" element={page("Team tasks", <TeamTasks />)} />
             </Route>
           </Route>
         </Route>
       </Route>
-      <Route path="*" element={<NotFound />} />
+      <Route path="*" element={page("Page not found", <NotFound />)} />
     </Routes>
   );
 }

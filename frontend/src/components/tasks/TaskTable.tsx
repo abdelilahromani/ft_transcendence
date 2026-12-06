@@ -52,6 +52,7 @@ export default function TaskTable({
 
               <td className="px-5 py-4 w-36">
                 <TaskStatus
+                  label={`Status of ${task.title}`}
                   status={task.status}
                   editable={
                     task.assigneeId === currentUserId ||

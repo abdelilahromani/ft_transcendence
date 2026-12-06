@@ -21,7 +21,7 @@ type ServerToClientEvents = {
   "conversation:created": (conversation: Conversation) => void;
   "friendship:changed": (data: { friendshipId: string }) => void;
   "notification:created": (notification: AppNotification) => void;
-  "account:deleted": (data: { userId: string }) => void;
+  "account:deleted": () => void;
   "admin-access-request:changed": () => void;
 
   "presence:snapshot": (data: {

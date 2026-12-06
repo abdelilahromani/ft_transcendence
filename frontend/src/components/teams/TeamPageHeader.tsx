@@ -25,7 +25,7 @@ export default function TeamPageHeader({
             {sectionLabel} · Since {formatTeamDate(team.createdAt)}
           </p>
 
-          <h1 className="mt-4 text-4xl font-bold tracking-tight text-ink-900">
+          <h1 className="mt-4 wrap-anywhere text-4xl font-bold tracking-tight text-ink-900">
             {title}
           </h1>
 

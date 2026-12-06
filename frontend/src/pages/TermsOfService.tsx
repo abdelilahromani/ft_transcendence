@@ -19,6 +19,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       "You are responsible for the tasks, messages, and other content you add to TeamRoom.",
       "Only share content with teams or people who should have access to it.",
+      "If either participant’s account is deleted, both participants lose the direct conversation and all its messages. In team chats, messages written by the deleted account are removed.",
     ],
   },
   {

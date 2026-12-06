@@ -280,9 +280,6 @@ function OverviewMemberRow({ member }: { member: OverviewMember }) {
           <p className="truncate font-bold text-ink-900">
             {member.username}
           </p>
-          <p className="truncate text-sm text-ink-600">
-            {member.email}
-          </p>
         </div>
       </div>
 
@@ -313,7 +310,7 @@ function OverviewMembersLoading() {
       {[1, 2, 3].map((item) => (
         <div
           key={item}
-          className="grid animate-pulse gap-4 px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:px-6"
+          className="grid motion-safe:animate-pulse gap-4 px-5 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:px-6"
         >
           <div className="h-11 max-w-72 rounded-lg bg-ink-100" />
           <div className="h-5 w-28 rounded bg-ink-100" />
@@ -326,7 +323,7 @@ function OverviewMembersLoading() {
 
 function OverviewLoading() {
   return (
-    <div className="mx-auto max-w-6xl animate-pulse px-8 py-10">
+    <div className="mx-auto max-w-6xl motion-safe:animate-pulse px-8 py-10">
       <div className="h-4 w-56 rounded bg-ink-200" />
       <div className="mt-5 h-10 w-72 rounded bg-ink-200" />
       <div className="mt-4 h-5 w-3/5 rounded bg-ink-200" />

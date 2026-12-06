@@ -16,6 +16,7 @@ import type {
   UpdateAdminUserRoleInput,
 } from "../types/adminUser";
 import {
+  createAdminUser,
   deleteAdminUser,
   getAdminUser,
   listAdminUsers,
@@ -56,6 +57,17 @@ export function useAdminUser(userId: AdminUserId, enabled = true) {
     queryKey: adminUserKeys.detail(userId),
     queryFn: () => getAdminUser(userId),
     enabled: Boolean(userId) && enabled,
+  });
+}
+
+export function useCreateAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createAdminUser,
+    onSuccess: () => Promise.all([
+      invalidateAdminUserLists(queryClient),
+      queryClient.invalidateQueries({ queryKey: platformUserKeys.all }),
+    ]),
   });
 }
 

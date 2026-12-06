@@ -12,29 +12,29 @@ function wrapTabFocus(event: KeyboardEvent<HTMLDialogElement>) {
     !control.matches(":disabled") &&
     control.getClientRects().length > 0,
   );
-  const first = controls[0];
-  const last = controls.at(-1);
-  const active = document.activeElement;
-  const atInitialFocus = active?.hasAttribute("data-dialog-initial-focus");
-
-  if (!first || !last) {
-    event.preventDefault();
-  } else if (event.shiftKey ? active === first || atInitialFocus : active === last) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
+  event.preventDefault();
+  if (!controls.length) return;
+  const activeIndex = controls.findIndex((control) => control === document.activeElement);
+  const next = event.shiftKey
+    ? (activeIndex <= 0 ? controls.length - 1 : activeIndex - 1)
+    : (activeIndex + 1) % controls.length;
+  controls[next]?.focus();
 }
 
-export default function AdminDialog({
+export default function Dialog({
   titleId,
   descriptionId,
+  role,
+  dismissOnBackdrop,
   busy,
   onClose,
   className,
   children,
 }: {
   titleId: string;
-  descriptionId: string;
+  descriptionId?: string;
+  role?: "alertdialog";
+  dismissOnBackdrop?: boolean;
   busy: boolean;
   onClose: () => void;
   className: string;
@@ -52,6 +52,13 @@ export default function AdminDialog({
   return (
     <dialog
       ref={dialogRef}
+      role={role}
+      onMouseDown={(event) => {
+        if (!dismissOnBackdrop || busy || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX >= bounds.right ||
+            event.clientY < bounds.top || event.clientY >= bounds.bottom) onClose();
+      }}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onKeyDown={wrapTabFocus}
@@ -59,7 +66,7 @@ export default function AdminDialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-xl bg-white shadow-xl backdrop:bg-black/50 ${className}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto bg-white shadow-xl ${className}`}
     >
       {children}
     </dialog>

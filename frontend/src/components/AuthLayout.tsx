@@ -1,3 +1,4 @@
+import LegalLinks from "./LegalLinks";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import ConvergeArt from "./ConvergeArt";
@@ -68,6 +69,7 @@ export default function AuthLayout({
           <h1 className="text-[24px] font-bold tracking-tight">{title}</h1>
           <p className="mt-1 text-sm text-ink-600">{description}</p>
           {children}
+          <LegalLinks />
         </div>
       </main>
     </div>

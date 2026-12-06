@@ -196,6 +196,7 @@ export default function TeamTasks() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <FilterSelect
+            label="Filter by assignee"
             value={assignee}
             onChange={(value) => {
               setAssignee(value);
@@ -212,6 +213,7 @@ export default function TeamTasks() {
           />
 
           <FilterSelect
+            label="Filter by status"
             value={status}
             onChange={(value) => {
               setStatus(value);
@@ -226,6 +228,7 @@ export default function TeamTasks() {
           />
 
           <FilterSelect
+            label="Filter by deadline"
             value={deadline}
             onChange={changeDeadline}
             options={[
@@ -236,6 +239,7 @@ export default function TeamTasks() {
           />
 
           <FilterSelect
+            label="Sort tasks"
             value={sort}
             onChange={(value) => {
               setSort(value);

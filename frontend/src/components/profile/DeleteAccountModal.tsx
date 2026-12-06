@@ -76,8 +76,9 @@ export default function DeleteAccountModal({
       </div>
 
       <p className="mt-4 text-sm leading-6 text-ink-600">
-        Your profile, friendships, direct conversations and messages will be
-        permanently deleted. Your team's tasks will be preserved.
+        Deleting your account removes your profile and friendships. Both participants
+        lose each direct conversation, including messages the other person wrote.
+        Your team chat messages are removed. Team tasks are kept.
       </p>
 
       <p className="mt-3 text-sm font-medium text-red-600">

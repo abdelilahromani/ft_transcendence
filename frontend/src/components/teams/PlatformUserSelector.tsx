@@ -124,7 +124,8 @@ export default function PlatformUserSelector({
           placeholder="Search by username"
           onFocus={() => setIsOpen(true)}
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && isOpen) {
+              event.preventDefault();
               event.stopPropagation();
               setIsOpen(false);
               setActiveIndex(-1);

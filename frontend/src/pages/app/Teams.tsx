@@ -173,7 +173,7 @@ function TeamsLoading() {
       {[1, 2, 3].map((item) => (
         <div
           key={item}
-          className="grid animate-pulse gap-4 px-2 py-5 sm:grid-cols-[2rem_1fr] lg:grid-cols-[2rem_minmax(0,1fr)_auto] lg:items-center"
+          className="grid motion-safe:animate-pulse gap-4 px-2 py-5 sm:grid-cols-[2rem_1fr] lg:grid-cols-[2rem_minmax(0,1fr)_auto] lg:items-center"
         >
           <div className="h-4 w-5 rounded bg-ink-200" />
           <div className="flex items-center gap-4">

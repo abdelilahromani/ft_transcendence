@@ -131,8 +131,9 @@ export default function TaskModal({
           }}
         >
           <div>
-            <label className="mb-1 block text-sm font-medium">Title</label>
+            <label htmlFor="task-title" className="mb-1 block text-sm font-medium">Title</label>
             <input
+              id="task-title"
               required
               disabled={isEdit && !canManage}
               className={fieldClass("title")}
@@ -159,10 +160,11 @@ export default function TaskModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium">
+            <label htmlFor="task-description" className="mb-1 block text-sm font-medium">
               Description
             </label>
             <textarea
+              id="task-description"
               rows={3}
               disabled={isEdit && !canManage}
               className={fieldClass("description")}
@@ -190,8 +192,9 @@ export default function TaskModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium">Team</label>
+              <label htmlFor="task-team" className="mb-1 block text-sm font-medium">Team</label>
               <select
+                id="task-team"
                 required
                 disabled={isEdit}
                 className={fieldClass("teamId")}
@@ -228,8 +231,9 @@ export default function TaskModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium">Status</label>
+              <label htmlFor="task-status" className="mb-1 block text-sm font-medium">Status</label>
               <select
+                id="task-status"
                 disabled={isEdit && !canEditStatus}
                 className={fieldClass("status")}
                 value={status}
@@ -258,8 +262,9 @@ export default function TaskModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium">Assignee</label>
+              <label htmlFor="task-assignee" className="mb-1 block text-sm font-medium">Assignee</label>
               <select
+                id="task-assignee"
                 disabled={isEdit && !canManage}
                 className={fieldClass("assigneeId")}
                 value={assigneeId}
@@ -291,8 +296,9 @@ export default function TaskModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium">Deadline</label>
+              <label htmlFor="task-deadline" className="mb-1 block text-sm font-medium">Deadline</label>
               <input
+                id="task-deadline"
                 type="date"
                 min={isEdit && deadline === task?.deadline?.slice(0, 10)
                   ? undefined

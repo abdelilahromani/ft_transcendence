@@ -3,6 +3,7 @@ import type { TaskStatus as Status } from "../../types/task";
 type Props = {
   status: Status;
   editable?: boolean;
+  label?: string;
   onChange?: (status: Status) => void;
 };
 
@@ -21,6 +22,7 @@ const labels: Record<Status, string> = {
 export default function TaskStatus({
   status,
   editable = false,
+  label = "Task status",
   onChange,
 }: Props) {
   if (!editable) {
@@ -35,6 +37,7 @@ export default function TaskStatus({
 
   return (
     <select
+      aria-label={label}
       className={`w-full cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-brand-700 ${styles[status]}`}
       onChange={(e) => onChange?.(e.target.value as Status)}
       value={status}

@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import Header from "../components/Header";
-import { currentUserQueryOptions } from "../hooks/useCurrentUser";
+import { usePublicSession } from "../hooks/useCurrentUser";
 
 const features = [
   {
@@ -55,10 +54,7 @@ const features = [
 ];
 
 export default function Home() {
-  const { data: currentUser, isPending } = useQuery({
-    ...currentUserQueryOptions,
-    refetchInterval: false,
-  });
+  const { data: currentUser, isPending } = usePublicSession();
 
   return (
     <div className="min-h-screen bg-ink-50 text-ink-900">
@@ -126,7 +122,7 @@ export default function Home() {
               </div>
 
               <div className="min-w-0 p-4">
-                <p className="text-xs uppercase tracking-widest text-ink-400">
+                <p className="text-xs uppercase tracking-widest text-ink-500">
                   Your work
                 </p>
                 <h2 className="mt-1 text-lg font-bold">Tasks</h2>
@@ -189,7 +185,7 @@ export default function Home() {
                   >
                     {feature.number}
                   </span>
-                  <span className="text-xs text-ink-400">
+                  <span className="text-xs text-ink-500">
                     {feature.number}
                   </span>
                 </div>

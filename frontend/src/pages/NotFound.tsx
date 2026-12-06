@@ -1,12 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import LegalLinks from "../components/LegalLinks";
 import { Link } from "react-router-dom";
-import { currentUserQueryOptions } from "../hooks/useCurrentUser";
+import { usePublicSession } from "../hooks/useCurrentUser";
 
 export default function NotFound() {
-  const { data: currentUser, isPending } = useQuery({
-    ...currentUserQueryOptions,
-    refetchInterval: false,
-  });
+  const { data: currentUser, isPending } = usePublicSession();
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-ink-50 px-5 py-12 text-ink-900">
@@ -35,6 +32,7 @@ export default function NotFound() {
             {currentUser ? "Go to dashboard" : "Go to home"}
           </Link>
         )}
+        <LegalLinks />
       </section>
     </div>
   );

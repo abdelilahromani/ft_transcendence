@@ -27,7 +27,7 @@ import {
 } from "../../utils/apiClient";
 import { listAdminAccessRequests } from "../../utils/adminAccessRequestApi";
 import AdminPagination from "./AdminPagination";
-import AdminDialog from "./AdminDialog";
+import Dialog from "../Dialog";
 
 type RequestStatusFilter = AdminAccessRequestStatus | "ALL";
 type ReviewAction = {
@@ -403,12 +403,12 @@ function ReviewRequestModal({
   const approving = action.decision === "approve";
 
   return (
-    <AdminDialog
+    <Dialog
       titleId="review-request-title"
       descriptionId="review-request-description"
       busy={isPending}
       onClose={onClose}
-      className="max-w-lg overflow-y-auto px-4 pt-4 sm:px-6 sm:pt-6"
+      className="rounded-xl backdrop:bg-black/50 max-w-lg px-4 pt-4 sm:px-6 sm:pt-6"
     >
       <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-700">
         Access decision
@@ -508,7 +508,7 @@ function ReviewRequestModal({
           {confirmLabel}
         </button>
       </div>
-    </AdminDialog>
+    </Dialog>
   );
 }
 
@@ -516,7 +516,7 @@ function RequestListLoading() {
   return (
     <div className="divide-y divide-ink-200" aria-label="Loading Admin access requests">
       {[1, 2, 3].map((item) => (
-        <div key={item} className="animate-pulse p-5">
+        <div key={item} className="motion-safe:animate-pulse p-5">
           <div className="h-4 w-40 rounded bg-ink-100" />
           <div className="mt-3 h-3 w-64 max-w-full rounded bg-ink-100" />
           <div className="mt-4 h-10 max-w-2xl rounded bg-ink-100" />

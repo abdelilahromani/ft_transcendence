@@ -212,7 +212,7 @@ function UserAdminAccess({ userId }: { userId: string }) {
           )}
         </div>
       ) : requestQuery.isPending ? (
-        <div className="animate-pulse px-5 py-6" aria-label="Loading Admin access status">
+        <div className="motion-safe:animate-pulse px-5 py-6" aria-label="Loading Admin access status">
           <div className="h-4 w-48 rounded bg-ink-100" />
           <div className="mt-3 h-20 rounded-lg bg-ink-100" />
         </div>

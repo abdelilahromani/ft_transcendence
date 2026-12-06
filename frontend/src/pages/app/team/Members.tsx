@@ -273,7 +273,7 @@ function canRemoveMember(
 
 function MembersLoading() {
   return (
-    <div className="mx-auto max-w-6xl animate-pulse px-8 py-10">
+    <div className="mx-auto max-w-6xl motion-safe:animate-pulse px-8 py-10">
       <div className="h-4 w-36 rounded bg-ink-200" />
       <div className="mt-5 h-10 w-56 rounded bg-ink-200" />
       <div className="mt-10 space-y-px overflow-hidden rounded-xl border border-ink-200 bg-ink-200">

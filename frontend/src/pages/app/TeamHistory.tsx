@@ -161,7 +161,7 @@ function TeamHistoryLoading() {
       {[1, 2, 3].map((item) => (
         <div
           key={item}
-          className="h-40 animate-pulse rounded-xl border border-ink-200 bg-white p-5"
+          className="h-40 motion-safe:animate-pulse rounded-xl border border-ink-200 bg-white p-5"
         >
           <div className="h-full max-w-2xl rounded-lg bg-ink-100" />
         </div>

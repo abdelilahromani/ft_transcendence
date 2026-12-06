@@ -365,7 +365,7 @@ function InvitationPageLoading() {
       {[1, 2].map((item) => (
         <div
           key={item}
-          className="h-28 animate-pulse rounded-2xl border border-ink-200 bg-white p-5"
+          className="h-28 motion-safe:animate-pulse rounded-2xl border border-ink-200 bg-white p-5"
         >
           <div className="h-full max-w-lg rounded-xl bg-ink-100" />
         </div>

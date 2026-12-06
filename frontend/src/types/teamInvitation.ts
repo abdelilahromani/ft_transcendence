@@ -6,7 +6,6 @@ export type TeamInvitationStatus =
 export type TeamInvitationUser = {
   id: string;
   username: string;
-  email: string;
   avatarUrl: string | null;
 };
 

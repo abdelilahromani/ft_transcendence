@@ -401,7 +401,7 @@ function InvitationLoading() {
       {[1, 2].map((item) => (
         <div
           key={item}
-          className="grid animate-pulse gap-4 px-5 py-4 md:grid-cols-[1fr_auto_auto_190px]"
+          className="grid motion-safe:animate-pulse gap-4 px-5 py-4 md:grid-cols-[1fr_auto_auto_190px]"
         >
           <div className="h-10 max-w-64 rounded-lg bg-ink-100" />
           <div className="h-7 w-20 rounded-full bg-ink-100" />

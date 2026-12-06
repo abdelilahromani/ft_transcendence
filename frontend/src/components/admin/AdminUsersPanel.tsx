@@ -22,8 +22,9 @@ import {
   getApiFieldError,
   getApiFormError,
 } from "../../utils/apiClient";
+import CreateUserDialog from "./CreateUserDialog";
 import AdminPagination from "./AdminPagination";
-import AdminDialog from "./AdminDialog";
+import Dialog from "../Dialog";
 
 type RoleFilter = AdminUserGlobalRole | "ALL";
 
@@ -42,6 +43,7 @@ const roleStyles: Record<AdminUserGlobalRole, string> = {
 
 export default function AdminUsersPanel() {
   const { data: currentUser } = useCurrentUser();
+  const [creating, setCreating] = useState(false);
   const [role, setRole] = useState<RoleFilter>("ALL");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -85,6 +87,10 @@ export default function AdminUsersPanel() {
             Team permissions are managed inside each team.
           </p>
         </div>
+        <button type="button" onClick={() => setCreating(true)}
+          className="rounded-md bg-ink-900 px-4 py-2 text-sm font-bold text-white">
+          Create user
+        </button>
         <form onSubmit={submitSearch} className="flex w-full max-w-sm gap-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search platform users</span>
@@ -171,6 +177,13 @@ export default function AdminUsersPanel() {
         )}
       </div>
 
+      {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={(user) => {
+        setRole("ALL");
+        setSearchInput(user.email);
+        setSearch(user.email);
+        setPage(1);
+        setCreating(false);
+      }} />}
       {selectedUser && (
         <ManageUserModal
           key={`${selectedUser.id}-${selectedUser.username}-${selectedUser.email}-${selectedUser.globalRole}`}
@@ -312,12 +325,12 @@ function ManageUserModal({
   }
 
   return (
-    <AdminDialog
+    <Dialog
       titleId="manage-user-title"
       descriptionId="manage-user-description"
       busy={isMutating}
       onClose={onClose}
-      className="max-w-2xl overflow-y-auto"
+      className="rounded-xl backdrop:bg-black/50 max-w-2xl"
     >
       <header className="flex items-start justify-between gap-4 border-b border-ink-200 px-6 py-5">
         <div>
@@ -549,7 +562,8 @@ function ManageUserModal({
                 Delete {savedUser.username} permanently?
               </p>
               <p className="mt-1 text-xs leading-5 text-red-700">
-                This action cannot be undone.
+                Both participants will lose each direct conversation, including the other person’s messages.
+                Team chat messages written by this account will also be removed. This cannot be undone.
               </p>
               {deleteUser.isError && (
                 <p role="alert" className="mt-3 text-sm text-red-700">
@@ -578,7 +592,7 @@ function ManageUserModal({
           )}
         </section>
       </div>
-    </AdminDialog>
+    </Dialog>
   );
 }
 
@@ -597,7 +611,7 @@ function UserListLoading() {
   return (
     <div className="divide-y divide-ink-200" aria-label="Loading platform users">
       {[1, 2, 3, 4].map((item) => (
-        <div key={item} className="flex animate-pulse items-center gap-3 p-5">
+        <div key={item} className="flex motion-safe:animate-pulse items-center gap-3 p-5">
           <div className="size-11 rounded-full bg-ink-100" />
           <div className="flex-1">
             <div className="h-4 w-36 rounded bg-ink-100" />

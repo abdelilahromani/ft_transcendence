@@ -70,7 +70,6 @@ export default function MemberRow({
 
         <div className="min-w-0">
           <p className="truncate font-bold text-ink-900">{member.username}</p>
-          <p className="truncate text-sm text-ink-600">{member.email}</p>
         </div>
       </div>
 

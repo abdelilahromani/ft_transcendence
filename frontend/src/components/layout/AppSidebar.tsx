@@ -68,7 +68,7 @@ export default function AppSidebar({
     <aside
       id="app-sidebar"
       aria-label="App navigation"
-      className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-ink-200 bg-white shadow-xl transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-20 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
+      className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col border-r border-ink-200 bg-white shadow-xl transition-[transform,width] duration-200 motion-reduce:transition-none motion-reduce:duration-0 lg:sticky lg:top-0 lg:z-20 lg:max-w-none lg:translate-x-0 lg:shadow-none ${
         mobileOpen
           ? "visible translate-x-0"
           : "invisible -translate-x-full lg:visible"

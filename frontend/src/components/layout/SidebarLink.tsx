@@ -28,7 +28,6 @@ export default function SidebarLink({
       to={to}
       end={end}
       title={compact ? label : undefined}
-      aria-label={label}
       className={({ isActive }) =>
         `relative flex h-9 w-full items-center justify-center gap-3 rounded-lg text-sm transition-colors sm:justify-start sm:pr-3
         hover:bg-ink-100 hover:text-ink-800

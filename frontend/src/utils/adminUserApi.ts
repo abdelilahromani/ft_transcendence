@@ -6,9 +6,17 @@ import type {
   UpdateAdminUserInput,
   UpdateAdminUserRoleInput,
 } from "../types/adminUser";
+import type { RegisterInput } from "./authApi";
 import { apiRequest } from "./apiClient";
 
 const adminUsersPath = "/admin/users";
+
+export function createAdminUser(data: RegisterInput): Promise<AdminUser> {
+  return apiRequest<AdminUser>(adminUsersPath, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
 
 export function listAdminUsers(
   filters: AdminUserListFilters = {},
