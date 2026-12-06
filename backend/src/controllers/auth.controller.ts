@@ -197,11 +197,7 @@ export async function resendVerification(
 }
 
 
-export async function requestPasswordReset(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
+export function requestPasswordReset(req: Request, res: Response) {
   const result = z.object({
     email: z.email("Please enter a valid email address"),
   }).safeParse(req.body);
@@ -213,18 +209,14 @@ export async function requestPasswordReset(
     });
   }
 
-  try {
-    await forgotPassword(result.data.email);
-  } catch {
-    console.error("Password reset request failed");
-  }
+  res.status(200).json({
+    message: "If an eligible account exists, a password reset link will be sent.",
+  });
 
-  return res.status(200).json({
-    message:
-      "If an eligible account exists, a password reset link will be sent.",
+  void forgotPassword(result.data.email).catch(() => {
+    console.error("Password reset request failed");
   });
 }
-
 
 export async function resetPasswordController(
   req: Request,
