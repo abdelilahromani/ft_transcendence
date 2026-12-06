@@ -36,6 +36,27 @@ The integrated run path is Docker Compose. For separate local processes, run <co
 
 Backend checks are <code>npm run typecheck</code>, <code>npm run build</code>, and <code>npm test</code>. Frontend checks are <code>npm run lint</code> and <code>npm run build</code>. Docker builds the production bundles. The optional demo seed is separate from the normal System Admin seed and is disabled in production.
 
+From the repository root, run backend tests against a dedicated, unseeded PostgreSQL database. Create an empty database such as `teamroom_test`, and use credentials with permission to create tables in it.
+
+```sh
+TEST_DATABASE_URL='postgresql://test_user:test_password@127.0.0.1:5432/teamroom_test' npm --prefix backend test
+```
+
+The test command applies migrations, generates the Prisma client, and disables outgoing email in the test process. It rejects the application database and a test database that already contains users. To run a single file, append `-- tests/admin-users.test.ts`. The optional `NGINX_E2E=1` test requires a separate Nginx and backend instance pointing at the same test database.
+
+Before applying the account email migration to existing data, check for conflicting addresses with the query below. If the query returns rows, verify ownership and resolve the duplicates before deploying. The migration preserves all accounts and stops when it finds a conflict. If an attempted deploy already failed on that migration, run `npx prisma migrate resolve --rolled-back 20261206090000_normalize_account_emails --config prisma7.config.ts` from `backend/` after resolving the conflicting data, then deploy again.
+
+```sql
+SELECT lower(btrim(email) COLLATE "C") AS normalized_email, count(*)
+FROM users
+GROUP BY 1
+HAVING count(*) > 1;
+```
+
+The username index preserves display spelling and enforces uniqueness across case variants. Check existing accounts with `SELECT lower(username), count(*) FROM users GROUP BY 1 HAVING count(*) > 1;` before applying the migration. Resolve collisions with their owners.
+
+Run the browser suite from `frontend/` with `npm ci`, `npx playwright install chromium`, then `npm run test:e2e`.
+
 ## Team information
 
 | 42 login | Project role | Primary responsibilities |
@@ -51,7 +72,7 @@ The A–D allocation follows the team's project plan. Pull requests also include
 
 Work was divided among the four members by feature area, with progress tracked through tasks and responsibilities during development. The team held regular meetings to discuss progress, coordinate work, resolve blockers, and plan the next steps. Team discussions and ongoing communication were used to share updates, troubleshoot issues, and integrate features.
 
-GitHub branches, commits, and pull requests tracked code changes and reviews before integration into <code>main</code>. The frontend and backend share API and Socket.IO event contracts, so changes crossing that boundary were checked together.
+GitHub branches, commits, and pull requests tracked code changes and reviews before integration into <code>main</code>. QA findings were shared on Discord. The frontend and backend share API and Socket.IO event contracts, so changes crossing that boundary were checked together.
 
 ## Technical stack
 
@@ -99,7 +120,7 @@ Foreign keys link these records. Deleting a team cascades to its live members, t
 | Chat and presence | ilel-hla | Direct and team conversations, persisted messages, live delivery, friend presence, and unread counts. |
 | Saved notifications | ilel-hla, aromani, anachat | Recipient-specific task, team, friendship, account, and role alerts in a paginated inbox with read state. Chat has its own unread badge. |
 | Public task API | anachat | Manage an API key and call five documented task endpoints under a per-user request limit. |
-| Administration | aromani, mberila | System Admins list, inspect, edit, and delete platform users and review Admin access requests; Admins manage their own teams. |
+| Administration | aromani, mberila | System Admins create, list, inspect, edit, and delete platform users and review Admin access requests; Admins manage their own teams. |
 | Public pages and interface | aromani, ilel-hla | Landing page, privacy policy, terms, reusable controls, and a client-side 404 page. |
 
 ### Public task API
@@ -129,12 +150,16 @@ The revised subject assigns 2 points to a Major module and 1 point to a Minor mo
 | Real-time features | Major | 2 | ilel-hla | Authenticated Socket.IO rooms deliver chat and other scoped changes; presence handles connections and disconnects. |
 | User interaction | Major | 2 | mberila, ilel-hla | Direct chat, profiles, friend requests, friend lists, and removal form the social workflow. |
 | Remote authentication with OAuth 2.0 | Minor | 1 | mberila | Optional 42 login connects a campus identity without handling the 42 password. |
-| Advanced permissions | Major | 2 | aromani, mberila | Global System Admin/Admin/User and team Manager/Member roles determine UI views and server-enforced actions. Accounts are created through registration; the admin console lists, edits, and deletes users. |
+| Advanced permissions | Major | 2 | aromani, mberila | Global System Admin/Admin/User and team Manager/Member roles determine UI views and server-enforced actions. System Admins can create a standard account with email verification, inspect its details, edit it, and delete it from the console. |
 | Custom design system | Minor | 1 | aromani, ilel-hla | Shared theme tokens, typography, icons, and reused UI components keep pages consistent. |
 | Additional browser compatibility | Minor | 1 | All four | The HTTPS application was manually checked in Chrome, Firefox, and Edge. |
 | Notification system | Minor | 1 | ilel-hla, aromani, anachat | Saved, recipient-scoped alerts and live unread counts surface important task and account changes. |
 
 The first eight rows total **14 mandatory candidate points**. The other rows total **6 additional candidate points**, but the subject credits at most **5 bonus points**. The selection therefore has a maximum eligible total of **19**, subject to evaluation. The notification module is documented as an extra candidate, not as a twentieth credited point. Its subject requirement covers creation, update, and deletion actions; the saved inbox currently targets the recipient-facing events listed in [notification documentation](docs/notifications.md), so complete action coverage should be checked before claiming that point. TeamRoom does not claim Swagger/OpenAPI: its running API documentation is the Developer page.
+
+### Browser testing and limitations
+
+The team checked Chrome, Firefox and Edge. The local HTTPS stack uses a self-signed certificate. Each browser or browser profile must trust it before testing sessions and live updates. Safari on a physical Apple device has not been verified by the checks documented here.
 
 ### Custom design system
 
@@ -178,4 +203,4 @@ These are primary ownership areas, not exclusive authorship. Repository history 
 - [Docker Compose documentation](https://docs.docker.com/compose/) and [Nginx documentation](https://nginx.org/en/docs/) — local stack and reverse proxy.
 - Project guides: [backend handbook](docs/README.md), [chat and realtime](docs/chat-realtime.md), [notifications](docs/notifications.md), [HTTP API](docs/http-rest.md), and [Prisma/database](docs/prisma-database.md).
 
-**AI use:** AI was used as a supporting learning, debugging, and documentation tool. It assisted with investigating errors and possible fixes, explaining frameworks and architecture, suggesting learning resources, and organizing technical explanations of features and their interactions. Development decisions, implementation, code integration, and review remained the responsibility of the team members.
+**AI use:** AI was used as a supporting learning, debugging, and documentation tool. For Part B, AI assisted with tracing team membership races, testing System Admin workflows, and reviewing keyboard navigation in the shared dialogs. The team used those findings to update implementation, tests, and documentation. Development decisions, implementation, code integration, and review remained the responsibility of the team members.
