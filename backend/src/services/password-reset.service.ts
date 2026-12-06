@@ -45,19 +45,16 @@ export async function createPasswordResetToken(
 
 export async function resetPassword(
   token: string,
-  newPassword: string
-): Promise<void> {
+  newPassword: string,
+): Promise<string> {
   if (!/^[a-f0-9]{64}$/.test(token)) {
     throw new InvalidPasswordResetTokenError();
   }
 
-  const tokenHash = createHash("sha256")
-    .update(token)
-    .digest("hex");
-
+  const tokenHash = createHash("sha256").update(token).digest("hex");
   const passwordHash = await argon2.hash(newPassword);
 
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     const record = await tx.passwordResetToken.findUnique({
       where: { tokenHash },
     });
@@ -77,18 +74,21 @@ export async function resetPassword(
       throw new InvalidPasswordResetTokenError();
     }
 
-    
     await tx.user.update({
-      where: {
-        id: record.userId,
-      },
+      where: { id: record.userId },
       data: {
         passwordHash,
+        authVersion: { increment: 1 },
       },
     });
+
+    await tx.authSession.deleteMany({
+      where: { userId: record.userId },
+    });
+
+    return record.userId;
   });
 }
-
 
 export async function sendPasswordResetEmail(
   userId: string,

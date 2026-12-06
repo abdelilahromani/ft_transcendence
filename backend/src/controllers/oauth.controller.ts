@@ -6,12 +6,13 @@ import {
   exchange42CodeForToken,
   get42UserProfile,
   findOrCreate42User,
-  OAuthAccountConflictError
+  OAuthAccountConflictError,
 } from "../services/oauth.service.js";
 import {
   oauthRegistrationContextSchema,
   type OAuthRegistrationContext,
 } from "../validators/auth.validator.js";
+import { issueSessionToken } from "../services/auth-session.service.js";
 
 const oauthContextCookieName = "ft_oauth_context";
 const oauthContextPurpose = "42-oauth-registration" as const;
@@ -69,10 +70,7 @@ function readOAuthContext(
   }
 }
 
-export function start42OAuth(
-  req: Request,
-  res: Response
-) {
+export function start42OAuth(req: Request, res: Response) {
   const clientId = process.env.FT_CLIENT_ID;
   const redirectUri = process.env.FT_REDIRECT_URI;
   const jwtSecret = process.env.JWT_SECRET;
@@ -118,7 +116,7 @@ export function start42OAuth(
 export async function callback42OAuth(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     const code = req.query.code;
@@ -154,10 +152,7 @@ export async function callback42OAuth(
       jwtSecret,
     );
 
-    if (
-      !oauthContext ||
-      state !== oauthContext.state
-    ) {
+    if (!oauthContext || state !== oauthContext.state) {
       clearOAuthContextCookie(res);
       return redirectOAuthError(
         res,
@@ -175,17 +170,12 @@ export async function callback42OAuth(
 
     const user = await findOrCreate42User(profile, accessToken);
 
-    const token = jwt.sign(
-      { userId: user.id },
-      process.env.JWT_SECRET!,
-      { expiresIn: "7d" }
-    );
-
+    const token = await issueSessionToken(user.id, user.authVersion);
     res.cookie("token", token, {
       httpOnly: true,
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      secure: process.env.NODE_ENV === "production"
+      secure: process.env.NODE_ENV === "production",
     });
 
     const frontendUrl = process.env.FRONTEND_URL;
@@ -194,30 +184,17 @@ export async function callback42OAuth(
       throw new Error("Frontend URL is not configured");
     }
 
-    return res.redirect(
-      new URL("/app", frontendUrl).toString()
-    );
-
+    return res.redirect(new URL("/app", frontendUrl).toString());
   } catch (error) {
     if (error instanceof OAuthAccountConflictError) {
       clearOAuthContextCookie(res);
-      return redirectOAuthError(
-        res,
-        "account_conflict",
-        409,
-        error.message,
-      );
+      return redirectOAuthError(res, "account_conflict", 409, error.message);
     }
 
     if (process.env.FRONTEND_URL) {
       console.error("42 OAuth callback failed", error);
       clearOAuthContextCookie(res);
-      return redirectOAuthError(
-        res,
-        "oauth_failed",
-        500,
-        "42 OAuth failed",
-      );
+      return redirectOAuthError(res, "oauth_failed", 500, "42 OAuth failed");
     }
 
     return next(error);

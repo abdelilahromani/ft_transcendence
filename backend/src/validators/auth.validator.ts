@@ -7,7 +7,10 @@ export const oauthRegistrationContextSchema = z.object({
 export const registerSchema = z.object({
   username: z.string()
   .min(3, "Username must contain at least 3 characters")
-  .max(30, "Username cannot exceed 30 characters"),
+  .max(30, "Username cannot exceed 30 characters")
+  .refine((username) => !/\s/u.test(username), {
+    error: "Username cannot contain whitespace",
+  }),
   email: z.email("Please enter a valid email address"),
   password: z.string().min(8, "Password must contain at least 8 characters"),
 });

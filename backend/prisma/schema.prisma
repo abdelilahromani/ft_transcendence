@@ -103,8 +103,21 @@ model User {
   messages               Message[]
   notificationsReceived  Notification[]       @relation("NotificationRecipient")
   notificationsTriggered Notification[]       @relation("NotificationActor")
+  authSessions           AuthSession[]
+  authVersion Int    @default(0) @map("auth_version")
+
 
   @@map("users")
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
 }
 
 model AdminAccessRequest {

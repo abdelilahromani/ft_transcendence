@@ -1,16 +1,15 @@
 import "dotenv/config";
 import { createServer } from "node:http";
 import { parseCookie } from "cookie";
-import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import app from "./app";
 import { registerConversationSocket } from "./sockets/conversation.socket";
 import { registerTeamSocket } from "./sockets/team.socket";
 import { PresenceStore } from "./sockets/presence.store";
-import { registerPresenceSocket } from "./sockets/presence.socket";
 import { restoreSocketMembershipRooms } from "./sockets/membership.socket";
 import { refreshPresenceSnapshots } from "./sockets/presence.socket";
-import { prisma } from "./utils/prisma";
+import { verifySessionToken } from "./services/auth-session.service";
+import { registerPresenceSocket, userRoom } from "./sockets/presence.socket";
 
 const httpServer = createServer(app);
 const port = process.env.PORT || 3000;
@@ -31,14 +30,7 @@ app.set("refreshPresenceSnapshots", (userIds: string[]) =>
 );
 
 io.use(async (socket, next) => {
-  const cookieHeader = socket.handshake.headers.cookie;
-
-  if (!cookieHeader) {
-    next(new Error("Authentication required"));
-    return;
-  }
-
-  const token = parseCookie(cookieHeader).token;
+  const token = parseCookie(socket.handshake.headers.cookie ?? "").token;
 
   if (!token) {
     next(new Error("Authentication required"));
@@ -46,43 +38,48 @@ io.use(async (socket, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, jwtSecret);
+    const session = await verifySessionToken(token);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.userId !== "string"
-    ) {
+    if (!session) {
       next(new Error("Authentication required"));
       return;
     }
 
-    socket.data.userId = payload.userId;
-
-    const accountExists = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true },
-    });
-
-    if (!accountExists) {
-      next(new Error("Authentication required"));
-      return;
-    }
-
-    if (typeof payload.exp === "number") {
-      socket.data.tokenExpiresAt = payload.exp * 1000;
-    }
-
+    socket.data.userId = session.userId;
+    socket.data.sessionId = session.sessionId;
+    socket.data.tokenExpiresAt = session.expiresAt;
     next();
-  } catch {
+  } catch (error) {
+    console.error("Failed to verify socket session", error);
     next(new Error("Authentication required"));
   }
 });
 
-io.on("connection", (socket) => {
-  const userId = socket.data.userId;
-  const tokenExpiresAt = socket.data.tokenExpiresAt;
+io.on("connection", async (socket) => {
+  const { userId, sessionId, tokenExpiresAt } = socket.data;
+  const token = parseCookie(socket.handshake.headers.cookie ?? "").token;
 
   console.log(`User ${userId} connected with socket ${socket.id}`);
+
+  if (!token) {
+    socket.disconnect(true);
+    return;
+  }
+
+  try {
+    await socket.join([userRoom(userId), `session:${sessionId}`]);
+
+    const session = await verifySessionToken(token);
+
+    if (!session || !socket.connected) {
+      socket.disconnect(true);
+      return;
+    }
+  } catch (error) {
+    console.error("Failed to initialize socket session", error);
+    socket.disconnect(true);
+    return;
+  }
 
   if (typeof tokenExpiresAt === "number") {
     const expirationTimer = setTimeout(() => {

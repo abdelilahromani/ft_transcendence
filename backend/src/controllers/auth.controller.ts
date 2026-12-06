@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { prisma } from "../utils/prisma";
 import {
   forgotPassword,
   resetPassword,
@@ -12,11 +13,7 @@ import {
   resendVerificationEmail,
 } from "../services/email-verification.service";
 
-
-import {
-  loginSchema,
-  registerSchema,
-} from "../validators/auth.validator";
+import { loginSchema, registerSchema } from "../validators/auth.validator";
 
 import {
   registerService,
@@ -30,7 +27,7 @@ import { userRoom } from "../sockets/presence.socket";
 
 export async function register(
   req: Request,
-  res: Response, 
+  res: Response,
   next: NextFunction,
 ) {
   try {
@@ -42,11 +39,9 @@ export async function register(
       });
     }
 
-    const user = await registerService(
-          result.data,
-    );
+    const user = await registerService(result.data);
 
-    return res.status(201).json(user); 
+    return res.status(201).json(user);
   } catch (error) {
     if (error instanceof UserAlreadyExistsError) {
       return res.status(409).json({ message: error.message });
@@ -55,11 +50,7 @@ export async function register(
   }
 }
 
-export async function login(
-  req: Request,
-  res: Response, 
-  next: NextFunction,
-) {
+export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const result = loginSchema.safeParse(req.body);
     if (!result.success) {
@@ -69,18 +60,14 @@ export async function login(
       });
     }
 
-    const session = await loginService(
-          result.data,
-    );
-    res.cookie(
-      "token", session.token,
-      { 
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        secure: process.env.NODE_ENV === "production"
-      });
-    return res.status(200).json(session.user); 
+    const session = await loginService(result.data);
+    res.cookie("token", session.token, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      secure: process.env.NODE_ENV === "production",
+    });
+    return res.status(200).json(session.user);
   } catch (error) {
     if (error instanceof InvalidCredentialsError) {
       return res.status(401).json({ message: error.message });
@@ -94,11 +81,7 @@ export async function login(
   }
 }
 
-export async function me(
-  req: Request,
-  res: Response, 
-  next: NextFunction,
-) {
+export async function me(req: Request, res: Response, next: NextFunction) {
   try {
     const user = await getCurrentUserService(res.locals.userId);
     if (!user) {
@@ -107,43 +90,47 @@ export async function me(
       });
     }
 
-    return res.status(200).json(user); 
+    return res.status(200).json(user);
   } catch (error) {
     next(error);
   }
 }
 
-export function logout(
-  req: Request,
-  res: Response, 
-) {
+export async function logout(req: Request, res: Response) {
   const userId = req.auth?.userId;
+  const sessionId = req.auth?.sessionId;
 
-  res.clearCookie("token", 
-    { 
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production"
+  if (!userId || !sessionId) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+
+  await prisma.authSession.deleteMany({
+    where: { id: sessionId, userId },
   });
 
-  if (userId) {
-    const io = req.app.get("io") as Server | undefined;
-    io?.in(userRoom(userId)).disconnectSockets(true);
-  }
+  res.clearCookie("token", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+
+  const io = req.app.get("io") as Server | undefined;
+  io?.in(`session:${sessionId}`).disconnectSockets(true);
 
   return res.status(204).send();
 }
 
-
 export async function verifyEmail(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
-    const result = z.object({
-      token: z.string().regex(/^[a-f0-9]{64}$/),
-    }).safeParse(req.body);
+    const result = z
+      .object({
+        token: z.string().regex(/^[a-f0-9]{64}$/),
+      })
+      .safeParse(req.body);
 
     if (!result.success) {
       return res.status(400).json({
@@ -167,15 +154,16 @@ export async function verifyEmail(
   }
 }
 
-
 export async function resendVerification(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
-  const result = z.object({
-    email: z.email("Please enter a valid email address"),
-  }).safeParse(req.body);
+  const result = z
+    .object({
+      email: z.email("Please enter a valid email address"),
+    })
+    .safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
@@ -196,11 +184,12 @@ export async function resendVerification(
   }
 }
 
-
 export function requestPasswordReset(req: Request, res: Response) {
-  const result = z.object({
-    email: z.email("Please enter a valid email address"),
-  }).safeParse(req.body);
+  const result = z
+    .object({
+      email: z.email("Please enter a valid email address"),
+    })
+    .safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
@@ -210,7 +199,8 @@ export function requestPasswordReset(req: Request, res: Response) {
   }
 
   res.status(200).json({
-    message: "If an eligible account exists, a password reset link will be sent.",
+    message:
+      "If an eligible account exists, a password reset link will be sent.",
   });
 
   void forgotPassword(result.data.email).catch(() => {
@@ -221,12 +211,14 @@ export function requestPasswordReset(req: Request, res: Response) {
 export async function resetPasswordController(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
-  const result = z.object({
-    token: z.string().regex(/^[a-f0-9]{64}$/),
-    newPassword: registerSchema.shape.password,
-  }).safeParse(req.body);
+  const result = z
+    .object({
+      token: z.string().regex(/^[a-f0-9]{64}$/),
+      newPassword: registerSchema.shape.password,
+    })
+    .safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({
@@ -236,10 +228,13 @@ export async function resetPasswordController(
   }
 
   try {
-    await resetPassword(
+    const userId = await resetPassword(
       result.data.token,
-      result.data.newPassword
+      result.data.newPassword,
     );
+
+    const io = req.app.get("io") as Server | undefined;
+    io?.in(userRoom(userId)).disconnectSockets(true);
 
     return res.status(200).json({
       message: "Password reset successfully",

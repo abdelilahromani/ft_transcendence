@@ -1,69 +1,39 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { prisma } from "../utils/prisma";
+import { verifySessionToken } from "../services/auth-session.service";
 
 export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
-  const token = req.cookies.token;
+  const token = req.cookies?.token;
 
-  if (!token) {
-    res.status(401).json({
-      message: "Authentication required",
-    });
+  if (typeof token !== "string" || !token) {
+    res.status(401).json({ message: "Authentication required" });
     return;
   }
 
   try {
-    const payload = jwt.verify(
-      token,
-      process.env.JWT_SECRET!,
-    );
+    const session = await verifySessionToken(token);
 
-    if (
-      typeof payload === "string" ||
-      typeof payload.userId !== "string"
-    ) {
-      res.status(401).json({
-        message: "Authentication required",
-      });
-      return;
-    }
-
-    req.auth = {
-      userId: payload.userId,
-      authType: "session",
-    };
-
-    const accountExists = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true },
-    });
-
-    if (!accountExists) {
+    if (!session) {
       res.clearCookie("token", {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
       });
-      res.status(401).json({
-        message: "Authentication required",
-      });
+      res.status(401).json({ message: "Authentication required" });
       return;
     }
 
-    res.locals.userId = payload.userId;
+    req.auth = {
+      userId: session.userId,
+      sessionId: session.sessionId,
+      authType: "session",
+    };
+    res.locals.userId = session.userId;
     next();
   } catch (error) {
-    if (!(error instanceof jwt.JsonWebTokenError)) {
-      next(error);
-      return;
-    }
-
-    res.status(401).json({
-      message: "Authentication required",
-    });
+    next(error);
   }
 }
