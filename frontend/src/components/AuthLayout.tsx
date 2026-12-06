@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import ConvergeArt from "./ConvergeArt";
 
 type AuthLayoutProps = {
   title: string;
@@ -11,7 +10,14 @@ type AuthLayoutProps = {
 function TeamRoomMark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="10" y="10" width="12" height="12" rx="3" className="fill-brand-500" />
+      <rect
+        x="10"
+        y="10"
+        width="12"
+        height="12"
+        rx="3"  
+        className="fill-brand-500"
+      />
       <circle cx="16" cy="4.5" r="3" fill="currentColor" />
       <circle cx="27.5" cy="16" r="3" fill="currentColor" />
       <circle cx="16" cy="27.5" r="3" fill="currentColor" />
@@ -39,7 +45,9 @@ export default function AuthLayout({
 
         <Link to="/" className="relative flex items-center gap-2.5 self-start">
           <TeamRoomMark />
-          <span className="text-xl font-extrabold tracking-tight">TeamRoom</span>
+          <span className="text-xl font-extrabold tracking-tight">
+            TeamRoom
+          </span>
         </Link>
 
         <div className="relative mt-[7vh] max-w-md">
@@ -55,7 +63,11 @@ export default function AuthLayout({
         </div>
 
         <div className="relative -mx-4 mt-6 min-h-[260px] flex-1">
-          <ConvergeArt className="absolute inset-0 size-full" />
+          <img
+            src="/auth-art.webp"
+            alt=""
+            className="absolute inset-0 size-full object-contain"
+          />
         </div>
       </aside>
 

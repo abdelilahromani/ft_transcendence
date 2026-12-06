@@ -1,4 +1,6 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { currentUserQueryOptions } from "../hooks/useCurrentUser";
 import { MailCheck } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 import { useState } from "react";
@@ -17,6 +19,11 @@ export default function CheckEmail() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [emailError, setEmailError] = useState("");
+
+  const { data: currentUser, isPending: isCheckingSession } = useQuery({
+    ...currentUserQueryOptions,
+    refetchInterval: false,
+  });
 
   async function handleResend(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,6 +48,14 @@ export default function CheckEmail() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (isCheckingSession) {
+    return <p role="status">Checking your session...</p>;
+  }
+
+  if (currentUser) {
+    return <Navigate to="/app" replace />;
   }
 
   return (
