@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 export const updateProfileSchema = z.object({
-  username: z.string().min(3).max(30),
+  username: z
+    .string()
+    .min(3)
+    .max(30)
+    .refine((username) => !/\s/u.test(username), {
+      error: "Username cannot contain whitespace",
+    }),
 });
 
 export const platformUsersQueryValidator = z.strictObject({
@@ -15,10 +21,6 @@ export const deleteAccountSchema = z.strictObject({
   }),
 });
 
-export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
-export type PlatformUsersQuery = z.infer<
-  typeof platformUsersQueryValidator
->;
-export type DeleteAccountInput = z.infer<
-  typeof deleteAccountSchema
->;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type PlatformUsersQuery = z.infer<typeof platformUsersQueryValidator>;
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
