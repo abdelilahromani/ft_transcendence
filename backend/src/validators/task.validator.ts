@@ -14,7 +14,11 @@ export const taskIdSchema = z.uuid();
 
 // create
 export const createTaskSchema = z.object({
-  title: z.string().min(1).max(100),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(100, "Title must be at most 100 characters"),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
   deadline: deadlineSchema.nullable().optional(),
@@ -26,7 +30,12 @@ export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
 // update
 export const updateTaskSchema = z.strictObject({
-  title: z.string().min(1).max(100).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(100, "Title must be at most 100 characters")
+    .optional(),
   description: z.string().max(1000).optional(),
   status: z.enum(taskStatusEnum).optional(),
   deadline: deadlineSchema.nullable().optional(),
