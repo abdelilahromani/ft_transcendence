@@ -42,7 +42,6 @@ const teamInvitationSelect = {
     select: {
       id: true,
       username: true,
-      email: true,
       avatarUrl: true,
     },
   },
@@ -50,7 +49,6 @@ const teamInvitationSelect = {
     select: {
       id: true,
       username: true,
-      email: true,
       avatarUrl: true,
     },
   },
@@ -420,7 +418,14 @@ export async function cancelTeamInvitationService(
   }
 
   return prisma.$transaction(async (tx) => {
-    await tx.teamInvitation.delete({ where: { id: invitationId } });
+    const deleted = await tx.teamInvitation.deleteMany({
+      where: { id: invitationId, status: { not: TeamInvitationStatus.ACCEPTED } },
+    });
+    if (deleted.count === 0) {
+      const exists = await tx.teamInvitation.count({ where: { id: invitationId } });
+      if (!exists) throw new InvitationNotFoundError();
+      throw new InvitationCannotBeDeletedError();
+    }
     const notification = await createNotificationService(
       {
         recipientId: invitation.inviteeId,

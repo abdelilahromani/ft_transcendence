@@ -5,8 +5,6 @@ import type {
   NextFunction
 } from "express";
 import type { Server } from "socket.io";
-import { userRoom } from "../sockets/presence.socket";
-import { emitNotificationCreated } from "../sockets/notification.socket";
 
 import {
   platformUsersQueryValidator,
@@ -34,7 +32,7 @@ import { processAvatar } from "../utils/process-avatar";
 import { saveAvatar } from "../utils/save-avatar";
 import { deleteAvatar } from "../utils/delete-avatar";
 import { getCurrentUserService } from "../services/auth.service";
-import { emitAccountDeleted } from "../sockets/account.socket";
+import { emitAccountDeletionUpdates } from "../sockets/account.socket";
 
 export async function getPlatformUsers(
   req: Request,
@@ -237,14 +235,7 @@ export async function deleteOwnAccount(
     const io = req.app.get("io") as Server | undefined;
 
     try {
-      io?.in(userRoom(userId)).disconnectSockets(true);
-
-      if (io) {
-        emitAccountDeleted(io, userId);
-        for (const notification of deletion.notifications) {
-          emitNotificationCreated(io, notification);
-        }
-      }
+      if (io) emitAccountDeletionUpdates(io, deletion);
     } catch (socketError) {
       console.error(
         "Failed to notify sockets after account deletion",

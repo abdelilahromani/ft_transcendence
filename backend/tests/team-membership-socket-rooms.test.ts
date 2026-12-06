@@ -246,6 +246,12 @@ test("team membership changes synchronize active socket rooms", async () => {
       await joinRoom(adminSocket, "team:join", { teamId: team.id }),
       { ok: true },
     );
+    const uppercaseTeamId = { teamId: team.id.toUpperCase() };
+    assert.equal(socketHasRoom(io, adminSocket, teamRoom(team.id)), true);
+    assert.deepEqual(await adminSocket.timeout(2000).emitWithAck("team:leave", uppercaseTeamId), { ok: true });
+    assert.equal(socketHasRoom(io, adminSocket, teamRoom(team.id)), false);
+    assert.deepEqual(await joinRoom(adminSocket, "team:join", uppercaseTeamId), { ok: true });
+    assert.equal(socketHasRoom(io, adminSocket, teamRoom(team.id)), true);
     assert.deepEqual(
       await joinRoom(managerSocket, "team:join", { teamId: team.id }),
       { ok: true },
@@ -295,7 +301,7 @@ test("team membership changes synchronize active socket rooms", async () => {
     const removeResponse = await request(
       baseUrl,
       "DELETE",
-      `${membersPath}/${addedMember.id}`,
+      `/api/teams/${team.id.toUpperCase()}/members/${addedMember.id.toUpperCase()}`,
       manager.id,
     );
 

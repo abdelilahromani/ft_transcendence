@@ -187,14 +187,20 @@ test("System Admin deletion safely removes or detaches all user data", async () 
     });
 
     app.set("io", {
-      emit(event: string, payload: { userId: string }) {
-        if (event === "account:deleted") {
-          accountDeletionEvents.push(payload);
-        }
-      },
-      to(room: string) {
-        notificationRooms.push(room);
-        return { emit() {} };
+      to(room: string | string[]) {
+        return {
+          emit(event: string, payload: { userId: string }) {
+            if (event === "account:deleted") {
+              assert.ok(Array.isArray(room));
+              assert.ok(room.includes(`user:${survivor.id}`));
+              assert.ok(room.includes(`user:${admin.id}`));
+              accountDeletionEvents.push(payload);
+            } else if (event === "notification:created") {
+              assert.ok(typeof room === "string");
+              notificationRooms.push(room);
+            }
+          },
+        };
       },
       in(room: string) {
         disconnectedRoom = room;

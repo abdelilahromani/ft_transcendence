@@ -116,11 +116,22 @@ test("System Admin user CRUD enforces permissions and protects the final Admin",
     assert.equal(listed.body.users[0].id, managedUser.id);
     assert.equal("passwordHash" in listed.body.users[0], false);
 
+    for (const username of ["<b>name</b>", "name<", "name>"]) {
+      const invalidEdit = await api(`/users/${managedUser.id}`, {
+        userId: firstAdmin.id,
+        method: "PATCH",
+        body: { username },
+      });
+      assert.equal(invalidEdit.status, 400);
+      assert.deepEqual(invalidEdit.body.errors.fieldErrors.username, ["Username cannot contain < or >."]);
+    }
+
     const details = await api(`/users/${managedUser.id}`, {
       userId: firstAdmin.id,
     });
     assert.equal(details.status, 200);
     assert.equal(details.body.id, managedUser.id);
+    assert.equal(details.body.username, managedUser.username);
     assert.equal(details.body.globalRole, GlobalRole.ADMIN);
     assert.equal("passwordHash" in details.body, false);
 

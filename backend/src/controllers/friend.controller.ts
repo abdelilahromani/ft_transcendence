@@ -8,7 +8,7 @@ import { sendFriendRequestSchema } from "../validators/friend.validator";
 import z from "zod";
 import type { Server } from "socket.io";
 import type { Notification } from "../generated/prisma/client";
-import { userRoom } from "../sockets/presence.socket";
+import { emitFriendshipChanged } from "../sockets/friendship.socket";
 import { emitNotificationCreated } from "../sockets/notification.socket";
 import {
   acceptFriendRequestService,
@@ -36,11 +36,10 @@ function notifyFriendshipChanged(
   notification: Notification,
 ) {
   const io = req.app.get("io") as Server | undefined;
-  io?.to([
-    userRoom(friendship.requestorId),
-    userRoom(friendship.receiverId),
-  ]).emit("friendship:changed", { friendshipId: friendship.id });
-  if (io) emitNotificationCreated(io, notification);
+  if (io) {
+    emitFriendshipChanged(io, friendship);
+    emitNotificationCreated(io, notification);
+  }
 }
 
 export async function sendFriendRequest(

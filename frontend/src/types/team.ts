@@ -40,7 +40,7 @@ export type TeamMemberPreview = {
 export type TeamAdminSummary = {
   userId: string;
   username: string;
-  email: string;
+  email?: string;
   avatarUrl: string | null;
 };
 
@@ -58,7 +58,7 @@ export type TeamsResponse = {
 export type TeamMember = {
   userId: string;
   username: string;
-  email: string;
+  email?: string;
   avatarUrl: string | null;
   role: TeamRole;
   joinedAt: string;

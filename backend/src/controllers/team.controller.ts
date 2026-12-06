@@ -107,7 +107,7 @@ export async function leaveTeam(
 
     res.status(204).send();
   } catch (error) {
-    if (error instanceof TeamNotFoundError) {
+    if (error instanceof TeamNotFoundError || error instanceof TeamMemberNotFoundError) {
       res.status(404).json({ message: error.message });
       return;
     }
@@ -294,7 +294,7 @@ export async function getTeamMembers(
       result.data,
       userId,
     );
-    res.status(200).json({ members });
+    res.set("Cache-Control", "private, no-store").status(200).json({ members });
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
       res.status(404).json({ message: error.message });
@@ -471,7 +471,7 @@ export async function getTeam(
 
   try {
     const team = await getTeamService(result.data, userId);
-    res.status(200).json(team);
+    res.set("Cache-Control", "private, no-store").status(200).json(team);
   } catch (error) {
     if (error instanceof TeamNotFoundError) {
       res.status(404).json({ message: error.message });

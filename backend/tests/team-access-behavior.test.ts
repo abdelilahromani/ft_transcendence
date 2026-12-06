@@ -19,6 +19,7 @@ test("team access includes its admin and accepted members only", async () => {
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
   const userIds: string[] = [];
   let teamId: string | undefined;
+  let otherTeamId: string | undefined;
   const server = createServer(app);
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -37,7 +38,7 @@ test("team access includes its admin and accepted members only", async () => {
         email: `${name}_${suffix}@test.local`,
         globalRole,
       },
-      select: { id: true },
+      select: { id: true, email: true },
     });
 
     userIds.push(user.id);
@@ -98,6 +99,15 @@ test("team access includes its admin and accepted members only", async () => {
       select: { id: true, name: true },
     });
     teamId = team.id;
+    const otherTeam = await prisma.team.create({
+      data: {
+        name: `Other team ${suffix}`,
+        adminId: otherAdmin.id,
+        createdById: otherAdmin.id,
+        members: { create: { userId: outsider.id, role: TeamRole.MANAGER } },
+      },
+    });
+    otherTeamId = otherTeam.id;
 
     await prisma.teamMembershipHistory.create({
       data: {
@@ -123,7 +133,7 @@ test("team access includes its admin and accepted members only", async () => {
     assert.deepEqual(adminDetails.body.admin, {
       userId: admin.id,
       username: `access_admin_${suffix}`,
-      email: `access_admin_${suffix}@test.local`,
+      email: admin.email,
       avatarUrl: "/avatars/default.svg",
     });
 
@@ -131,12 +141,14 @@ test("team access includes its admin and accepted members only", async () => {
     assert.equal(managerDetails.status, 200);
     assert.equal(managerDetails.body.isTeamAdmin, false);
     assert.equal(managerDetails.body.role, TeamRole.MANAGER);
+    assert.equal(managerDetails.body.admin.email, admin.email);
     assert.equal(managerDetails.body.permissions.canInvite, true);
     assert.equal(managerDetails.body.permissions.canEditTeam, false);
 
     const memberDetails = await get(teamPath, member.id);
     assert.equal(memberDetails.status, 200);
     assert.equal(memberDetails.body.role, TeamRole.MEMBER);
+    assert.ok(!Object.hasOwn(memberDetails.body.admin, "email"));
     assert.equal(
       Object.values(memberDetails.body.permissions).some(Boolean),
       false,
@@ -160,6 +172,13 @@ test("team access includes its admin and accepted members only", async () => {
       const members = await get(`${teamPath}/members`, allowedUser.id);
       assert.equal(members.status, 200);
       assert.equal(members.body.members.length, 2);
+      for (const listedMember of members.body.members) {
+        if (allowedUser.id === member.id) {
+          assert.ok(!Object.hasOwn(listedMember, "email"));
+        } else {
+          assert.equal(listedMember.email, listedMember.userId === manager.id ? manager.email : member.email);
+        }
+      }
     }
 
     for (const user of [admin, manager, member]) {
@@ -192,8 +211,19 @@ test("team access includes its admin and accepted members only", async () => {
       );
     }
 
+    await prisma.teamMember.update({
+      where: { teamId_userId: { teamId: team.id, userId: manager.id } },
+      data: { role: TeamRole.MEMBER },
+    });
+    const afterDemotion = await get(`${teamPath}/members`, manager.id);
+    assert.equal(afterDemotion.status, 200);
+    assert.ok(afterDemotion.body.members.every((row: object) => !Object.hasOwn(row, "email")));
+    const demotedDetails = await get(teamPath, manager.id);
+    assert.equal(demotedDetails.status, 200);
+    assert.ok(!Object.hasOwn(demotedDetails.body.admin, "email"));
   } finally {
     try {
+      if (otherTeamId) await prisma.team.delete({ where: { id: otherTeamId } });
       if (teamId) {
         await prisma.teamMembershipHistory.deleteMany({ where: { teamId } });
         await prisma.team.deleteMany({ where: { id: teamId } });

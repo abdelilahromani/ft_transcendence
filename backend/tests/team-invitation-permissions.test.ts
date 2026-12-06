@@ -116,6 +116,11 @@ test("team admins and managers manage invitations without granting early access"
     assert.equal(adminInvitation.body.status, TeamInvitationStatus.PENDING);
     assert.equal(adminInvitation.body.inviterId, admin.id);
 
+    const inbox = await request("GET", "/api/team-invitations/me", acceptedInvitee.id);
+    assert.equal(inbox.status, 200);
+    assert.equal(inbox.body[0].inviter.id, admin.id);
+    assert.ok(!Object.hasOwn(inbox.body[0].inviter, "email"));
+
     assert.equal(
       await prisma.teamMember.count({
         where: { teamId: team.id, userId: acceptedInvitee.id },
@@ -131,6 +136,8 @@ test("team admins and managers manage invitations without granting early access"
       const list = await request("GET", invitationsPath, managerUser.id);
       assert.equal(list.status, 200);
       assert.equal(list.body.length, 1);
+      assert.ok(!Object.hasOwn(list.body[0].invitee, "email"));
+      assert.ok(!Object.hasOwn(list.body[0].inviter, "email"));
     }
 
     const accepted = await request(
@@ -238,18 +245,51 @@ test("team admins and managers manage invitations without granting early access"
     );
     assert.equal(unrelatedAdminCancel.status, 403);
 
-    const managerCancel = await request(
-      "DELETE",
-      `/api/team-invitations/${pendingToCancel.body.id}`,
-      manager.id,
-    );
-    assert.equal(managerCancel.status, 204);
+    const cancelPath = `/api/team-invitations/${pendingToCancel.body.id}`;
+    const cancellations = await Promise.all([
+      request("DELETE", cancelPath, manager.id),
+      request("DELETE", cancelPath, admin.id),
+    ]);
+    assert.deepEqual(cancellations.map(response => response.status).sort(), [204, 404]);
+    assert.equal(await prisma.notification.count({
+      where: { recipientId: cancelledInvitee.id, eventType: "TEAM_INVITATION_CANCELED" },
+    }), 1);
     assert.equal(
       await prisma.teamInvitation.findUnique({
         where: { id: pendingToCancel.body.id },
       }),
       null,
     );
+
+    const invitee = await createUser("invitation_concurrent");
+    const invitation = await request("POST", invitationsPath, admin.id, { inviteeId: invitee.id });
+    assert.equal(invitation.status, 201);
+    const path = `/api/team-invitations/${invitation.body.id}`;
+    const [accept, cancel] = await Promise.all([
+      request("PATCH", `${path}/accept`, invitee.id),
+      request("DELETE", path, manager.id),
+    ]);
+    const stored = await prisma.teamInvitation.findUnique({ where: { id: invitation.body.id } });
+    const membershipCount = await prisma.teamMember.count({ where: { teamId: team.id, userId: invitee.id } });
+    const alerts = await prisma.notification.findMany({
+      where: { OR: [
+        { actorId: invitee.id, recipientId: admin.id, eventType: "TEAM_INVITATION_ACCEPTED" },
+        { recipientId: invitee.id, eventType: "TEAM_INVITATION_CANCELED" },
+      ] },
+      select: { eventType: true },
+    });
+    if (accept.status === 200) {
+      assert.equal(cancel.status, 409);
+      assert.equal(stored?.status, TeamInvitationStatus.ACCEPTED);
+      assert.equal(membershipCount, 1);
+      assert.deepEqual(alerts, [{ eventType: "TEAM_INVITATION_ACCEPTED" }]);
+    } else {
+      assert.ok([404, 409].includes(accept.status));
+      assert.equal(cancel.status, 204);
+      assert.equal(stored, null);
+      assert.equal(membershipCount, 0);
+      assert.deepEqual(alerts, [{ eventType: "TEAM_INVITATION_CANCELED" }]);
+    }
   } finally {
     try {
       if (teamId) {

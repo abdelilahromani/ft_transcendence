@@ -22,6 +22,7 @@ import {
   cancelFriendRequest,
 } from "../../utils/friendsApi";
 import { useState } from "react";
+import { platformUserKeys } from "../../hooks/usePlatformUsers";
 import { getPlatformUsers } from "../../utils/usersApi";
 
 
@@ -57,7 +58,7 @@ export default function People() {
     isPending: membersLoading,
     isError: membersError,
   } = useQuery({
-    queryKey: ["platformUsers", search.trim()],
+    queryKey: platformUserKeys.search(search.trim()),
     queryFn: () => getPlatformUsers(search),
   });
 

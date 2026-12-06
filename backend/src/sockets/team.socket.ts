@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import { z } from "zod";
+import { teamIdValidator } from "../validators/team.validator";
 import {
   getTeamService,
   TeamAccessDeniedError,
@@ -8,7 +9,7 @@ import {
 import { userRoom } from "./presence.socket";
 
 const teamRoomValidator = z.strictObject({
-  teamId: z.uuid(),
+  teamId: teamIdValidator,
 });
 
 type TeamRoomResponse =
@@ -53,9 +54,10 @@ export function emitTeamMembershipChanged(
 export function emitTeamInvitationChanged(
   io: Server,
   teamId: string,
-  inviteeId: string,
+  invitees: string | string[],
 ) {
-  io.to(teamEventRooms(teamId, [inviteeId])).emit(
+  const inviteeIds = typeof invitees === "string" ? [invitees] : invitees;
+  io.to(teamEventRooms(teamId, inviteeIds)).emit(
     "team:invitation-changed",
     { teamId },
   );
