@@ -1,6 +1,6 @@
 import type { Task, TaskStatus, TasksResponse } from "../../types/task";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import {
   apiRequest,
@@ -49,11 +49,9 @@ export default function TaskModal({
     user.memberships.some((member) => member.teamId === teamId),
   );
 
-  useEffect(() => {
-    if (assigneeId && !teamAssignees.some((user) => user.id === assigneeId)) {
-      setAssigneeId("");
-    }
-  }, [assigneeId, teamAssignees]);
+  if (assigneeId && !teamAssignees.some((user) => user.id === assigneeId)) {
+    setAssigneeId("");
+  }
 
   const today = new Date().toISOString().slice(0, 10);
 

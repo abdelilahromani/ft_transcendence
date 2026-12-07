@@ -70,7 +70,7 @@ function readOAuthContext(
   }
 }
 
-export function start42OAuth(req: Request, res: Response) {
+export function start42OAuth(_req: Request, res: Response) {
   const clientId = process.env.FT_CLIENT_ID;
   const redirectUri = process.env.FT_REDIRECT_URI;
   const jwtSecret = process.env.JWT_SECRET;

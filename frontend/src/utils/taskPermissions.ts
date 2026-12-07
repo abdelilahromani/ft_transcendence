@@ -14,7 +14,3 @@ export function canUpdateTaskStatus(
 
   return task.assigneeId === userId;
 }
-
-export function canManageTask(role?: TeamTaskAccess): boolean {
-  return role === "ADMIN" || role === "MANAGER";
-}

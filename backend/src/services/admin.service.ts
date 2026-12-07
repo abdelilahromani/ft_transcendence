@@ -1,4 +1,4 @@
-import { ConversationType, GlobalRole, RequestStatus } from "../generated/prisma/enums";
+import { GlobalRole } from "../generated/prisma/enums";
 import { Prisma } from "../generated/prisma/client";
 import type {
   AdminUsersQueryInput,
@@ -27,31 +27,6 @@ export {
   LastAdminDeleteError,
   TeamAdminDeleteError,
 } from "./account-deletion.service";
-
-async function runSystemAdminMutation<T>(
-  operation: (tx: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> {
-  const maxAttempts = 3;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await prisma.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error) {
-      const shouldRetry =
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2034" &&
-        attempt < maxAttempts;
-
-      if (!shouldRetry) {
-        throw error;
-      }
-    }
-  }
-
-  throw new Error("System Admin mutation retry limit exceeded");
-}
 
 export class LastAdminRequiredError extends Error {
   constructor() {

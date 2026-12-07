@@ -46,10 +46,6 @@ export function canRequestAdminAccess(globalRole: GlobalRole): boolean {
   return getGlobalPermissions(globalRole).canRequestAdminAccess;
 }
 
-export function canAccessAdminConsole(globalRole: GlobalRole): boolean {
-  return getGlobalPermissions(globalRole).canAccessAdminConsole;
-}
-
 export function canReviewAdminAccessRequests(
   globalRole: GlobalRole,
 ): boolean {

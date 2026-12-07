@@ -83,31 +83,6 @@ export async function getTeamAccessContext(
   );
 }
 
-export async function isTeamAdmin(teamId: string, userId: string) {
-  const context = await getTeamAccessContext(teamId, userId);
-  return context?.isTeamAdmin ?? false;
-}
-
-export async function isTeamManager(teamId: string, userId: string) {
-  const context = await getTeamAccessContext(teamId, userId);
-  return context?.role === TeamRole.MANAGER;
-}
-
-export async function canAccessTeam(teamId: string, userId: string) {
-  const context = await getTeamAccessContext(teamId, userId);
-  return context?.canAccess ?? false;
-}
-
-export async function canManageInvitations(teamId: string, userId: string) {
-  const context = await getTeamAccessContext(teamId, userId);
-  return context?.permissions.canManageInvitations ?? false;
-}
-
-export async function canAssignRoles(teamId: string, userId: string) {
-  const context = await getTeamAccessContext(teamId, userId);
-  return context?.permissions.canAssignRoles ?? false;
-}
-
 export async function canRemoveMember(
   teamId: string,
   actorId: string,

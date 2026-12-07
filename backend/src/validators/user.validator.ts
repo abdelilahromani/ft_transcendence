@@ -23,4 +23,3 @@ export const deleteAccountSchema = z.strictObject({
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type PlatformUsersQuery = z.infer<typeof platformUsersQueryValidator>;
-export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

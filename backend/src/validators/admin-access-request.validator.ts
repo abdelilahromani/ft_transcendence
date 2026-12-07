@@ -5,10 +5,6 @@ export const createAdminAccessRequestValidator = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
 });
 
-export type CreateAdminAccessRequestBody = z.infer<
-  typeof createAdminAccessRequestValidator
->;
-
 export const adminAccessRequestIdValidator = z.uuid();
 
 export const adminAccessRequestListQueryValidator = z.strictObject({

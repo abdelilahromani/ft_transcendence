@@ -11,18 +11,6 @@ export const acceptTeamInvitationValidator = teamInvitationIdValidator;
 export const refuseTeamInvitationValidator = teamInvitationIdValidator;
 export const resendTeamInvitationValidator = teamInvitationIdValidator;
 
-export type TeamInvitationIdInput = z.infer<
-  typeof teamInvitationIdValidator
->;
 export type SendTeamInvitationInput = z.infer<
   typeof sendTeamInvitationValidator
->;
-export type AcceptTeamInvitationInput = z.infer<
-  typeof acceptTeamInvitationValidator
->;
-export type RefuseTeamInvitationInput = z.infer<
-  typeof refuseTeamInvitationValidator
->;
-export type ResendTeamInvitationInput = z.infer<
-  typeof resendTeamInvitationValidator
 >;

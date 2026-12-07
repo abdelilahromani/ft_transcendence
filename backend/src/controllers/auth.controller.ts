@@ -81,7 +81,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function me(req: Request, res: Response, next: NextFunction) {
+export async function me(_req: Request, res: Response, next: NextFunction) {
   try {
     const user = await getCurrentUserService(res.locals.userId);
     if (!user) {

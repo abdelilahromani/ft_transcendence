@@ -39,5 +39,4 @@ export type OAuthRegistrationContext = z.infer<
 >;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
-export type TokenResponseInput = z.infer<typeof tokenResponseSchema>;
 export type User42Profile = z.infer<typeof user42ProfileSchema>;

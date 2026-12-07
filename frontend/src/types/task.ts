@@ -62,14 +62,3 @@ export type TasksResponse = {
     })[];
   };
 };
-
-export type CreateTaskInput = {
-  title: string;
-  teamId: string;
-  description?: string;
-  status?: TaskStatus;
-  deadline?: string;
-  assigneeId?: string;
-};
-
-export type UpdateTaskInput = Partial<Omit<CreateTaskInput, "teamId">>;

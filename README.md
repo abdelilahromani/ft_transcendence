@@ -17,7 +17,7 @@ The main flow is to create or sign in to an account, join a team through an invi
 - Docker Engine with the Docker Compose plugin (the <code>docker compose</code> command).
 - GNU Make for the short commands below. Docker Compose can be used directly if Make is unavailable.
 - A browser for the local HTTPS site. Nginx generates a self-signed development certificate, which the browser will ask you to accept.
-- Node.js 22 and npm only when running services outside Docker. PostgreSQL 16 is included in Compose.
+- Node.js 22.18.0 or later in the Node 22 series, plus npm, when running services outside Docker. PostgreSQL 16 is included in Compose.
 
 ### Configure and run
 
@@ -25,16 +25,16 @@ The main flow is to create or sign in to an account, join a team through an invi
 2. Create <code>backend/.env</code> and paste the configuration values provided privately by the team. The tracked <code>backend/.env.example</code> lists the required variable names without real credentials; you can copy it as a starting template instead.
 3. Check that the privately supplied <code>POSTGRES_PASSWORD</code>, <code>JWT_SECRET</code>, <code>SYSTEM_ADMIN_EMAIL</code>, and <code>SYSTEM_ADMIN_PASSWORD</code> are set. The System Admin password needs at least eight characters. Keep <code>DATABASE_URL</code> consistent with the PostgreSQL settings and Compose hostname <code>postgres</code>. Do not commit the environment file.
 4. To enable 42 sign-in, configure <code>FT_CLIENT_ID</code>, <code>FT_CLIENT_SECRET</code>, <code>FT_REDIRECT_URI</code>, and <code>FRONTEND_URL</code>. Register <code>https://localhost:8443/api/auth/42/callback</code> as the 42 application callback. To enable verification and password-reset email, set the Brevo key and sender values. These integrations need working external credentials.
-5. Run <code>make</code> or <code>docker compose up -d --build</code>. Open <code>https://localhost:8443</code> and accept the local certificate warning. Port 8080 redirects to HTTPS.
+5. Run <code>make</code> or <code>docker compose up -d --build</code>. Open <code>https://localhost:8443</code> and accept the local certificate warning.
 6. Use <code>make logs</code> or <code>docker compose logs -f</code> to inspect startup. The backend applies Prisma migrations and upserts the configured System Admin before starting Express. The normal seed does not delete existing application data.
 
 There are three Compose services: <code>postgres</code> for the database, <code>backend</code> for the API and Socket.IO, and <code>nginx</code> for HTTPS, the reverse proxy, and the built React files. Named volumes preserve database data, uploaded avatars, and the generated certificate. Use <code>make stop</code> to stop containers, <code>make start</code> to reuse built images, and <code>make rebuild</code> to rebuild without cache. <code>docker compose down</code> removes containers but leaves named volumes in place.
 
 ### Development and checks
 
-The integrated run path is Docker Compose. For separate local processes, run <code>npm ci</code> in each of <code>backend/</code> and <code>frontend/</code>, configure a reachable PostgreSQL URL, and run <code>npm run dev</code> in both directories. This starts Express and the Vite development server separately.
+The integrated run path is Docker Compose. For separate local processes, run <code>npm ci</code> in each of <code>backend/</code> and <code>frontend/</code> and configure <code>DATABASE_URL</code> in <code>backend/.env</code> to point to a reachable PostgreSQL database. Run <code>npm run prisma</code> from <code>backend/</code>, then run <code>npm run dev</code> in both directories to start Express and Vite separately.
 
-Backend checks are <code>npm run typecheck</code>, <code>npm run build</code>, and <code>npm test</code>. Frontend checks are <code>npm run lint</code> and <code>npm run build</code>. Docker builds the production bundles. The optional demo seed is separate from the normal System Admin seed and is disabled in production.
+Backend checks are <code>npm run typecheck</code> and <code>npm run build</code>. Frontend checks are <code>npm run lint</code> and <code>npm run build</code>. Docker builds the production bundles. Docker startup runs the normal System Admin seed. To run the optional demo seed explicitly, use <code>npm run seed-demo</code> from <code>backend/</code>.
 
 ## Team information
 
@@ -134,7 +134,7 @@ The revised subject assigns 2 points to a Major module and 1 point to a Minor mo
 | Additional browser compatibility | Minor | 1 | All four | The HTTPS application was manually checked in Chrome, Firefox, and Edge. |
 | Notification system | Minor | 1 | ilel-hla, aromani, anachat | Saved, recipient-scoped alerts and live unread counts surface important task and account changes. |
 
-The first eight rows total **14 mandatory candidate points**. The other rows total **6 additional candidate points**, but the subject credits at most **5 bonus points**. The selection therefore has a maximum eligible total of **19**, subject to evaluation. The notification module is documented as an extra candidate, not as a twentieth credited point. Its subject requirement covers creation, update, and deletion actions; the saved inbox currently targets the recipient-facing events listed in [notification documentation](docs/notifications.md), so complete action coverage should be checked before claiming that point. TeamRoom does not claim Swagger/OpenAPI: its running API documentation is the Developer page.
+The first eight rows total **14 mandatory candidate points**. The other rows total **6 additional candidate points**, but the subject credits at most **5 bonus points**. The selection therefore has a maximum eligible total of **19**, subject to evaluation. The notification module is documented as an extra candidate, not as a twentieth credited point. Its subject requirement covers creation, update, and deletion actions. The saved inbox covers recipient-facing events, so verify complete action coverage before claiming that point. TeamRoom does not claim Swagger/OpenAPI: its running API documentation is the Developer page.
 
 ### Custom design system
 
@@ -176,6 +176,5 @@ These are primary ownership areas, not exclusive authorship. Repository history 
 - [Express routing guide](https://expressjs.com/en/guide/routing.html) and [Socket.IO rooms](https://socket.io/docs/v4/rooms/) — API routes and scoped live events.
 - [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate) and [PostgreSQL documentation](https://www.postgresql.org/docs/current/) — schema and database operations.
 - [Docker Compose documentation](https://docs.docker.com/compose/) and [Nginx documentation](https://nginx.org/en/docs/) — local stack and reverse proxy.
-- Project guides: [backend handbook](docs/README.md), [chat and realtime](docs/chat-realtime.md), [notifications](docs/notifications.md), [HTTP API](docs/http-rest.md), and [Prisma/database](docs/prisma-database.md).
 
 **AI use:** AI was used as a supporting learning, debugging, and documentation tool. It assisted with investigating errors and possible fixes, explaining frameworks and architecture, suggesting learning resources, and organizing technical explanations of features and their interactions. Development decisions, implementation, code integration, and review remained the responsibility of the team members.
